@@ -16,7 +16,9 @@ Pulse & Plates is a vegetarian meal prep and strength training app for people wh
 
 ## Install on iPhone
 
-Open [Pulse & Plates](https://jayjoshi15.github.io/pulse-and-plates/) in Safari. Tap **Share**, then **Add to Home Screen**. If you see **Open as Web App**, turn it on, and tap **Add**. After the app has loaded online and installed its offline cache, you can open the core screens without an internet connection.
+The repository owner publishes the app from **Settings → Pages**. Set **Source** to **Deploy from a branch**, select **`main`** and **`/docs`**, then select **Save**. GitHub displays the site URL once deployment finishes. [GitHub Pages setup guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
+Once GitHub Pages shows the deployment is live, open the app in Safari. Tap **Share**, then **Add to Home Screen**. If you see **Open as Web App**, turn it on, and tap **Add**. After the app has loaded online and installed its offline cache, you can open the core screens without an internet connection. [Pulse & Plates on GitHub Pages](https://jayjoshi15.github.io/pulse-and-plates/)
 
 ## Contribute
 
