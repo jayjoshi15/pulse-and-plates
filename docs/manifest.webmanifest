@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Pulse & Plates",
+  "short_name": "Pulse & Plates",
+  "description": "Indian vegetarian meal prep, strength training, and an on-device schedule tracker.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fbf8f3",
+  "theme_color": "#f6efe6",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

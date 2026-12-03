@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-offline="enabled">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Vegetarian meal prep and strength training with Indian recipes, weekly menus, and an on-device tracker.">
+  <meta name="theme-color" content="#f6efe6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Pulse &amp; Plates">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Pulse &amp; Plates</title>
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css?v=2">
+  <script defer src="data.js?v=2"></script>
+  <script defer src="app.js?v=2"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#plan"><img src="icon-192.png" class="brand-mark" alt="" width="38" height="38"><span>Pulse <i>&amp;</i> Plates<small>VEGETARIAN MEAL PREP</small></span></a>
+    <nav id="nav" aria-label="Main navigation"></nav>
+    <a class="profile" href="#settings">
+      <span class="avatar" aria-hidden="true">PP</span>
+      <span><strong>My profile</strong><small id="profile-summary">On this device</small></span>
+    </a>
+  </aside>
+  <main id="main">
+    <noscript><section class="panel"><h1>Pulse &amp; Plates</h1><p>Enable JavaScript in your browser to open the meal plan and tracker.</p></section></noscript>
+  </main>
+  <dialog id="recipe">
+    <div id="recipe-content"></div>
+    <form method="dialog"><button aria-label="Close recipe" class="close">×</button></form>
+  </dialog>
+</body>
+</html>
