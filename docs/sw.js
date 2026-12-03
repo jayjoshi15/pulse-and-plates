@@ -1,8 +1,8 @@
 const cachePrefix = 'pulse-and-plates:' + self.registration.scope + ':';
-const cacheName = cachePrefix + '1';
+const cacheName = cachePrefix + '2';
 const root = self.registration.scope;
 const assets = new Set([
-  './', './index.html', './styles.css?v=2', './data.js?v=2', './app.js?v=2',
+  './', './index.html', './styles.css?v=2', './data.js?v=3', './app.js?v=3',
   './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png',
   './hero.webp'
 ].map(file => new URL(file, root).href));

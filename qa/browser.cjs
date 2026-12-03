@@ -32,7 +32,7 @@ async function load(page, hash = '#plan', stored = {}) {
   await page.addScriptTag({ content: asset('app.js') });
   assert.deepEqual(errors, []);
   assert.equal(await page.title(), 'Pulse & Plates');
-  assert.equal(await page.locator('#nav a').count(), 6);
+  assert.equal(await page.locator('#nav a').count(), 7);
   return errors;
 }
 
@@ -67,11 +67,19 @@ async function walkThrough(page) {
   await page.getByRole('link', { name: 'Gym routine', exact: true }).click();
   await page.getByRole('button', { name: 'Mon', exact: true }).click();
   assert.match(await page.locator('main').innerText(), /Dumbbell biceps curl/);
+  await page.getByRole('button', { name: 'Wed', exact: true }).click();
+  assert.equal(await page.locator('main h2').innerText(), 'Legs & core maintenance');
+  assert.match(await page.locator('main').innerText(), /stop with at least 4 reps in reserve/);
   await page.getByRole('button', { name: 'Fri', exact: true }).click();
   assert.match(await page.locator('main h2').innerText(), /Back & biceps focus/);
   await page.locator('summary').filter({hasText:'Dumbbell hammer curl'}).click();
   assert.equal(await page.getByText(/Hold your palms facing one another/).isVisible(), true);
   await page.screenshot({path: path.join(root, 'screenshots/gym-routine.png')});
+
+  await page.getByRole('link', { name: 'Supplement guide', exact: true }).click();
+  assert.equal(await page.locator('main h1').innerText(), 'Supplements');
+  assert.match(await page.locator('main').innerText(), /3–5 g a day/);
+  assert.equal(await page.getByRole('link', { name: 'NIH guide to Vitamin B12', exact: true }).count(), 1);
 
   await page.getByRole('link', { name: 'Calendar tracker', exact: true }).click();
   const friday = page.getByRole('button', {name:/^Friday,/}).first();
@@ -118,7 +126,10 @@ async function main() {
     await missed.click();
     assert.match(await mobile.locator('.month-summary').innerText(), /1 done · 0 missed/);
     assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    console.log('PASS: Chromium startup, grocery and recipe flows, upper-body workout, calendar restoration and clearing, profile form, and 390 px layout.');
+    await mobile.getByRole('link', { name: 'Supplements', exact: true }).click();
+    assert.equal(await mobile.locator('main h1').innerText(), 'Supplements');
+    assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    console.log('PASS: Chromium startup, recipes, groceries, upper-body and maintenance workouts, supplements, calendar, profile, and 390 px layout.');
   } finally {
     await browser.close();
   }

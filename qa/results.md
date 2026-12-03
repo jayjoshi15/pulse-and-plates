@@ -2,10 +2,11 @@
 
 | Flow | Evidence |
 | --- | --- |
-| App startup | Reproduced the former blank screen in Chromium. The browser rejected a declaration named `top` before any tabs could render. The corrected build renders all six tabs and the four meals for the selected day. |
+| App startup | Reproduced the former blank screen in Chromium. The browser rejected a declaration named `top` before any tabs could render. The corrected build renders the navigation and the four meals for the selected day. |
 | Meal plan and recipes | All 28 menu days and 22 recipes passed data checks. Chromium verified changing weeks and days, recipe search, and scaling serving quantities. |
 | Grocery checklist | Chromium verified changing the list length and checking ingredients. Programmatic checks verified saved grocery entries at a fresh initialization. |
-| Strength routine | Checked all seven schedule days and referenced exercises. Chromium verified the Monday chest session, Friday back and biceps session, and expandable form cues. |
+| Strength routine | Checked all seven schedule days and referenced exercises. Chromium verified the Monday chest session, Wednesday maintenance session, Friday back and biceps session, and expandable form cues. |
+| Supplement guide | Verified access from the gym and the main navigation at mobile width. Checked that creatine guidance and nutrient references render. |
 | Calendar | Marked a meal done and a workout missed, restored the saved values in a fresh Chromium page, and cleared a status. Programmatic checks covered month rollover and leap day. |
 | Profile and responsive layout | Saved optional profile values in Chromium and verified the calendar at a 390 px viewport. The published files contain only generic examples. |
 | iPhone acceptance | The standalone web app manifest and Apple touch icon are provided. The manual steps below are for a physical iPhone. |

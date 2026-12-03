@@ -46,7 +46,14 @@ const prep=setup('#prep'); prep.listeners.change({target:{id:'prep-days',value:'
 assert.match(prep.node('#main').innerHTML,/7 days/);
 prep.listeners.change({target:{dataset:{grocery:'dahi'},checked:true}});
 assert.match(setup('#prep').node('#main').innerHTML,/data-grocery="dahi" checked/);
-const gym=setup('#gym'); gym.click({gym:'2'}); assert.match(gym.node('#main').innerHTML,/Goblet box squat/); assert.match(gym.node('#main').innerHTML,/2–3 × 8–12/);
+const gym=setup('#gym'); gym.click({gym:'2'}); assert.match(gym.node('#main').innerHTML,/Goblet box squat/); assert.match(gym.node('#main').innerHTML,/2 × 8–12/);
+assert.match(gym.node('#main').innerHTML,/Legs & core maintenance/);
+assert.match(gym.node('#main').innerHTML,/stop with at least 4 reps in reserve/);
+gym.run(`
+ for (const key of training[2][2]) {
+   if (!lifts[key][1].startsWith('2 ×')) throw Error('Maintenance set count changed: '+key);
+ }
+`);
 gym.click({gym:'0'}); assert.match(gym.node('#main').innerHTML,/Upper A · Chest focus/); assert.match(gym.node('#main').innerHTML,/Dumbbell biceps curl/);
 gym.click({gym:'4'}); assert.match(gym.node('#main').innerHTML,/Upper B · Back & biceps focus/); assert.match(gym.node('#main').innerHTML,/Dumbbell hammer curl/);
 const track=setup('#tracker');

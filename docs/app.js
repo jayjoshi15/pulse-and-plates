@@ -6,10 +6,11 @@ const icons={
  recipes:'<path d="M3 5c4-1 7 0 9 2 2-2 5-3 9-2v15c-4-1-7 0-9 2-2-2-5-3-9-2zM12 7v15"/>',
  prep:'<path d="M3 5h2l2 11h12l2-8H6m3 12h.01M18 20h.01"/>',
  gym:'<path d="M3 10v4m4-7v10m10-10v10m4-7v4M7 12h10"/>',
+ supplements:'<path d="M8 3h8v4H8zM9 7v3l-3 2v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8l-3-2V7M6 14h12"/>',
  tracker:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 2 2 5-4"/>',
  settings:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>'
 };
-const nav={plan:'Meal plan',recipes:'Recipes',prep:'Prep & groceries',gym:'Gym routine',tracker:'Calendar tracker',settings:'App settings'};
+const nav={plan:'Meal plan',recipes:'Recipes',prep:'Prep & groceries',gym:'Gym routine',supplements:'Supplements',tracker:'Calendar tracker',settings:'App settings'};
 const svg=key=>'<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24">'+icons[key]+'</svg></span>';
 const main=document.querySelector('#main');
 const dialog=document.querySelector('#recipe');
@@ -54,10 +55,10 @@ function plan(){
  const ids=idsFor(week,day), [kcal,protein,sodium]=sums(ids);
  const proteinReference=profile.weight?'about '+Math.round(profile.weight*1.6)+' g per day (1.6 g/kg)':'about 1.6 g per kg of body weight per day';
  return pageBanner('YOUR MEAL & TRAINING PLAN')+
- '<section class="hero"><div class="hero-text"><div class="kicker">The Indian vegetarian bulk</div><h1>Eat well.<br><em>Lift steadily.</em></h1><p>Spicy, tangy meals, a Sunday prep plan, and a lifting schedule you can follow.</p><button class="button" data-jump>See this week’s meals</button></div></section>'+
+ '<section class="hero"><div class="hero-text"><div class="kicker">High-protein vegetarian meals</div><h1>Eat well.<br><em>Lift steadily.</em></h1><p>Spicy, tangy meals, a Sunday prep plan, and a lifting schedule you can follow.</p><button class="button" data-jump>See this week’s meals</button></div></section>'+
  '<div class="stats"><div class="stat"><small>Planned protein</small><strong>'+protein+' g</strong><small>'+days[day]+' · estimated</small></div><div class="stat"><small>Planned energy</small><strong>'+kcal.toLocaleString()+' kcal</strong><small>'+days[day]+' · estimated</small></div><div class="stat"><small>Estimated sodium</small><strong>'+sodium+' mg</strong><small>Before added salt</small></div></div>'+
  '<section id="weekly"><div class="section-title"><div><div class="kicker">Weekly meal plan</div><h2>'+menus[week].name+'</h2><p class="secondary">'+menus[week].note+'</p></div>'+weekButtons()+'</div>'+dayButtons('day',day)+'<div class="meal-grid">'+ids.map((id,i)=>card(id,slots[i])).join('')+'</div></section>'+
- '<section class="panel notice"><h3>Adjust portions for a gradual bulk</h3><p>These are starter meals, with estimated nutrition based on generic ingredients. Your needs depend on activity, age and weight trend. If a higher-protein plan suits you, '+proteinReference+' is a practical resistance-training reference. If your average weight stays flat for two weeks, adjust a small daily portion such as cooked rice or unsalted nuts. Check ingredient labels and include any added salt in your estimates. <a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">Protein and resistance training review</a></p></section>';
+ '<section class="panel notice"><h3>Portions for training and recovery</h3><p>These are starter meals, with estimated nutrition based on generic ingredients. Your needs depend on activity, age and weight trend. If a higher-protein plan suits you, '+proteinReference+' is a practical resistance-training reference. If you want to keep your overall size steady, scale the starter portions for a roughly steady average weight over several weeks. Training gives individual muscles a growth stimulus. A calorie surplus can increase overall weight. Check ingredient labels and include any added salt in your estimates. <a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">Protein and resistance training review</a></p></section>';
 }
 function library(){
  return intro('Recipe library','Cook from scratch','Every recipe includes weighed ingredients, step-by-step instructions and per-serving estimates.')+'<label for="search" class="secondary">Find a recipe or ingredient</label><br><input id="search" class="filter" type="search" placeholder="Try paneer, tofu or dahi"><div id="recipe-results" class="meal-grid" aria-live="polite"></div>';
@@ -82,11 +83,36 @@ function prep(){
 }
 function gym(){
  const [name,type,list]=training[gymDay];
- return intro('Strength & conditioning','Gym routine','Build muscle size with chest, back and biceps on Monday and Friday, and legs and core on Wednesday. Walk on Tuesday, Thursday and Saturday, with an easy recovery day on Sunday.')+dayButtons('gym',gymDay)+
- '<div class="section-title"><div><h2>'+name+'</h2><p class="secondary">'+type+'</p></div><a href="#tracker">Log in calendar</a></div>'+
+ return intro('Strength & conditioning','Gym routine','Train biceps, back and chest for muscle growth on Monday and Friday. Use Wednesday for legs and core maintenance. Walk on Tuesday, Thursday and Saturday, with an easy recovery day on Sunday.')+dayButtons('gym',gymDay)+
+ '<div class="section-title"><div><h2>'+name+'</h2><p class="secondary">'+type+'</p></div><div class="actions"><a href="#supplements">Supplement guide</a><a href="#tracker">Log in calendar</a></div></div>'+
  (list.length?list.map(key=>{const [lift,reps,form]=lifts[key];return '<details class="lift"><summary>'+lift+' <span>'+reps+'</span></summary><p>'+form+'</p></details>'}).join(''):'<section class="panel"><p>'+(gymDay===6?'Take an easy walk and spend 5–10 minutes gently moving your hips, shoulders and ankles. Keep effort comfortable.':'Walk on a flat treadmill or outdoors. Start at an easy pace for 5 minutes, then walk briskly at a pace that still lets you talk in sentences. Cool down with 5 minutes of easy walking. Start shorter if needed.')+'</p></section>')+
- '<div class="panels"><section class="panel"><h3>Warm-up, rest and progression</h3><p>Start with 5–10 minutes of easy walking and one light practice set for each main lift. Rest 90–120 seconds between sets of presses, rows, pulldowns, squats and hinges. Rest 60–90 seconds between sets of the other movements. Finish with 5 minutes of easy movement.</p><p><strong>Weeks 1–2.</strong> Do two working sets per exercise at a weight that leaves 3–4 reps in reserve. Start at the low end of the rep range and add reps as form and breathing stay steady.</p><p><strong>Weeks 3–4 and onward.</strong> If you are recovering well and can maintain steady breathing and form, add a third set where listed. When you hit the top of the range on every set for two sessions and still have 2–3 reps in reserve, use the smallest weight increase and return to the lower end of the rep range. Build toward 150 minutes of moderate activity weekly with short brisk walks as tolerated.</p></section>'+
+ '<div class="panels"><section class="panel"><h3>Warm-up, rest and progression</h3><p>Start with 5–10 minutes of easy walking and one light practice set for each main lift. Rest 90–120 seconds between sets of presses, rows, pulldowns, squats and hinges. Rest 60–90 seconds between sets of the other movements. Finish with 5 minutes of easy movement.</p><p><strong>Monday and Friday, weeks 1–2.</strong> Do two working sets per exercise at a weight that leaves 3–4 reps in reserve. Start at the low end of the rep range and add reps as form and breathing stay steady.</p><p><strong>Monday and Friday, weeks 3 onward.</strong> If you are recovering well and can maintain steady breathing and form, add a third set where listed. When you hit the top of the range on every set for two sessions and still have 2–3 reps in reserve, use the smallest weight increase and return to the lower end of the rep range.</p><p><strong>Wednesday maintenance.</strong> Do two comfortable sets for each exercise. Use a steady load and stop with at least 4 reps in reserve. Build toward 150 minutes of moderate activity weekly with short brisk walks as tolerated.</p></section>'+
  '<section class="panel notice"><h3>Train with steady breathing</h3><p>If you have a health condition that affects exercise, ask your clinician about appropriate loads and effort. Exhale during the effort and inhale as you lower. Keep the load moderate and finish each set with reps in reserve. Stop for dizziness, chest discomfort or unusual breathlessness. Seek urgent care for chest pain, severe breathlessness or sudden neurologic symptoms.</p><a href="https://www.heart.org/en/healthy-living/fitness/fitness-basics/strength-and-resistance-training-exercise">AHA strength training guidance</a></section></div>';
+}
+function supplements(){
+ const nutrients = [
+  ['Vitamin B12', 'Milk, dahi and B12-fortified foods can help meet your needs. Review your usual intake with a clinician or dietitian. If intake or a test result is low, ask about a B12 supplement and the right dose.',
+   'https://ods.od.nih.gov/factsheets/VitaminB12-Consumer/'],
+  ['Vitamin D', 'Check labels for fortified milk or plant drinks. If intake is low or your clinician identifies a need, ask about vitamin D2 or vegetarian D3 and the dose that fits.',
+   'https://ods.od.nih.gov/factsheets/VitaminD-Consumer/'],
+  ['Iron', 'Pair dal, rajma or chana with lemon, guava or bell pepper to improve iron absorption. Take an iron supplement only if a clinician recommends it after reviewing your intake or bloodwork.',
+   'https://ods.od.nih.gov/factsheets/Iron-Consumer/'],
+  ['Calcium', 'Count milk, dahi and calcium-set tofu toward your intake. Check the tofu label. If your diet comes up short, ask whether a supplement makes sense.',
+   'https://ods.od.nih.gov/factsheets/Calcium-Consumer/'],
+  ['Omega-3 fats', 'Ground flaxseed, chia and walnuts provide omega-3 fats. Algae-based EPA and DHA are vegetarian options if you and your clinician decide a supplement is useful.',
+   'https://ods.od.nih.gov/factsheets/Omega3FattyAcids-Consumer/']
+ ];
+ return intro('Nutrition for lifting','Supplements','Start with regular meals. Consider creatine for lifting performance and use vitamins or minerals for specific dietary gaps.')+
+ '<section class="panel"><h2>Creatine monohydrate</h2>'+
+ '<p><strong>Optional for lifting.</strong> Creatine can help with repeated short, hard efforts such as lifting sets. It can raise scale weight through water retention.</p>'+
+ '<p><strong>Typical adult amount if cleared.</strong> Take the agreed amount daily, including rest days. A common amount is 3–5 g a day. Mix plain creatine monohydrate into water or dahi. Choose a single-ingredient, third-party-tested product and check the label for added protein or stimulants.</p>'+
+ '<a href="https://ods.od.nih.gov/factsheets/ExerciseAndAthleticPerformance-HealthProfessional/">NIH exercise supplement guide</a></section>'+
+ '<section class="panel notice"><h2>Check your medications first</h2>'+
+ '<p>Bring the supplement label to your clinician or pharmacist before starting if you take medication or have blood pressure or kidney concerns. Ask specifically about creatine, stimulant pre-workouts, and potassium in electrolyte powders or salt substitutes. Some medications can raise blood potassium.</p>'+
+ '<a href="https://ods.od.nih.gov/factsheets/Potassium-Consumer/">NIH guidance on potassium and medicines</a></section>'+
+ '<section><h2>Nutrients to review</h2><div class="panels">'+nutrients.map(([name,detail,source])=>
+  '<section class="panel"><h3>'+name+'</h3><p>'+detail+'</p><a href="'+source+'">NIH guide to '+name+'</a></section>'
+ ).join('')+'</div></section>';
 }
 function tracker(){
  const first=new Date(month.getFullYear(),month.getMonth(),1,12);
@@ -118,7 +144,7 @@ function route(){const key=location.hash.slice(1);return Object.hasOwn(nav,key)?
 function render(scroll=false,focus){
  const page=route();
  document.querySelector('#nav').innerHTML=Object.entries(nav).map(([key,label])=>'<a href="#'+key+'" '+(page===key?'aria-current="page"':'')+'>'+svg(key)+label+'</a>').join('');
- main.innerHTML={plan,recipes:library,prep,gym,tracker,settings}[page]();
+ main.innerHTML={plan,recipes:library,prep,gym,supplements,tracker,settings}[page]();
  updateProfile();
  if(page==='recipes'){document.querySelector('#search').value=query;results()}
  if(scroll)window.scrollTo(0,0);

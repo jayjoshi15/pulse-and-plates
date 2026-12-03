@@ -8,7 +8,8 @@ Pulse & Plates is a vegetarian meal prep and strength training app for people wh
 
 - Rotate four high-protein vegetarian menus with 22 complete recipes, from paneer chilla to tamarind lobia chaat.
 - Cook with ordinary ingredients, make thick dahi in a yogurt strainer, and crisp tofu in an air fryer or stir-fry.
-- Follow a weekly lifting plan with two chest, back, and biceps sessions, one legs and core session, three walking days, and a recovery day.
+- Follow a weekly lifting plan with two chest, back, and biceps sessions, one legs and core maintenance session, three walking days, and a recovery day.
+- Read about optional creatine and ways to cover nutrients in a vegetarian diet, with links to NIH guidance.
 - Mark meals and workouts done or missed on the calendar. Your profile, grocery checks, and calendar entries stay in your browser or installed web app.
 
 ![Upper-body gym routine with sets and exercise form](screenshots/gym-routine.png)

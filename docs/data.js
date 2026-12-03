@@ -44,26 +44,24 @@ const lifts={
  row:['Chest-supported dumbbell row','2–3 × 10–12','Set the bench to an incline and rest your chest against it. Exhale as you pull your elbows toward your ribs. Inhale as you lower the weights without lifting your chest off the bench.'],
  pulldown:['Lat pulldown','2–3 × 10–12','Anchor your thighs and keep a slight backward lean. Exhale and draw your elbows toward your sides until the bar nears your upper chest. Inhale as your arms rise under control.'],
  fly:['Standing cable fly','2 × 12–15','Set the pulleys around chest height, take a staggered stance and soften your elbows. Exhale as you bring your hands together in front of your chest. Open your arms slowly to a comfortable stretch.'],
- raise:['Dumbbell lateral raise','2 × 12–15','Keep elbows soft and lift arms slightly forward of your sides to shoulder height. Lower slowly without swinging.'],
  curl:['Dumbbell biceps curl','2–3 × 10–15','Keep your elbows beside your ribs and turn your palms up as you curl. Exhale as the weights rise without swinging your torso. Lower smoothly to a comfortable full extension.'],
  hammer:['Dumbbell hammer curl','2–3 × 10–15','Hold your palms facing one another. Keep your upper arms still, exhale as you curl and inhale as you lower the weights steadily.'],
- squat:['Goblet box squat','2–3 × 8–12','Hold a light dumbbell at your chest. Sit back and down to lightly touch a bench. Keep knees tracking over toes and exhale as you stand.'],
- hinge:['Dumbbell Romanian deadlift','2–3 × 8–12','Soften knees and push hips back with weights near the legs. Stop at a comfortable hamstring stretch and stand by extending the hips.'],
+ squat:['Goblet box squat','2 × 8–12','Hold a light dumbbell at your chest. Sit back and down to lightly touch a bench. Keep knees tracking over toes and exhale as you stand.'],
+ hinge:['Dumbbell Romanian deadlift','2 × 8–12','Soften knees and push hips back with weights near the legs. Stop at a comfortable hamstring stretch and stand by extending the hips.'],
  split:['Supported reverse lunge','2 × 8–10 per side','Hold a rail for balance. Step backward and bend both knees, keeping the front foot flat. Push through the front foot to return.'],
  legcurl:['Seated leg curl','2 × 10–15','Align knees with the machine pivot, secure the thigh pad and bring heels down and back. Return slowly.'],
  calf:['Standing calf raise','2 × 12–15','Hold a support. Rise onto the balls of both feet, then lower with control through a comfortable range.'],
  incline:['Incline dumbbell press','2–3 × 8–12','Set the bench to a slight incline, around 15–30 degrees. Plant your feet and lower the weights toward your upper chest. Exhale as you press up with wrists over elbows.'],
  cable:['Seated cable row','2–3 × 10–12','Sit tall with soft knees. Exhale as you pull the handle toward your lower ribs without rocking. Inhale as you reach forward smoothly.'],
  machinePress:['Machine chest press','2 × 12–15','Set the seat so the handles line up with mid-chest. Keep your feet flat and back supported. Exhale as you press, then inhale as the handles return to a comfortable stretch.'],
- rearDelt:['Reverse pec deck','2 × 12–15','Face the pad and set the handles near shoulder height. With soft elbows, exhale as you open your arms and keep your shoulders down. Return slowly without swinging.'],
  deadbug:['Dead bug','2 × 6–10 per side','Lie on your back with arms up and hips and knees bent. Exhale as you extend the opposite arm and leg. Shorten the reach if your lower back arches.']
 };
 const training=[
- ['Upper A · Chest focus','Strength · 45–55 min',['press','row','pulldown','fly','curl','raise']],
+ ['Upper A · Chest focus','Strength · 40–50 min',['press','row','pulldown','fly','curl']],
  ['Brisk walk','Cardio · 30 min',[]],
- ['Legs & core','Strength · 40–50 min',['squat','hinge','split','legcurl','calf','deadbug']],
+ ['Legs & core maintenance','Easy strength · 35–45 min',['squat','hinge','split','legcurl','calf','deadbug']],
  ['Brisk walk','Cardio · 30 min',[]],
- ['Upper B · Back & biceps focus','Strength · 45–55 min',['pulldown','incline','cable','machinePress','hammer','rearDelt']],
+ ['Upper B · Back & biceps focus','Strength · 40–50 min',['pulldown','incline','cable','machinePress','hammer']],
  ['Brisk walk','Cardio · 30 min',[]],
  ['Recovery','Easy movement · 20 min',[]]
 ];
