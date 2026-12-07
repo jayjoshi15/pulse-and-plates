@@ -32,7 +32,8 @@ async function load(page,hash='#plan',stored={}){
  }
  assert.deepEqual(errors,[]);
  assert.equal(await page.title(),'Pulse & Plates');
- assert.equal(await page.locator('#nav a').count(),7);
+ assert.equal(await page.locator('#nav a').count(),8);
+ assert.equal(await page.locator('#tabbar a').count(),5);
  return errors;
 }
 
@@ -97,6 +98,8 @@ async function walkThrough(page){
  assert.match(await press.locator('.set-history').innerText(),/10 reps · 12.5 kg/);
  assert.equal(await page.locator('#rest-timer').isVisible(),true);
  assert.match(await page.locator('#rest-time').innerText(),/1:(29|30)/);
+ await page.getByRole('button',{name:'Add 15 seconds'}).click();
+ assert.match(await page.locator('#rest-time').innerText(),/1:(44|45)/);
  await press.getByRole('button',{name:'Save set'}).click();
  await press.getByRole('button',{name:'Undo last set'}).click();
  assert.equal(await press.locator('.set-history li').count(),1);
@@ -164,6 +167,90 @@ async function walkThrough(page){
  return {workoutDate,stored};
 }
 
+// Today: rings, task toggles, the check-in, tiles and the chart tooltips on a 390 px screen.
+async function todayFlow(browser){
+ const page=await browser.newPage({viewport:{width:390,height:844},locale:'en-US'});
+ page.setDefaultTimeout(7000);
+ const errors=await load(page,'#today');
+ const rings=page.locator('svg.rings');
+ assert.match(await rings.getAttribute('aria-label'),/Meals: 0 of 3/);
+ const breakfast=page.getByRole('button',{name:'Breakfast done',exact:true});
+ assert.equal(await breakfast.getAttribute('aria-pressed'),'false');
+ await breakfast.click();
+ assert.equal(await page.getByRole('button',{name:'Breakfast done',exact:true}).getAttribute('aria-pressed'),'true');
+ assert.match(await page.locator('svg.rings').getAttribute('aria-label'),/Meals: 1 of 3/);
+ assert.equal(await page.evaluate(()=>document.activeElement.dataset.todayTask),'0');
+ const checkin=page.locator('#checkin');
+ await checkin.getByLabel('Top (systolic)').fill('118');
+ await checkin.getByRole('button',{name:'Save check-in'}).click();
+ assert.match(await page.locator('#checkin [role="status"]').innerText(),/Enter both blood pressure numbers/);
+ await checkin.getByLabel('Weight (kg)').fill('70.2');
+ await checkin.getByLabel('Bottom (diastolic)').fill('76');
+ await checkin.getByLabel('Active minutes').fill('30');
+ await checkin.getByRole('button',{name:'Save check-in'}).click();
+ assert.match(await page.locator('#checkin [role="status"]').innerText(),/Check-in saved\. Normal range/);
+ assert.match(await page.locator('.tile',{hasText:'Blood pressure'}).innerText(),/118\/76/);
+ assert.match(await page.locator('.tile',{hasText:'Weight'}).first().innerText(),/70\.2 kg/);
+ assert.match(await page.locator('svg.rings').getAttribute('aria-label'),/Active this week: 30 of 150 min/);
+ // The weight chart answers both pointer and keyboard, and keeps a table view.
+ const weight=page.locator('.chart-plot').first();
+ await weight.scrollIntoViewIfNeeded();
+ await weight.hover();
+ await page.locator('.chart-plot.active .chart-tip').waitFor({state:'visible'});
+ assert.match(await weight.locator('.chart-tip').innerText(),/70\.2 kg/);
+ await page.locator('.chart-plot').nth(1).focus();
+ assert.match(await page.locator('.chart-plot').nth(1).locator('.chart-tip').innerText(),/118 mm Hg\s+Top[\s\S]*76 mm Hg\s+Bottom/);
+ await page.locator('.chart-data summary').first().click();
+ assert.match(await page.locator('.chart-data table').first().innerText(),/70\.2/);
+ await page.locator('.tile',{hasText:'Weight'}).first().click();
+ assert.equal(await page.evaluate(()=>document.activeElement.name),'weight');
+ await page.locator('.tile',{hasText:'Blood pressure'}).click();
+ assert.equal(await page.evaluate(()=>document.activeElement.name),'systolic');
+ const yesterday=await page.evaluate(()=>dateKey(offset(dateFrom(today),-1)));
+ await page.locator('.tile',{hasText:'Calories'}).click();
+ await page.getByRole('heading',{name:'Calendar tracker',exact:true}).waitFor();
+ assert.equal(await page.locator('[data-date="'+yesterday+'"]').getAttribute('aria-pressed'),'true');
+ for(const [tile,heading] of [['Groceries','Prep & groceries'],['Meal streak','Calendar tracker'],['Workout','Gym routine']]){
+  await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
+  await page.locator('.tile',{hasText:tile}).click();
+  await page.getByRole('heading',{name:heading,exact:true}).waitFor();
+ }
+ assert.equal(await page.locator('[data-gym][aria-pressed="true"]').getAttribute('data-gym'),await page.evaluate(()=>String(dayOf(dateFrom(today)))));
+ await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
+ await page.locator('.rings-card').waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await page.locator('#tabbar').getByRole('link',{name:'Gym',exact:true}).click();
+ await page.locator('[data-bp-check]').waitFor();
+ assert.match(await page.locator('[data-bp-check]').innerText(),/118\/76 mm Hg/);
+ assert.deepEqual(errors,[]);
+ await page.close();
+}
+
+// Sample data for the README screenshots. Keep it generic: no personal measurements.
+function sampleRecords(){
+ const key=n=>{const d=new Date(2026,11,7+n,12);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+ const checkins={}, log={}, calories={};
+ for(let i=-27;i<=0;i++){
+  if(i%2===0)checkins[key(i)]={weight:Math.round((68.6-(i+27)*.01+((i*7+70)%5)*.06)*10)/10};
+  if(i%3===0)Object.assign(checkins[key(i)]??={},{systolic:116+((i*5+90)%7),diastolic:74+((i*3+90)%5)});
+  if(i<0&&i%4)Object.assign(checkins[key(i)]??={},{minutes:20+((-i*13)%25)});
+  if(i<0)log[key(i)]={scheduleVersion:2,0:'done',1:'done',3:i%6?'done':'missed',4:'done'};
+  if(i<0&&i>-8)calories[key(i)]={intake:2150+i*12,burn:2240};
+ }
+ log[key(0)]={scheduleVersion:2,0:'done',breakfastId:'nutsdahi'};
+ return {'ff-anchor':JSON.stringify(key(0)),'ff-program-start':JSON.stringify(key(-7)),'ff-checkin':JSON.stringify(checkins),'ff-log':JSON.stringify(log),'ff-calories':JSON.stringify(calories)};
+}
+async function screenshots(browser){
+ for(const colorScheme of ['light','dark']){
+  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,locale:'en-US',colorScheme});
+  await page.clock.setFixedTime(new Date(2026,11,7,8,30));
+  const errors=await load(page,'#today',sampleRecords());
+  await page.screenshot({path:path.join(root,'screenshots/today'+(colorScheme==='dark'?'-dark':'')+'.png'),animations:'disabled'});
+  assert.deepEqual(errors,[]);
+  await page.close();
+ }
+}
+
 async function main(){
  const browser=await chromium.launch({
   executablePath:process.env.PULSE_PLATES_CHROMIUM||'/usr/bin/chromium',
@@ -186,9 +273,16 @@ async function main(){
   assert.match(await mobile.locator('[data-lift="press"] .set-history').innerText(),/10 reps · 12.5 kg/);
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]);
-  await mobile.locator('#nav').getByRole('link',{name:'App settings',exact:true}).click();
+  await mobile.locator('#tabbar').getByRole('link',{name:'More',exact:true}).click();
+  await mobile.getByRole('heading',{name:'More',exact:true}).waitFor();
+  assert.equal(await mobile.locator('#tabbar [aria-current]').innerText(),'More');
+  await mobile.getByRole('link',{name:/^App settings/}).click();
+  await mobile.getByRole('heading',{name:'App settings',exact:true}).waitFor();
+  assert.equal(await mobile.locator('#tabbar [aria-current]').innerText(),'More');
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  console.log('PASS: Chromium meal swaps and add-ons, recipes, groceries, schedule, rotating and playing the 3D models (including the new pushdown and lateral raise), credited images, set logging, rest timer, calendar navigation, profile, label values, backup export and 390 px layout.');
+  await todayFlow(browser);
+  await screenshots(browser);
+  console.log('PASS: Chromium Today rings, task toggles, check-in, tiles, chart pointer and keyboard readouts, tab bar navigation, meal swaps and add-ons, recipes, groceries, schedule, rotating and playing the 3D models (including the new pushdown and lateral raise), credited images, set logging, rest timer with added time, calendar navigation, profile, label values, backup export and 390 px layout.');
  }finally{
   await browser.close();
  }

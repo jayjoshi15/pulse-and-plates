@@ -1,0 +1,112 @@
+// Installs the previously published build, records data with it, then deploys the working tree at the same
+// address. Records must survive the service-worker upgrade unchanged, the old cache must go, and the new build
+// must reopen offline. Run: node qa/upgrade.cjs [git ref] (default origin/main, or PULSE_PLATES_BASE).
+// Set PULSE_PLATES_CHROMIUM and PULSE_PLATES_PLAYWRIGHT as for browser.cjs.
+const assert = require('node:assert/strict');
+const {execFileSync} = require('node:child_process');
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+const { chromium } = require(process.env.PULSE_PLATES_PLAYWRIGHT || 'playwright-core');
+
+const repo = path.resolve(__dirname, '..');
+const current = path.join(repo, 'docs');
+const base = process.argv[2] || process.env.PULSE_PLATES_BASE || 'origin/main';
+const prefix = '/pulse-and-plates/';
+const types = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.webmanifest':'application/manifest+json'};
+
+const previous = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-plates-previous-'));
+execFileSync('sh', ['-c', 'git -C "$1" archive "$2" docs | tar -x -C "$3"', 'archive', repo, base, previous]);
+let docs = path.join(previous, 'docs');
+
+const server = http.createServer((request, response) => {
+ const url = new URL(request.url, 'http://localhost');
+ if (!url.pathname.startsWith(prefix)) { response.writeHead(404).end(); return; }
+ const file = path.resolve(docs, decodeURIComponent(url.pathname.slice(prefix.length)) || 'index.html');
+ if (!file.startsWith(docs + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { response.writeHead(404).end(); return; }
+ response.writeHead(200, {'content-type': types[path.extname(file)] || 'application/octet-stream'});
+ fs.createReadStream(file).pipe(response);
+});
+
+async function main() {
+ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+ const root = 'http://127.0.0.1:' + server.address().port + prefix;
+ const browser = await chromium.launch({executablePath: process.env.PULSE_PLATES_CHROMIUM || '/usr/bin/chromium', headless: true});
+ try {
+  const context = await browser.newContext({viewport: {width: 390, height: 844}, locale: 'en-US', timezoneId: 'UTC'});
+  await context.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
+  const page = await context.newPage();
+  await page.clock.setFixedTime(new Date('2026-12-07T12:00:00Z'));
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+
+  await page.goto(root);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const oldCaches = await page.evaluate(() => caches.keys());
+  // Record shapes written by earlier releases, including a four-meal calendar entry, plus a set logged in the old UI.
+  await page.evaluate(() => {
+   localStorage.setItem('ff-log', JSON.stringify({'2026-11-20':{0:'done',2:'done',4:'missed'},'2026-12-01':{scheduleVersion:2,0:'done',breakfastId:'nutsdahi',4:'done'}}));
+   localStorage.setItem('ff-profile', JSON.stringify({weight:70,height:172}));
+   localStorage.setItem('ff-addon', JSON.stringify('milk'));
+   localStorage.setItem('ff-labels', JSON.stringify({paneer:{1:280,2:18}}));
+   localStorage.setItem('ff-program-start', JSON.stringify('2026-11-30'));
+   localStorage.setItem('ff-groceries', JSON.stringify({0:{dahi:true}}));
+  });
+  await page.goto(root + '#gym');
+  await page.locator('[data-gym="0"]').click();
+  const press = page.locator('[data-lift="press"]');
+  await press.getByLabel('Reps', {exact: true}).fill('11');
+  await press.getByLabel('Load in kg').fill('15');
+  await press.getByRole('button', {name: 'Save set'}).click();
+  const records = () => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)])));
+  const before = await records();
+
+  // Deploy the working tree at the same address. The new worker installs, takes over and clears the old cache.
+  docs = current;
+  const version = fs.readFileSync(path.join(current, 'sw.js'), 'utf8').match(/const version = '(\w+)'/)[1];
+  await page.reload();
+  const upgraded = name => name.endsWith(':' + version);
+  for (let tries = 0; tries < 40; tries++) {
+   const names = await page.evaluate(() => caches.keys());
+   if (names.length === 1 && upgraded(names[0])) break;
+   await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  await page.reload();
+  assert.deepEqual(await records(), before);
+  const newCaches = await page.evaluate(() => caches.keys());
+  assert.equal(newCaches.length, 1);
+  assert.ok(upgraded(newCaches[0]), newCaches[0]);
+  assert.ok(!oldCaches.some(upgraded), 'The base build must use an older cache version');
+
+  await page.goto(root + '#settings');
+  assert.equal(await page.locator('#profile-summary').innerText(), '70 kg · 172 cm');
+  assert.equal(await page.locator('[name="paneer-1"]').inputValue(), '280');
+  await page.goto(root + '#plan');
+  assert.equal(await page.locator('#addon-select').inputValue(), 'milk');
+  await page.goto(root + '#tracker');
+  await page.locator('[data-month="-1"]').click();
+  await page.locator('[data-date="2026-11-20"]').click();
+  assert.equal(await page.getByRole('button', {name: 'Mark snack done'}).getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.getByRole('button', {name: 'Mark workout missed'}).getAttribute('aria-pressed'), 'true');
+  await page.goto(root + '#gym');
+  await page.locator('[data-gym="0"]').click();
+  assert.match(await press.locator('.set-history').innerText(), /11 reps · 15 kg/);
+  assert.match(await page.locator('[data-program-week]').innerText(), /Program week 2 of 12/);
+  await page.goto(root);
+  await page.locator('.rings-card').waitFor();
+
+  await context.setOffline(true);
+  await page.reload();
+  await page.locator('.rings-card').waitFor();
+  await context.setOffline(false);
+  assert.deepEqual(errors, []);
+  console.log('PASS: upgraded from ' + base + ' (' + oldCaches.map(name => name.split(':').pop()).join(', ') + ') to cache ' + version + ' with every record unchanged, legacy calendar marks, label values, add-on, set history and program week intact, and an offline reopen.');
+ } finally {
+  await browser.close();
+  server.close();
+  fs.rmSync(previous, {recursive: true, force: true});
+ }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

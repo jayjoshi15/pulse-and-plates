@@ -20,12 +20,22 @@ function setup(hash) {
   console,window:{addEventListener(){},scrollTo(){}},location:{hash},
   document:{documentElement:{dataset:{}},querySelector:node,addEventListener:(k,v)=>listeners[k]=v},
   localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
+  FormData:class{constructor(form){this.form=form}get(key){return this.form.values[key]??null}},
   alert:message=>{throw Error(message)}
  });
  const run = code => vm.runInContext(code,context);
  run(source);
  return {run,node,listeners,click:dataset=>listeners.click({target:{closest:()=>({dataset})}})};
 }
+// The app opens on Today, with rings, today's tasks and the check-in.
+const home=setup('');
+assert.equal(home.run('route()'),'today');
+assert.match(home.node('#main').innerHTML,/Daily rings/);
+assert.match(home.node('#main').innerHTML,/data-checkin="/);
+assert.equal((home.node('#tabbar').innerHTML.match(/<a /g)||[]).length,5);
+assert.equal((home.node('#nav').innerHTML.match(/<a /g)||[]).length,8);
+assert.equal(home.run("route.call(null,location.hash='#more')"),'more');
+home.run("location.hash=''");
 const app=setup('#plan');
 assert.equal(app.run('Object.keys(recipes).length'),31);
 assert.equal(app.run('readyRecipes.length'),3);
@@ -159,6 +169,101 @@ assert.match(reload.node('#main').innerHTML,/January 2027/);
 reload.run("month=dateFrom('2028-02-01');render()");
 assert.match(reload.node('#main').innerHTML,/data-date="2028-02-29"/);
 
+// Daily check-in: ranges, paired blood pressure and the lifting limits.
+const today=setup('#today');
+today.run("today='2026-12-07';selectedDate=today;checkins={};log={};workoutSets={};profile={weight:null,height:null}");
+for(const [entry,valid] of [
+ [{weight:74.6},true],[{systolic:128,diastolic:82},true],[{minutes:30,waist:84.5},true],
+ [{},false],[{systolic:128},false],[{systolic:80,diastolic:90},false],[{weight:5},false],[{minutes:12.5},false],[{pulse:60},false],[{systolic:128.5,diastolic:82},false]
+])assert.equal(today.run('validCheckin('+JSON.stringify(entry)+')'),valid,JSON.stringify(entry));
+assert.equal(today.run(`parseRecord('ff-checkin',JSON.stringify({'2026-12-07':{weight:74.6}}))!==undefined`),true);
+assert.equal(today.run(`parseRecord('ff-checkin',JSON.stringify({'2026-02-30':{weight:74.6}}))`),undefined);
+assert.equal(today.run("JSON.stringify(bpCategory(118,76))"),'["good","Normal range"]');
+assert.equal(today.run("bpCategory(126,78)[1]"),'Elevated');
+assert.equal(today.run("bpCategory(134,82)[1]"),'Stage 1 range');
+assert.equal(today.run("bpCategory(142,88)[1]"),'Stage 2 range');
+assert.equal(today.run("bpCategory(185,100)[1]"),'Severe range');
+today.run("checkins={'2026-12-07':{systolic:158,diastolic:98},'2026-12-08':{systolic:162,diastolic:96},'2026-12-09':{systolic:150,diastolic:112}}");
+assert.equal(today.run("trainingGate('2026-12-07').level"),'ok');
+assert.match(today.run("trainingGate('2026-12-08').text"),/Skip lifting/);
+assert.match(today.run("trainingGate('2026-12-09').text"),/Skip exercise/);
+assert.equal(today.run("trainingGate('2026-12-10')"),null);
+assert.match(today.run("gateBanner('2026-12-08',true)"),/alert-stop/);
+assert.match(today.run("gateBanner('2026-12-08',false)"),/above the lifting limit/);
+assert.doesNotMatch(today.run("gateBanner('2026-12-08',false)"),/Skip/);
+assert.match(today.run("gateBanner('2026-12-09',false)"),/Skip exercise/);
+assert.match(today.run("gateBanner('2026-12-07',true)"),/158\/98/);
+assert.match(today.run("checkins={};gateBanner('2026-12-07',true)"),/Before you lift/);
+// Check-ins save through the form and drive the weight trend, protein target and plan advice.
+const form=(values)=>({dataset:{checkin:'2026-12-07'},values,querySelector:()=>({textContent:''})});
+today.listeners.submit({target:form({weight:'74.6',systolic:'128',diastolic:''}),preventDefault(){}});
+assert.equal(storage.get('ff-checkin'),undefined);
+today.listeners.submit({target:form({weight:'74.6',waist:'',systolic:'128',diastolic:'82',minutes:''}),preventDefault(){}});
+assert.deepEqual(JSON.parse(storage.get('ff-checkin')),{'2026-12-07':{weight:74.6,systolic:128,diastolic:82}});
+assert.equal(setup('#today').run("checkins['2026-12-07'].systolic"),128);
+assert.match(today.run('checkinMessage({systolic:186,diastolic:100})'),/severe range.*emergency services/);
+assert.match(today.run('checkinMessage({systolic:165,diastolic:90})'),/skip lifting/);
+today.run(`checkins={
+ '2026-11-24':{weight:75.4},'2026-11-26':{weight:75.2},'2026-11-29':{weight:75.3},
+ '2026-12-01':{weight:74.8},'2026-12-03':{weight:74.7},'2026-12-06':{weight:74.6}
+}`);
+assert.equal(today.run('weightTrend().change.toFixed(2)'),'-0.60');
+assert.equal(today.run('bodyWeight()'),74.6);
+assert.match(today.run('trendText()'),/74\.7 kg, 0\.6 kg lower than the week before\. If you want to hold your weight steady, add a top-up/);
+assert.match(today.run("planCalories(idsFor(0,0),1958)"),/data-weight-trend/);
+today.run("checkins['2026-12-06']={weight:75.6};checkins['2026-12-05']={weight:75.5}");
+assert.match(today.run('trendText()'),/about the same as the week before/);
+// Rings: meals done today, protein from those meals, and this week's active minutes.
+today.run("today='2026-12-09';checkins={'2026-12-07':{minutes:35}};log={'2026-12-08':{scheduleVersion:2,4:'done'}}");
+assert.equal(today.run('activeMinutes("2026-12-08")'),25);
+assert.equal(today.run('weekMinutes(dateFrom("2026-12-07"))'),60);
+today.run("checkins['2026-12-08']={minutes:10}");
+assert.equal(today.run('weekMinutes(dateFrom("2026-12-07"))'),45);
+today.run("location.hash='#today';render()");
+today.click({todayTask:'0'});
+assert.equal(today.run("log['2026-12-09'][0]"),'done');
+assert.equal(today.run("JSON.stringify(todayRings().map(ring=>[ring.value,ring.goal]))"),
+ JSON.stringify([[1,3],[today.run("recipes[dayPlan(today).ids[0]].nutrition[1]"),today.run("sums(dayPlan(today).ids)[1]")],[45,150]]));
+assert.equal(today.run("profile.weight=80;todayRings()[1].goal"),128);
+today.run('profile.weight=null');
+assert.match(today.node('#main').innerHTML,/aria-label="Breakfast done" aria-pressed|data-today-task="0" aria-pressed="true"/);
+today.click({todayTask:'0'});
+assert.equal(today.run("log['2026-12-09']"),undefined);
+// Streak counts consecutive days with every planned meal done, today included once it is complete.
+today.run(`log={'2026-12-06':{scheduleVersion:2,0:'done',1:'done',3:'done'},'2026-12-07':{scheduleVersion:2,0:'done',1:'done',3:'done'},'2026-12-08':{scheduleVersion:2,0:'done',1:'done',3:'done',4:'missed'},'2026-12-09':{scheduleVersion:2,0:'done'}}`);
+assert.equal(today.run('streak()'),3);
+today.run("log['2026-12-09']={scheduleVersion:2,0:'done',1:'done',3:'done'}");
+assert.equal(today.run('streak()'),4);
+today.run("log['2026-12-05']={2:'done',0:'done',1:'done',3:'done'}");
+assert.equal(today.run('streak()'),5);
+// Progression hints follow the double-progression rule from the 12-week plan.
+today.run("workoutSets={}");
+assert.match(today.run("progressHint('press','2026-12-09')"),/First log for this lift.*8 clean reps/);
+today.run("workoutSets={'2026-12-02':{press:[{reps:10,kg:12.5},{reps:9,kg:12.5}]}}");
+assert.match(today.run("progressHint('press','2026-12-09')"),/Last time, Dec 2: 10 × 12.5 kg, 9 × 12.5 kg\. Keep this load/);
+assert.equal(today.run("lastSetFor('press','2026-12-09').kg"),12.5);
+today.run("workoutSets['2026-12-05']={press:[{reps:12,kg:12.5},{reps:12,kg:12.5}]}");
+assert.match(today.run("progressHint('press','2026-12-09')"),/Repeat this load once more/);
+today.run("workoutSets['2026-12-02']={press:[{reps:12,kg:12.5},{reps:13,kg:12.5}]}");
+assert.match(today.run("progressHint('press','2026-12-09')"),/make the smallest load increase and start near 8 reps/);
+assert.match(today.run("progressHint('row','2026-12-09')"),/10 clean reps/);
+assert.equal(today.run("lastSetFor('row','2026-12-09')"),null);
+// Charts: a one-axis line chart with a table view, and the minutes chart with the 150-minute goal.
+today.run("checkins={'2026-12-01':{weight:74.8,systolic:128,diastolic:82},'2026-12-08':{weight:74.6,systolic:124,diastolic:80,minutes:40}}");
+const trendsHtml=today.run('trends()');
+assert.match(trendsHtml,/Weight, 2 readings in the last 4 weeks\. Latest on Dec 8: Weight 74\.6 kg/);
+assert.match(trendsHtml,/Blood pressure, 2 readings.*Top 124, Bottom 80 mm Hg/);
+assert.match(trendsHtml,/This week so far: 40 of 150 minutes/);
+assert.match(trendsHtml,/<th scope="col">Top \(mm Hg\)<\/th>/);
+assert.match(today.run("lineChart('Waist','cm',[{name:'Waist',cls:'a',points:[]}],[],1)"),/No readings in the last 4 weeks/);
+// Grocery count for the Today tile and More page.
+today.run("week=0;prepDays=3;groceries={}");
+const items=today.run('Object.keys(groceryTotals(0,3)).length');
+today.run("groceries={0:{dahi:true}}");
+assert.equal(today.run('groceriesLeft()'),items-1);
+assert.match(today.run('more()'),/App settings/);
+storage.delete('ff-checkin');
+
 const scope='https://example.test/pulse-and-plates/';
 const worker=vm.createContext({self:{registration:{scope},addEventListener(){}},URL});
 vm.runInContext(fs.readFileSync(path.join(docs,'sw.js'),'utf8'),worker);
@@ -182,4 +287,4 @@ resumed.run("today='2026-12-01';selectedDate=today;document.visibilityState='vis
 resumed.listeners.visibilitychange();
 assert.equal(resumed.run('today'),resumed.run('dateKey(new Date())'));
 assert.equal(resumed.run('selectedDate'),resumed.run('today'));
-console.log('PASS: 31 recipes (3 breakfasts, 2 add-ons), 28 three-meal days, meal swaps, add-ons, label values and updated groceries, the 12-week counter, workout details, exercise media, cache versioning, date rollover, and new and legacy calendar entries.');
+console.log('PASS: Today rings, tasks, check-in validation and saves, blood pressure categories and lifting limits, weight trend advice, streaks, progression hints, charts, 31 recipes (3 breakfasts, 2 add-ons), 28 three-meal days, meal swaps, add-ons, label values and updated groceries, the 12-week counter, workout details, exercise media, cache versioning, date rollover, and new and legacy calendar entries.');

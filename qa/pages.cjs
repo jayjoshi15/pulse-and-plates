@@ -30,19 +30,23 @@ async function main() {
  try {
   browser = await chromium.launch({executablePath: process.env.PULSE_PLATES_CHROMIUM || '/usr/bin/chromium', headless: true});
   const context = await browser.newContext({viewport: {width: 390, height: 844}, locale: 'en-US', timezoneId: 'UTC', acceptDownloads: true});
-  // Keep Google Fonts out of the test so it runs without internet access.
-  await context.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
+  // The app is self-contained: no fonts, scripts or images from other hosts.
+  const external = [];
+  context.on('request', request => { if (!request.url().startsWith(root) && !request.url().startsWith('data:') && !request.url().startsWith('blob:')) external.push(request.url()); });
   const page = await context.newPage();
   await page.clock.setFixedTime(new Date('2026-12-07T12:00:00Z'));
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
 
-  // Fresh load with empty storage: the page must render past the logo (the earlier `top` startup bug).
+  // Fresh load with empty storage opens Today: three meals and the workout, three rings and the tab bar.
   await page.goto(root);
   await page.locator('h1').waitFor();
-  assert.match(await page.locator('h1').innerText(), /Eat well/);
-  assert.equal(await page.locator('.daily-meals .meal').count(), 3);
+  assert.match(await page.locator('h1').innerText(), /Good afternoon/);
+  assert.equal(await page.locator('.task').count(), 4);
+  assert.equal(await page.locator('.ring-value').count(), 3);
+  assert.equal(await page.locator('#tabbar a').count(), 5);
+  assert.equal(await page.locator('#tabbar a[aria-current]').innerText(), 'Today');
 
   // Service worker: registered under the project path, controls the page after a reload, and caches this version.
   const version = fs.readFileSync(path.join(docs, 'sw.js'), 'utf8').match(/const version = '(\w+)'/)[1];
@@ -53,7 +57,7 @@ async function main() {
   assert.deepEqual(caches, ['pulse-and-plates:' + root + ':' + version]);
 
   // Every view fits a 390 px screen.
-  for (const view of ['plan', 'recipes', 'prep', 'gym', 'supplements', 'tracker', 'settings']) {
+  for (const view of ['today', 'plan', 'recipes', 'prep', 'gym', 'supplements', 'tracker', 'settings', 'more']) {
    await page.goto(root + '#' + view);
    await page.locator('h1').waitFor();
    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, view);
@@ -94,6 +98,22 @@ async function main() {
   assert.match(await page.locator('[data-plan-calories]').innerText(), /This plan has 2,199 kcal\. 1 kcal below/);
   await page.getByLabel('Daily add-on for steady weight').selectOption('none');
 
+  // A check-in saved on Today persists, appears on the calendar date and in the trends.
+  await page.goto(root + '#today');
+  const checkin = page.locator('#checkin');
+  await checkin.getByLabel('Weight (kg)').fill('70.4');
+  await checkin.getByLabel('Top (systolic)').fill('121');
+  await checkin.getByLabel('Bottom (diastolic)').fill('79');
+  await checkin.getByRole('button', {name: 'Save check-in'}).click();
+  await page.waitForFunction(() => /Check-in saved\. Elevated/.test(document.querySelector('#checkin [role="status"]').textContent));
+  await page.reload();
+  assert.equal(await page.locator('#checkin').getByLabel('Weight (kg)').inputValue(), '70.4');
+  assert.match(await page.locator('.chart-plot').nth(1).getAttribute('aria-label'), /Top 121, Bottom 79 mm Hg/);
+  await page.goto(root + '#tracker');
+  await page.locator('[data-date="2026-12-07"]').click();
+  assert.match(await page.locator('[data-date="2026-12-07"]').getAttribute('aria-label'), /check-in logged/);
+  assert.equal(await page.locator('[data-checkin="2026-12-07"]').getByLabel('Top (systolic)').inputValue(), '121');
+
   await page.goto(root + '#settings');
   await page.getByLabel('Weight in kg').fill('72.5');
   await page.getByRole('button', {name: 'Save profile'}).click();
@@ -102,6 +122,7 @@ async function main() {
   const backup = JSON.parse(fs.readFileSync(backupFile, 'utf8'));
   assert.equal(Object.values(JSON.parse(backup.data['ff-workout-sets']))[0].press[0].kg, 14);
   assert.deepEqual(JSON.parse(backup.data['ff-calories'])['2026-12-06'], {intake:2100,burn:2200});
+  assert.deepEqual(JSON.parse(backup.data['ff-checkin'])['2026-12-07'], {weight:70.4,systolic:121,diastolic:79});
 
   // Offline: the app shell, scripts and exercise images load from the cache.
   await context.setOffline(true);
@@ -127,6 +148,7 @@ async function main() {
    {'ff-labels':JSON.stringify({paneer:{1:'unknown'}})},
    {'ff-workout-sets':JSON.stringify({'2026-12-07':{press:[{reps:9,kg:'unknown'}]}})},
    {'ff-calories':JSON.stringify({'2026-12-06':{intake:2100,burn:-1}})},
+   {'ff-checkin':JSON.stringify({'2026-12-07':{systolic:121}})},
   ]) {
    await upload({...backup.data, ...invalid});
    await page.waitForFunction(() => /Choose a valid Pulse/.test(document.querySelector('#backup-status').textContent));
@@ -176,8 +198,12 @@ async function main() {
   assert.equal(await eaten.inputValue(), '2100');
   assert.match(await page.locator('#calorie-result').innerText(), /100 kcal below/);
 
+  await page.locator('[data-date="2026-12-07"]').click();
+  assert.equal(await page.locator('[data-checkin="2026-12-07"]').getByLabel('Weight (kg)').inputValue(), '70.4');
+
   assert.deepEqual(errors, []);
-  console.log('PASS: GitHub Pages path, offline reload, 390 px views, calorie logs and meal comparison, backup validation and restore, quota recovery, cross-tab refresh, and saves after restore.');
+  assert.deepEqual(external, []);
+  console.log('PASS: GitHub Pages path, Today on first load, check-ins that persist through reload, backup and restore, no requests to other hosts, offline reload, 390 px views, calorie logs and meal comparison, backup validation and restore, quota recovery, cross-tab refresh, and saves after restore.');
  } finally {
   await browser?.close();
   server.close();

@@ -5,20 +5,29 @@ const plannedSlots=[0,1,3];
 const workoutSlot=4;
 const cycle=[0,0,1,1,2,2,0];
 const icons={
- plan:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>',
+ today:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="2"/>',
+ plan:'<path d="M3.5 11h17a8.5 8.5 0 0 1-17 0zM8 3.5v4m4-4v4m4-4v4"/>',
  recipes:'<path d="M3 5c4-1 7 0 9 2 2-2 5-3 9-2v15c-4-1-7 0-9 2-2-2-5-3-9-2zM12 7v15"/>',
  prep:'<path d="M3 5h2l2 11h12l2-8H6m3 12h.01M18 20h.01"/>',
  gym:'<path d="M3 10v4m4-7v10m10-10v10m4-7v4M7 12h10"/>',
  supplements:'<path d="M8 3h8v4H8zM9 7v3l-3 2v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8l-3-2V7M6 14h12"/>',
  tracker:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 2 2 5-4"/>',
- settings:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>'
+ settings:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',
+ more:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+ heart:'<path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/><path d="M7 12h2.5l1.5-2.5 2 5 1.5-2.5H17"/>',
+ scale:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 10a5 5 0 0 1 7 0M12 12.5l1.6-2.6"/>',
+ flame:'<path d="M12 3c.8 3 5 5.2 5 10a5 5 0 0 1-10 0c0-2.4 1.3-3.9 2.4-4.9.2 1.6.9 2.5 1.9 2.9.3-2.9-.5-5.3.7-8z"/>',
+ streak:'<circle cx="12" cy="12" r="9"/><path d="m8 12.4 2.7 2.7L16 9.6"/>'
 };
-const nav={plan:'Meal plan',recipes:'Recipes',prep:'Prep & groceries',gym:'Gym routine',supplements:'Supplements',tracker:'Calendar tracker',settings:'App settings'};
+const nav={today:'Today',plan:'Meal plan',recipes:'Recipes',prep:'Prep & groceries',gym:'Gym routine',supplements:'Supplements',tracker:'Calendar tracker',settings:'App settings'};
+const tabs={today:'Today',plan:'Meals',gym:'Gym',tracker:'Calendar',more:'More'};
+const moreRoutes=['recipes','prep','supplements','settings'];
 const svg=key=>'<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24">'+icons[key]+'</svg></span>';
 const main=document.querySelector('#main');
 const dialog=document.querySelector('#recipe');
 const fmt=new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric'});
 const longDate=new Intl.DateTimeFormat(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+const dayDate=new Intl.DateTimeFormat(undefined,{weekday:'long',month:'long',day:'numeric'});
 function dateKey(date){return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')}
 function dateFrom(key){const [y,m,d]=key.split('-').map(Number);return new Date(y,m-1,d,12)}
 function offset(date,n){return new Date(date.getFullYear(),date.getMonth(),date.getDate()+n,12)}
@@ -34,6 +43,16 @@ function validCalories(entry){
  return isRecord(entry)&&Object.keys(entry).length===2&&
   (entry.intake===null||wholeCalories(entry.intake))&&
   (entry.burn===null||(wholeCalories(entry.burn)&&entry.burn>0));
+}
+// Daily check-in ranges. Blood pressure is stored as whole mm Hg and needs both numbers.
+const checkinFields={weight:[20,400],waist:[30,250],systolic:[60,260],diastolic:[30,160],minutes:[0,1440]};
+function validCheckin(entry){
+ if(!isRecord(entry))return false;
+ const keys=Object.keys(entry), has=key=>Object.hasOwn(entry,key);
+ return keys.length>0&&keys.every(key=>Object.hasOwn(checkinFields,key)&&Number.isFinite(entry[key])&&
+   entry[key]>=checkinFields[key][0]&&entry[key]<=checkinFields[key][1])&&
+  has('systolic')===has('diastolic')&&(!has('systolic')||(Number.isInteger(entry.systolic)&&Number.isInteger(entry.diastolic)&&entry.systolic>entry.diastolic))&&
+  (!has('minutes')||Number.isInteger(entry.minutes));
 }
 const validDate=key=>typeof key==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(key)&&dateKey(dateFrom(key))===key;
 const validBreakfast=id=>typeof id==='string'&&Object.hasOwn(recipes,id)&&recipes[id].ready&&!recipes[id].addon;
@@ -59,6 +78,7 @@ const recordChecks={
   everyEntry(items,(food,checked)=>Object.hasOwn(foods,food)&&typeof checked==='boolean')),
  'ff-log':value=>everyEntry(value,(date,entry)=>validDate(date)&&everyEntry(entry,validCalendarField)),
  'ff-calories':value=>everyEntry(value,(date,entry)=>validDate(date)&&validCalories(entry)),
+ 'ff-checkin':value=>everyEntry(value,(date,entry)=>validDate(date)&&validCheckin(entry)),
  'ff-workout-sets':value=>everyEntry(value,(date,sets)=>validDate(date)&&
   everyEntry(sets,(lift,items)=>Object.hasOwn(lifts,lift)&&Array.isArray(items)&&items.every(validSet)))
 };
@@ -75,7 +95,7 @@ function restoredRecords(raw){
   return typeof snapshot?.id==='string'&&isRecord(snapshot.data)?snapshot:null;
  }catch{return null}
 }
-let openedRestore=null;
+let openedRestore=null, reloading=false;
 try{openedRestore=restoredRecords(localStorage.getItem(restoreKey))}catch{}
 function read(key,fallback){
  try{
@@ -86,7 +106,7 @@ function read(key,fallback){
 function save(key,data){
  try{
   const currentRestore=restoredRecords(localStorage.getItem(restoreKey));
-  if(currentRestore?.id!==openedRestore?.id){location.reload();return false}
+  if(currentRestore?.id!==openedRestore?.id){reloading=true;location.reload();return false}
   const raw=JSON.stringify(data);
   if(currentRestore){
    currentRestore.data[key]=raw;
@@ -95,6 +115,8 @@ function save(key,data){
   return true;
  }catch{return false}
 }
+// Another tab restored a backup: the page reloads, so don't report a failed save.
+function warn(message){if(!reloading)alert(message)}
 function metric(value){const number=Number(value);return Number.isFinite(number)&&number>0?number:null}
 const savedProfile=read('ff-profile',{});
 let profile={weight:metric(savedProfile.weight),height:metric(savedProfile.height)};
@@ -115,6 +137,7 @@ let gymMonday=mondayOf(dateFrom(today));
 let selectedDate=today, month=dateFrom(today);
 let log=read('ff-log',{}), groceries=read('ff-groceries',{});
 let calorieLog=read('ff-calories',{});
+let checkins=read('ff-checkin',{});
 let labelValues=read('ff-labels',{});
 applyLabelValues(labelValues);
 let addOn=read('ff-addon','none');
@@ -128,7 +151,8 @@ function programWeek(date){
 let breakfastSwaps=read('ff-ready-breakfasts',{});
 let workoutSets=read('ff-workout-sets',{});
 const readyRecipes=Object.values(recipes).filter(recipe=>recipe.ready&&!recipe.addon);
-let restEnd=0, restInterval;
+let restEnd=0, restTotal=1, restInterval, chimeContext;
+let lastPage=null, ringsShown=null;
 let activeRecipe=null, portions=1, opener;
 const swapKey=(w,d)=>w+':'+d;
 function idsFor(w,d){
@@ -139,6 +163,78 @@ function idsFor(w,d){
 const sums=ids=>[0,1,2].map(i=>ids.reduce((sum,id)=>sum+recipes[id].nutrition[i],0));
 const addOnLabels={none:'None',nuts:'Nuts & banana',milk:'Milk & nuts',both:'Both'};
 const kcalText=value=>value.toLocaleString()+' kcal';
+// Planned meals for a calendar date. Older entries use four meal slots; keep their recipe titles and saved marks.
+function dayPlan(key){
+ const date=dateFrom(key), w=weekOf(date), d=dayOf(date), current=log[key]||{};
+ const previousPlan=Boolean(log[key]&&!current.scheduleVersion);
+ const ids=previousPlan?menus[w].previousSets[cycle[d]].slice():idsFor(w,d);
+ if(!previousPlan&&current[0]&&validBreakfast(current.breakfastId))ids[0]=current.breakfastId;
+ return {ids,mealSlots:previousPlan?[0,1,2,3]:plannedSlots,previousPlan,w,d};
+}
+const plannedMinutes=d=>Number.parseInt(training[d].duration,10)||0;
+// Logged minutes win. A workout marked done without logged minutes counts its shortest planned length.
+function activeMinutes(key){
+ const minutes=checkins[key]?.minutes;
+ if(Number.isFinite(minutes))return minutes;
+ return log[key]?.[workoutSlot]==='done'?plannedMinutes(dayOf(dateFrom(key))):0;
+}
+function weekMinutes(monday,end=today){
+ let total=0;
+ for(let i=0;i<7;i++){const key=dateKey(offset(monday,i));if(key>end)break;total+=activeMinutes(key)}
+ return total;
+}
+function readings(field,count,end=today){
+ const last=dateFrom(end);
+ return Array.from({length:count},(_,i)=>dateKey(offset(last,i-count+1)))
+  .filter(key=>Number.isFinite(checkins[key]?.[field])).map(key=>[key,checkins[key][field]]);
+}
+const mean=values=>values.reduce((sum,value)=>sum+value,0)/values.length;
+function weightTrend(){
+ const recent=readings('weight',7), earlier=readings('weight',7,dateKey(offset(dateFrom(today),-7)));
+ if(!recent.length)return null;
+ const now=mean(recent.map(([,value])=>value));
+ return {now,count:recent.length,change:recent.length>=2&&earlier.length>=2?now-mean(earlier.map(([,value])=>value)):null};
+}
+function latest(field){
+ const key=Object.keys(checkins).filter(date=>date<=today&&Number.isFinite(checkins[date][field])).sort().pop();
+ return key?{date:key,entry:checkins[key]}:null;
+}
+const bodyWeight=()=>latest('weight')?.entry.weight??profile.weight;
+const kgText=value=>(Math.round(value*10)/10).toLocaleString(undefined,{minimumFractionDigits:1,maximumFractionDigits:1})+' kg';
+// AHA categories describe averages of several readings, so the app labels a single reading as a range.
+function bpCategory(systolic,diastolic){
+ if(systolic>180||diastolic>120)return ['bad','Severe range'];
+ if(systolic>=140||diastolic>=90)return ['bad','Stage 2 range'];
+ if(systolic>=130||diastolic>=80)return ['warn','Stage 1 range'];
+ if(systolic>=120)return ['warn','Elevated'];
+ return ['good','Normal range'];
+}
+// Lifting limits from the AHA resistance-exercise statement, as listed under Train safely.
+function trainingGate(key){
+ const entry=checkins[key];
+ if(!Number.isFinite(entry?.systolic))return null;
+ const reading=entry.systolic+'/'+entry.diastolic+' mm Hg';
+ if(entry.systolic>180||entry.diastolic>110)return {level:'exercise',reading,text:'Your logged reading for this day is '+reading+'. Skip exercise today and contact your clinician.'};
+ if(entry.systolic>160||entry.diastolic>100)return {level:'lifting',reading,text:'Your logged reading for this day is '+reading+'. Skip lifting today and contact your clinician.'};
+ return {level:'ok',reading,text:'Resting blood pressure logged for this day: '+reading+'.'};
+}
+const severeText=' Rest for a few minutes and measure again. If it stays above 180/120, contact your clinician right away. Call emergency services if you also have chest pain, shortness of breath, back pain, numbness, weakness, vision changes or trouble speaking.';
+function dayComplete(key){
+ const entry=log[key];
+ return Boolean(entry)&&(entry.scheduleVersion?plannedSlots:[0,1,2,3]).every(slot=>entry[slot]==='done');
+}
+function streak(){
+ let date=dateFrom(today), count=0;
+ if(!dayComplete(today))date=offset(date,-1);
+ while(count<3660&&dayComplete(dateKey(date))){count++;date=offset(date,-1)}
+ return count;
+}
+function groceryTotals(w,count){
+ const totals={};
+ for(let d=0;d<count;d++)for(const id of idsFor(w,d).concat(addOnIds()))for(const [key,g] of recipes[id].items)totals[key]=(totals[key]||0)+g;
+ return totals;
+}
+const groceriesLeft=()=>Object.keys(groceryTotals(week,prepDays)).filter(key=>!groceries[week]?.[key]).length;
 function completedCalories(){
  const date=dateFrom(today);
  return Array.from({length:7},(_,i)=>calorieLog[dateKey(offset(date,-i-1))]).filter(Boolean);
@@ -149,15 +245,27 @@ function balanceText(intake,burn){
  if(!difference)return 'Intake matches estimated burn.';
  return kcalText(Math.abs(difference))+(difference>0?' above':' below')+' estimated burn.';
 }
+function trendText(){
+ const trend=weightTrend();
+ if(trend?.change==null)return '';
+ const size=Math.abs(trend.change), steady=size<0.25;
+ const compared=steady?'about the same as':size.toFixed(1)+' kg '+(trend.change<0?'lower':'higher')+' than';
+ const advice=steady?'That’s steady, so keep your current portions.':trend.change<0
+  ?'If you want to hold your weight steady, add a top-up or a little more grain.'
+  :'If you want to hold your weight steady, drop a top-up or trim grain portions.';
+ return '<p data-weight-trend>Your 7-day average weight is '+kgText(trend.now)+', '+compared+' the week before. '+advice+'</p>';
+}
 function planCalories(ids,kcal){
+ const trend=trendText();
  const days=completedCalories().filter(entry=>entry.burn!==null);
  const link='<a href="#tracker">Log calories in the calendar</a>.';
- if(!days.length)return '<p>Compare your planned intake with completed days from Apple Fitness. '+link+'</p>';
+ if(!days.length)return trend+'<p>Compare your planned intake with completed days from Apple Fitness. '+link+'</p>';
  const burn=averageCalories(days,'burn');
  const choices=Object.entries(addOnPlans).map(([id,extras])=>({id,total:sums(ids.concat(extras))[0]}));
  const closest=choices.reduce((best,choice)=>Math.abs(choice.total-burn)<Math.abs(best.total-burn)?choice:best);
  const suggestion=closest.id===addOn?'':(closest.id==='none'?' The three meals alone':' The '+addOnLabels[closest.id].toLowerCase()+' add-on')+' gets closest at '+kcalText(closest.total)+'.';
- return '<p data-plan-calories>Average daily burn over '+days.length+' of the last 7 completed days is '+kcalText(burn)+'. This plan has '+kcalText(kcal)+'. '+balanceText(kcal,burn)+suggestion+' '+link+'</p>';
+ return trend+'<p data-plan-calories>Average daily burn over '+days.length+' of the last 7 completed days is '+kcalText(burn)+'. This plan has '+kcalText(kcal)+'. '+balanceText(kcal,burn)+suggestion+' '+link+
+  ' Wrist devices can misjudge daily burn by 20% or more, so let your weight trend decide portion changes. <a href="https://pubmed.ncbi.nlm.nih.gov/28538708/">Wearable accuracy study</a></p>';
 }
 const pageBanner=label=>'<div class="top"><span class="kicker">'+label+'</span><span class="pill">Vegetarian · Whole foods</span></div>';
 const intro=(label,title,desc)=>pageBanner(label)+'<header class="intro"><h1>'+title+'</h1><p class="secondary">'+desc+'</p></header>';
@@ -171,7 +279,8 @@ function card(id,slot){
 function plan(){
  const ids=idsFor(week,day), extras=addOnIds(), [kcal,protein,sodium]=sums(ids.concat(extras));
  const note=days[day]+(extras.length?' · with add-on':' · estimated');
- const proteinReference=profile.weight?'about '+Math.round(profile.weight*1.6)+' g per day (1.6 g/kg)':'about 1.6 g per kg of body weight per day';
+ const weight=bodyWeight();
+ const proteinReference=weight?'about '+Math.round(weight*1.6)+' g per day (1.6 g/kg)':'about 1.6 g per kg of body weight per day';
  return pageBanner('YOUR MEAL & TRAINING PLAN')+
  '<section class="hero"><div class="hero-text"><div class="kicker">High-protein vegetarian meals</div><h1>Eat well.<br><em>Lift steadily.</em></h1><p>One ready-to-eat breakfast and two cooked meals each day. Batch quinoa and dal to make workdays easier.</p><button class="button" data-jump>See this week’s meals</button></div></section>'+
  '<div class="stats"><div class="stat"><small>Planned protein</small><strong>'+protein+' g</strong><small>'+note+'</small></div><div class="stat"><small>Planned energy</small><strong>'+kcal.toLocaleString()+' kcal</strong><small>'+note+'</small></div><div class="stat"><small>Estimated sodium</small><strong>'+sodium+' mg</strong><small>Before added salt</small></div></div>'+
@@ -179,7 +288,7 @@ function plan(){
  '<div class="meal-swap"><label for="breakfast-swap">Ready-to-eat breakfast</label><select id="breakfast-swap">'+readyRecipes.map(r=>'<option value="'+r.id+'" '+(ids[0]===r.id?'selected':'')+'>'+r.name+'</option>').join('')+'</select></div>'+
  '<div class="meal-swap"><label for="addon-select">Daily add-on for steady weight</label><select id="addon-select">'+Object.keys(addOnPlans).map(key=>'<option value="'+key+'" '+(addOn===key?'selected':'')+'>'+addOnLabels[key]+(key==='none'?'':' · +'+sums(addOnPlans[key])[0]+' kcal')+'</option>').join('')+'</select></div>'+
  '<div class="meal-grid daily-meals">'+ids.map((id,i)=>card(id,slots[plannedSlots[i]])).join('')+extras.map(id=>card(id,'Daily add-on')).join('')+'</div></section>'+
- '<section class="panel notice"><h3>Portions for steady weight and training</h3>'+planCalories(ids,kcal)+'<p>Food labels, recipes and wearables give estimates. Average three morning weigh-ins each week and compare two-week trends. If your weight is dropping and you want to hold it steady, use an add-on or increase grain portions. If it rises beyond your intended trend, step back down.</p><p>For resistance training, '+proteinReference+' is a practical reference. Gains tend to level off around that intake. If you have kidney disease, ask your clinician what protein intake suits you. Replace the generic dahi, paneer, tofu, milk and roasted edamame values with your own labels in <a href="#settings">App settings</a>.</p><p>Sodium excludes added salt. A quarter teaspoon of salt adds about 580 mg of sodium. <a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">Protein and resistance training review</a> · <a href="https://www.heart.org/en/healthy-living/healthy-eating/eat-smart/sodium/how-much-sodium-should-i-eat-per-day">AHA sodium guidance</a></p></section>';
+ '<section class="panel notice"><h3>Portions for steady weight and training</h3>'+planCalories(ids,kcal)+'<p>Food labels, recipes and wearables give estimates. Average three morning weigh-ins each week in the <a href="#today">Today</a> check-in and compare two-week trends. If your weight is dropping and you want to hold it steady, use an add-on or increase grain portions. If it rises beyond your intended trend, step back down.</p><p>For resistance training, '+proteinReference+' is a practical reference. Gains tend to level off around that intake. If you have kidney disease, ask your clinician what protein intake suits you. Replace the generic dahi, paneer, tofu, milk and roasted edamame values with your own labels in <a href="#settings">App settings</a>.</p><p>Sodium excludes added salt. A quarter teaspoon of salt adds about 580 mg of sodium. <a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">Protein and resistance training review</a> · <a href="https://www.heart.org/en/healthy-living/healthy-eating/eat-smart/sodium/how-much-sodium-should-i-eat-per-day">AHA sodium guidance</a></p></section>';
 }
 function library(){
  return intro('Recipe library','Recipes','Find ready-to-eat meals and cooked dishes with weighed ingredients and per-serving estimates.')+'<label for="search" class="secondary">Find a recipe or ingredient</label><br><input id="search" class="filter" type="search" placeholder="Try quinoa, edamame or dahi"><div id="recipe-results" class="meal-grid" aria-live="polite"></div>';
@@ -189,12 +298,7 @@ function results(){
  document.querySelector('#recipe-results').innerHTML=found.length?found.map(r=>card(r.id)).join(''):'<p>No recipes match your search.</p>';
 }
 function prep(){
- const count=prepDays, totals={};
- for(let d=0;d<count;d++){
-   for(const id of idsFor(week,d).concat(addOnIds())){
-     for(const [key,g] of recipes[id].items) totals[key]=(totals[key]||0)+g;
-   }
- }
+ const count=prepDays, totals=groceryTotals(week,count);
  const checked=groceries[week]||{};
  let weeklyDahi=0, breakfastDahi=0;
  for(let d=0;d<7;d++)idsFor(week,d).forEach((id,i)=>{const grams=recipes[id].items.find(([key])=>key==='dahi')?.[1]||0;weeklyDahi+=grams;if(!i)breakfastDahi+=grams});
@@ -213,8 +317,48 @@ function setHistory(date,key){
  return '<ol>'+sets.map(({reps,kg})=>'<li>'+reps+' reps · '+(kg===null?'Body weight':kg+' kg')+'</li>').join('')+'</ol>'+
  '<button class="button" type="button" data-undo-set="'+key+'" data-workout-date="'+date+'">Undo last set</button>';
 }
+function sessionsBefore(key,date){
+ return Object.keys(workoutSets).filter(day=>day<date&&workoutSets[day][key]?.some(validSet)).sort().reverse();
+}
+function repRange(key){
+ const match=lifts[key].reps.match(/×\s*(\d+)–(\d+)/);
+ return match?[Number(match[1]),Number(match[2])]:null;
+}
+// Double progression: add reps across the range, then the smallest load step after two sessions at the top.
+function progressHint(key,date){
+ const range=repRange(key);
+ if(!range)return '';
+ const [low,high]=range, sessions=sessionsBefore(key,date);
+ if(!sessions.length)return '<p class="hint" data-progress-hint>First log for this lift. Choose a load you can lift for '+low+' clean reps with 3–4 left in reserve.</p>';
+ const setsOn=day=>workoutSets[day][key].filter(validSet);
+ const heaviest=day=>Math.max(0,...setsOn(day).map(set=>set.kg??0));
+ const topped=day=>setsOn(day).every(set=>set.reps>=high);
+ const [last,before]=sessions;
+ const summary='Last time, '+shortDate.format(dateFrom(last))+': '+setsOn(last).map(({reps,kg})=>reps+(kg===null?' reps':' × '+kg+' kg')).join(', ')+'.';
+ let next='Keep this load and add a rep where you can, working toward '+high+' on every set.';
+ if(topped(last))next=before&&topped(before)&&heaviest(before)===heaviest(last)
+  ?'Every set reached '+high+' reps in your last two sessions. If you had 2–3 reps left, make the smallest load increase and start near '+low+' reps.'
+  :'Every set reached '+high+' reps. Repeat this load once more with 2–3 reps left before adding weight.';
+ return '<p class="hint" data-progress-hint>'+summary+' '+next+'</p>';
+}
+function lastSetFor(key,date){
+ const current=workoutSets[date]?.[key]?.filter(validSet)||[];
+ if(current.length)return current[current.length-1];
+ const previous=sessionsBefore(key,date)[0];
+ if(!previous)return null;
+ const sets=workoutSets[previous][key].filter(validSet);
+ return sets[sets.length-1];
+}
+function gateBanner(key,lifting){
+ const gate=trainingGate(key);
+ if(gate&&(gate.level==='exercise'||(gate.level==='lifting'&&lifting)))return '<div class="alert alert-stop" role="note" data-bp-check><strong>Blood pressure check</strong><p>'+gate.text+'</p></div>';
+ if(gate?.level==='lifting')return '<p class="hint" data-bp-check>Your logged reading for this day is '+gate.reading+', above the lifting limit in Train safely. Contact your clinician.</p>';
+ if(gate)return '<p class="hint hint-good" data-bp-check>'+gate.text+'</p>';
+ if(lifting&&key===today)return '<p class="hint" data-bp-check>Before you lift, sit quietly for 5 minutes, measure your blood pressure and add it to the <a href="#today">Today check-in</a>.</p>';
+ return '';
+}
 function liftCard(key,date,open,twoSets){
- const lift=lifts[key], media=exerciseImages[key];
+ const lift=lifts[key], media=exerciseImages[key], previous=lastSetFor(key,date);
  const target=twoSets?lift.reps.replace('2–3','2'):lift.reps;
  return '<details class="lift" data-lift="'+key+'"'+(open?' open':'')+'><summary>'+lift.name+' <span>'+target+'</span></summary>'+
  '<div class="lift-content"><div class="lift-instructions"><p class="secondary">'+lift.focus+' · Rest '+lift.rest+'</p><ol>'+
@@ -226,9 +370,9 @@ function liftCard(key,date,open,twoSets){
  '<details class="reference-photos"><summary>Form images and credits</summary><figure><div class="exercise-frames">'+
  media.frames.map(frame=>'<a href="'+frame.source+'" target="_blank" rel="noopener"><img src="'+frame.src+'" width="'+frame.width+'" height="'+frame.height+'" alt="'+frame.alt+'" loading="lazy"></a>').join('')+
  '</div><figcaption class="fine">Images by '+media.author+' · <a href="'+media.licenseUrl+'" target="_blank" rel="noopener">'+media.license+'</a></figcaption></figure></details>'+
- '<div class="set-record"><h3>Log a set</h3><form class="set-form" data-set-lift="'+key+'" data-workout-date="'+date+'">'+
- '<label>Reps<input name="reps" type="number" inputmode="numeric" min="1" max="100" step="1" required></label>'+
- '<label>Load in kg<input name="load" type="number" inputmode="decimal" min="0" max="500" step="any"></label>'+
+ '<div class="set-record"><h3>Log a set</h3>'+progressHint(key,date)+'<form class="set-form" data-set-lift="'+key+'" data-workout-date="'+date+'">'+
+ '<label>Reps<input name="reps" type="number" inputmode="numeric" min="1" max="100" step="1" required placeholder="'+(previous?.reps??'')+'"></label>'+
+ '<label>Load in kg<input name="load" type="number" inputmode="decimal" min="0" max="500" step="any" value="'+(previous?.kg??'')+'"></label>'+
  '<button class="button primary" type="submit">Save set</button><button class="button" type="button" data-start-rest="'+key+'">Start rest</button></form>'+
  '<div class="set-history" aria-live="polite">'+setHistory(date,key)+'</div></div></div></details>';
 }
@@ -247,7 +391,7 @@ function gym(){
  '<div class="section-title"><div><h2>Week of '+shortDate.format(gymMonday)+'</h2><p class="secondary" data-program-week>'+phase+'</p></div><button class="button" data-workout-today>Today</button></div><div class="workout-week" aria-label="Weekly workouts">'+weekCards+'</div>'+
  '<div class="section-title workout-heading"><div><h2>'+workout.name+'</h2><p class="secondary">'+longDate.format(date)+' · '+workout.duration+(workout.lifts.length?' · <span data-set-count>'+setCount(dateId)+' sets logged</span>':'')+'</p></div>'+
  '<div class="actions"><button class="button" data-log-workout="'+dateId+'">Open in calendar</button><button class="button primary" data-finish-workout="'+dateId+'" '+(done?'disabled':'')+'>'+(done?'Workout done':'Mark workout done')+'</button></div></div>'+
- (workout.lifts.length?'<p class="secondary">Open a lift to play and rotate the 3D demo. Enter load per dumbbell or as shown on the machine. Leave it blank for a body-weight set.</p>'+(workout.note?'<p class="secondary">'+workout.note+'</p>':'')+workout.lifts.map((key,i)=>liftCard(key,dateId,i===0,week12===null||week12<=2)).join(''):'<section class="panel"><p>'+workout.detail+'</p></section>')+
+ gateBanner(dateId,workout.lifts.length>0)+(workout.lifts.length?'<p class="secondary">Open a lift to play and rotate the 3D demo. Enter load per dumbbell or as shown on the machine. Leave it blank for a body-weight set.</p>'+(workout.note?'<p class="secondary">'+workout.note+'</p>':'')+workout.lifts.map((key,i)=>liftCard(key,dateId,i===0,week12===null||week12<=2)).join(''):'<section class="panel"><p>'+workout.detail+'</p></section>')+
  '<div class="panels"><section class="panel"><h3>12-week progression</h3><p>Warm up with 5–10 minutes of easy walking and a light set for your first press and pull. Cool down gradually.</p><p><strong>Weeks 1–2.</strong> Do two working sets per exercise on Monday and Friday. Start at the low end of the range with 3–4 clean reps left.</p><p><strong>Weeks 3–12.</strong> Add reps first. Add a third set where listed if you’re recovering well. When every set reaches the top of the range twice with 2–3 reps left, make the smallest weight increase and start at the low end again.</p><p><strong>Wednesday maintenance.</strong> Keep two comfortable sets at a steady load. Leave at least four reps in reserve. Build toward 150 minutes of moderate activity weekly. Walks can move to any day or be split into 10–15 minute blocks.</p></section>'+
  '<section class="panel"><h3>Track progress</h3><p>Average three morning weigh-ins a week. Measure your waist at the navel once a week after breathing out. Log loads and reps for each lift. Every four weeks, measure your relaxed upper arm and chest and take photos in the same light.</p><p><strong>12-week check.</strong> If your goal is a steady weight, aim for an average within about 1 kg of your start, a steady or smaller waist, and more reps or load on presses, rows, pulldowns and curls. Visible upper-body changes usually take several months.</p></section>'+
  '<section class="panel notice"><h3>Train safely</h3><p>If you have high blood pressure, heart or kidney disease, or take blood pressure medicine, ask your clinician about a suitable effort and resting blood pressure limits before you start. Exhale during the effort and inhale as you return. Finish each set with reps in reserve. If you take a beta-blocker, use reps in reserve for lifting and the talk test for walking.</p><p><strong>Skip lifting and contact your clinician</strong> if your resting top number is above 160 or your bottom number is above 100 mm Hg. Skip exercise if your top number is above 180 or your bottom number is above 110. Stop if you feel dizzy or notice a racing or irregular heartbeat. <strong>Call emergency services</strong> for chest pain or pressure, severe shortness of breath, fainting, or stroke symptoms such as sudden weakness or trouble speaking.</p><a href="https://www.heart.org/en/health-topics/high-blood-pressure/changes-you-can-make-to-manage-high-blood-pressure/getting-active-to-control-high-blood-pressure">AHA exercise guidance</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/17638929/">AHA resistance exercise statement</a></section></div>';
@@ -310,25 +454,242 @@ function caloriePanel(planned){
 function tracker(){
  const first=new Date(month.getFullYear(),month.getMonth(),1,12);
  const last=new Date(month.getFullYear(),month.getMonth()+1,0,12);
- const date=dateFrom(selectedDate), w=weekOf(date), d=dayOf(date);
- const current=log[selectedDate]||{};
- // Older entries use four meal slots. Keep their recipe titles and saved marks.
- const previousPlan=Boolean(log[selectedDate]&&!current.scheduleVersion);
- const ids=previousPlan?menus[w].previousSets[cycle[d]].slice():idsFor(w,d);
- if(!previousPlan&&current[0]&&validBreakfast(current.breakfastId))ids[0]=current.breakfastId;
- const mealSlots=previousPlan?[0,1,2,3]:plannedSlots;
+ const date=dateFrom(selectedDate), current=log[selectedDate]||{};
+ const {ids,mealSlots,previousPlan,w,d}=dayPlan(selectedDate);
  const planned=sums(ids.concat(previousPlan?[]:addOnIds()))[0];
  const monthLogs=Object.entries(log).filter(([key])=>key.slice(0,7)===dateKey(first).slice(0,7)).flatMap(([,entry])=>Object.values(entry));
  let cells=days.map(name=>'<span class="cal-head">'+name+'</span>').join('')+'<span></span>'.repeat(dayOf(first));
  for(let i=1;i<=last.getDate();i++){
   const key=dateKey(new Date(first.getFullYear(),first.getMonth(),i,12)), states=Object.values(log[key]||{});
   const done=states.filter(s=>s==='done').length, missed=states.filter(s=>s==='missed').length;
-  cells+='<button class="cal-day" data-date="'+key+'" aria-label="'+longDate.format(dateFrom(key))+', '+done+' done, '+missed+' missed'+(calorieLog[key]?', calories logged':'')+'" aria-pressed="'+(key===selectedDate)+'" '+(key===today?'aria-current="date"':'')+'>'+i+'<span class="marks" aria-hidden="true">'+(done?'<i></i>':'')+(missed?'<i class="red"></i>':'')+(calorieLog[key]?'<i class="calorie-mark"></i>':'')+'</span></button>';
+  const tasks=log[key]&&!log[key].scheduleVersion?5:4, extra=[calorieLog[key]&&'calories logged',checkins[key]&&'check-in logged'].filter(Boolean);
+  cells+='<button class="cal-day" data-date="'+key+'" aria-label="'+longDate.format(dateFrom(key))+', '+done+' done, '+missed+' missed'+extra.map(text=>', '+text).join('')+'" aria-pressed="'+(key===selectedDate)+'" '+(key===today?'aria-current="date"':'')+'>'+
+   '<span class="day-num'+(key>today?' future':'')+'" style="--p:'+Math.round(Math.min(done,tasks)/tasks*100)+'">'+i+'</span><span class="marks" aria-hidden="true">'+(missed?'<i class="red"></i>':'')+(calorieLog[key]?'<i class="calorie-mark"></i>':'')+(checkins[key]?'<i class="checkin-mark"></i>':'')+'</span></button>';
  }
  const tasks=[...ids.map((id,i)=>[mealSlots[i],slots[mealSlots[i]],recipes[id].name]),[workoutSlot,'Workout',training[d].name]];
  return intro('Schedule & progress','Calendar tracker','Mark meals and workouts as done or missed, and log calories for any day. Records stay on this device.')+
- '<div class="tracker-layout"><section class="panel"><div class="section-title"><h2>'+fmt.format(month)+'</h2><div class="actions"><button class="button" data-month="-1" aria-label="Previous month">‹</button><button class="button" data-today>Today</button><button class="button" data-month="1" aria-label="Next month">›</button></div></div><div class="calendar">'+cells+'</div><p class="fine month-summary">'+monthLogs.filter(s=>s==='done').length+' done · '+monthLogs.filter(s=>s==='missed').length+' missed this month</p></section>'+
- '<section class="panel"><div class="kicker">Week '+(w+1)+' · '+menus[w].name+'</div><h2>'+longDate.format(date)+'</h2><div class="actions"><button class="button" data-open-workout="'+selectedDate+'">View workout</button><button class="button" data-calorie-panel>Log calories</button></div><div class="tracker-items">'+tasks.map(([i,slot,title])=>'<div class="tracker-item"><div><small class="secondary">'+slot+'</small><strong>'+title+'</strong></div><div class="actions"><button class="status" data-task="'+i+'" data-status="done" aria-label="Mark '+slot.toLowerCase()+' done" aria-pressed="'+(current[i]==='done')+'">Done</button><button class="status" data-task="'+i+'" data-status="missed" aria-label="Mark '+slot.toLowerCase()+' missed" aria-pressed="'+(current[i]==='missed')+'">Missed</button></div></div>').join('')+'</div></section></div>'+caloriePanel(planned);
+ '<div class="tracker-layout"><section class="panel"><div class="section-title"><h2>'+fmt.format(month)+'</h2><div class="actions"><button class="button" data-month="-1" aria-label="Previous month">‹</button><button class="button" data-today>Today</button><button class="button" data-month="1" aria-label="Next month">›</button></div></div><div class="calendar">'+cells+'</div><p class="fine month-summary">'+monthLogs.filter(s=>s==='done').length+' done · '+monthLogs.filter(s=>s==='missed').length+' missed this month</p><p class="fine cal-legend" aria-hidden="true"><span><i class="legend-ring"></i>Done</span><span><i class="red"></i>Missed</span><span><i class="calorie-mark"></i>Calories</span><span><i class="checkin-mark"></i>Check-in</span></p></section>'+
+ '<section class="panel"><div class="kicker">Week '+(w+1)+' · '+menus[w].name+'</div><h2>'+longDate.format(date)+'</h2><div class="actions"><button class="button" data-open-workout="'+selectedDate+'">View workout</button><button class="button" data-calorie-panel>Log calories</button></div><div class="tracker-items">'+tasks.map(([i,slot,title])=>'<div class="tracker-item"><div><small class="secondary">'+slot+'</small><strong>'+title+'</strong></div><div class="actions"><button class="status" data-task="'+i+'" data-status="done" aria-label="Mark '+slot.toLowerCase()+' done" aria-pressed="'+(current[i]==='done')+'">Done</button><button class="status" data-task="'+i+'" data-status="missed" aria-label="Mark '+slot.toLowerCase()+' missed" aria-pressed="'+(current[i]==='missed')+'">Missed</button></div></div>').join('')+'</div></section></div>'+caloriePanel(planned)+
+ '<section class="panel" aria-labelledby="checkin-title"><h2 id="checkin-title">Check-in</h2><p class="secondary">'+longDate.format(date)+'</p>'+checkinForm(selectedDate)+'</section>';
+}
+function checkinForm(key){
+ const entry=checkins[key]||{};
+ const field=(name,label,attrs)=>'<label>'+label+'<input name="'+name+'" type="number" '+attrs+' value="'+(entry[name]??'')+'"></label>';
+ return '<form class="checkin-form" data-checkin="'+key+'"><div class="field-grid">'+
+  field('weight','Weight (kg)','inputmode="decimal" min="20" max="400" step="0.1"')+
+  field('waist','Waist (cm)','inputmode="decimal" min="30" max="250" step="0.1"')+
+  '<fieldset class="bp-fields"><legend>Blood pressure (mm Hg)</legend><div>'+
+  field('systolic','Top (systolic)','inputmode="numeric" min="60" max="260" step="1"')+'<span aria-hidden="true">/</span>'+
+  field('diastolic','Bottom (diastolic)','inputmode="numeric" min="30" max="160" step="1"')+'</div></fieldset>'+
+  field('minutes','Active minutes','inputmode="numeric" min="0" max="1440" step="1"')+'</div>'+
+  '<div class="actions"><button class="button primary" type="submit">Save check-in</button></div><p class="checkin-status" role="status"></p>'+
+  '<p class="fine">Weigh yourself in the morning after using the toilet. For blood pressure, sit with your back supported, feet flat and arm at heart height. Rest for 5 minutes, take two readings a minute apart and enter the average. <a href="https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings/monitoring-your-blood-pressure-at-home">AHA home monitoring guide</a></p></form>';
+}
+function checkinMessage(entry){
+ if(!Number.isFinite(entry.systolic))return 'Check-in saved.';
+ const [,label]=bpCategory(entry.systolic,entry.diastolic);
+ if(entry.systolic>180||entry.diastolic>120)return 'Check-in saved. This reading is in the severe range.'+severeText;
+ if(entry.systolic>160||entry.diastolic>100)return 'Check-in saved. This reading is above the lifting limit, so skip lifting and contact your clinician.';
+ return 'Check-in saved. '+label+'. Categories describe averages of several readings, so follow the targets your clinician sets.';
+}
+const partOfDay=hour=>hour<5?'night':hour<12?'morning':hour<17?'afternoon':hour<21?'evening':'night';
+const greetings={morning:'Good morning',afternoon:'Good afternoon',evening:'Good evening',night:'Hello'};
+function todayRings(){
+ const {ids,mealSlots}=dayPlan(today), entry=log[today]||{}, weight=bodyWeight();
+ const done=mealSlots.map(slot=>entry[slot]==='done');
+ return [
+  {key:'meals',label:'Meals',value:done.filter(Boolean).length,goal:mealSlots.length,unit:''},
+  {key:'protein',label:'Protein',value:ids.reduce((sum,id,i)=>sum+(done[i]?recipes[id].nutrition[1]:0),0),goal:weight?Math.round(weight*1.6):sums(ids)[1],unit:' g'},
+  {key:'move',label:'Active this week',value:weekMinutes(mondayOf(dateFrom(today))),goal:150,unit:' min'}
+ ];
+}
+// Rings animate from the values last shown on this page, or from empty when the page opens.
+function ringsSvg(rings){
+ const shares=rings.map(ring=>ring.goal>0?Math.min(100,Math.round(ring.value/ring.goal*100)):0);
+ const from=ringsShown||shares.map(()=>0);
+ ringsShown=shares;
+ return '<svg class="rings" viewBox="0 0 120 120" role="img" aria-label="'+rings.map(ring=>ring.label+': '+ring.value+' of '+ring.goal+ring.unit).join('. ')+'">'+
+  rings.map((ring,i)=>{
+   const r=50-i*14;
+   return '<circle class="ring-track ring-'+ring.key+'" cx="60" cy="60" r="'+r+'"/><circle class="ring-value ring-'+ring.key+'" cx="60" cy="60" r="'+r+'" pathLength="100" transform="rotate(-90 60 60)" style="--from:'+(100-from[i])+';stroke-dashoffset:'+(100-shares[i])+'"'+(shares[i]?'':' data-empty')+'/>';
+  }).join('')+'</svg>';
+}
+function taskRow(slot,label,title,meta,open,done){
+ return '<li class="task'+(done?' is-done':'')+'"><button class="check" type="button" data-today-task="'+slot+'" aria-pressed="'+done+'" aria-label="'+label+' done">'+
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 12.5 3.6 3.6L17.5 8.7"/></svg></button>'+
+  '<button class="task-main" type="button" '+open+'><small>'+label+'</small><strong>'+title+'</strong><span>'+meta+'</span></button></li>';
+}
+function tile(icon,tone,title,value,caption,action){
+ const link=action[0]==='#';
+ return (link?'<a class="tile tone-'+tone+'" href="'+action+'">':'<button type="button" class="tile tone-'+tone+'" '+action+'>')+
+  '<span class="tile-icon">'+svg(icon)+'</span><span class="tile-title">'+title+'</span><strong class="tile-value">'+value+'</strong><span class="tile-caption">'+caption+'</span>'+(link?'</a>':'</button>');
+}
+function summary(){
+ const date=dateFrom(today), part=partOfDay(new Date().getHours()), week12=programWeek(date), weight=bodyWeight();
+ const {ids,mealSlots}=dayPlan(today), entry=log[today]||{}, workout=training[dayOf(date)];
+ const sub=[menus[weekOf(date)].name,week12>=1&&week12<=12?'Program week '+week12+' of 12':null].filter(Boolean).join(' · ');
+ const rings=todayRings(), trend=weightTrend(), bp=latest('systolic'), days=streak(), left=groceriesLeft();
+ const yesterday=dateKey(offset(date,-1));
+ const relative=key=>key===today?'today':key===yesterday?'yesterday':shortDate.format(dateFrom(key));
+ const pairs=completedCalories().filter(item=>item.intake!==null&&item.burn!==null);
+ const balance=pairs.length?averageCalories(pairs,'intake')-averageCalories(pairs,'burn'):null;
+ const category=bp&&bpCategory(bp.entry.systolic,bp.entry.diastolic);
+ let weightCaption='Log a morning weigh-in';
+ if(trend)weightCaption=trend.change===null?'7-day average of '+trend.count+' weigh-in'+(trend.count===1?'':'s')
+  :Math.abs(trend.change)<0.25?'Steady vs last week':(trend.change<0?'↓ ':'↑ ')+Math.abs(trend.change).toFixed(1)+' kg vs last week';
+ const tiles=[
+  tile('gym','move','Workout',workout.label,entry[workoutSlot]==='done'?'Done today':workout.duration,'data-open-workout="'+today+'"'),
+  tile('scale','neutral','Weight',trend?kgText(trend.now):'—',weightCaption,'data-focus-checkin="weight"'),
+  tile('heart',category?category[0]:'neutral','Blood pressure',bp?bp.entry.systolic+'/'+bp.entry.diastolic:'—',bp?category[1]+' · '+relative(bp.date):'Log a resting reading','data-focus-checkin="systolic"'),
+  tile('flame','meals','Calories',balance===null?'—':(balance>0?'+':balance<0?'−':'')+kcalText(Math.abs(balance)),balance===null?'Log yesterday’s totals':'Average vs estimated burn','data-open-date="'+yesterday+'"'),
+  tile('streak','protein','Meal streak',days+' day'+(days===1?'':'s'),'Every meal marked done','#tracker'),
+  tile('prep','neutral','Groceries',left?left+' left':'All checked',menus[week].name+' · '+(prepDays===7?'full week':'Mon–Wed'),'#prep')
+ ];
+ return '<header class="today-head sky-'+part+'"><div><p class="eyebrow">'+dayDate.format(date)+'</p><h1>'+greetings[part]+'</h1><p class="today-sub">'+sub+'</p></div>'+
+  '<a class="avatar-link" href="#settings" aria-label="Profile and settings">'+svg('settings')+'</a></header>'+
+  '<div class="dash-pair"><section class="card rings-card" aria-labelledby="rings-title"><div class="card-head"><h2 id="rings-title">Daily rings</h2><a class="card-link" href="#tracker">Calendar</a></div>'+
+  '<div class="rings-layout">'+ringsSvg(rings)+'<dl class="ring-legend">'+rings.map(ring=>'<div class="legend-'+ring.key+'"><dt><i aria-hidden="true"></i>'+ring.label+'</dt><dd><strong>'+ring.value.toLocaleString()+'</strong><span> / '+ring.goal.toLocaleString()+ring.unit+'</span></dd></div>').join('')+'</dl></div>'+
+  '<p class="fine">Protein counts meals marked done against '+(weight?'1.6 g/kg of '+kgText(weight):'today’s planned protein. Add your weight for a 1.6 g/kg reference')+'. Active minutes use your check-in, or the session length when you mark a workout done. Aim for at least 150 a week.</p></section>'+
+  '<section class="card" aria-labelledby="today-plan-title"><div class="card-head"><h2 id="today-plan-title">Today’s plan</h2><a class="card-link" href="#plan">Meal plan</a></div><ul class="task-list">'+
+  ids.map((id,i)=>{const slot=mealSlots[i], r=recipes[id];return taskRow(slot,slots[slot],r.name,r.nutrition[0]+' kcal · '+r.nutrition[1]+' g protein','data-recipe="'+id+'"',entry[slot]==='done')}).join('')+
+  taskRow(workoutSlot,'Workout',workout.name,workout.duration,'data-open-workout="'+today+'"',entry[workoutSlot]==='done')+'</ul>'+
+  (addOnIds().length?'<p class="fine">Daily add-on: '+addOnIds().map(id=>recipes[id].name).join(' and ')+'.</p>':'')+'</section></div>'+
+  '<div class="tile-grid">'+tiles.join('')+'</div>'+
+  '<section class="card" id="checkin" aria-labelledby="today-checkin-title"><div class="card-head"><h2 id="today-checkin-title">Daily check-in</h2><span class="fine">'+dayDate.format(date)+'</span></div>'+checkinForm(today)+'</section>'+
+  trends();
+}
+const numberText=(value,decimals)=>value.toLocaleString(undefined,{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
+function niceStep(span){
+ const raw=Math.max(span,1e-6)/3, power=10**Math.floor(Math.log10(raw)), n=raw/power;
+ return (n<=1?1:n<=2?2:n<=5?5:10)*power;
+}
+const chartData=data=>JSON.stringify(data).replace(/"/g,'&quot;');
+function chartTable(head,rows){
+ return '<details class="chart-data"><summary>Show data</summary><table><thead><tr>'+head.map(cell=>'<th scope="col">'+cell+'</th>').join('')+'</tr></thead><tbody>'+
+  rows.map(cells=>'<tr>'+cells.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></details>';
+}
+// One y-axis per chart. The crosshair snaps to the nearest logged date; the table view repeats every value.
+function lineChart(title,unit,series,guides,decimals,note){
+ const days=28, start=offset(dateFrom(today),1-days), dates=[...new Set(series.flatMap(item=>item.points.map(([key])=>key)))].sort();
+ const legend=series.length>1?'<span class="chart-legend">'+series.map(item=>'<span><i class="key key-'+item.cls+'"></i>'+item.name+'</span>').join('')+'</span>':'';
+ const caption='<figcaption><strong>'+title+'</strong> <span class="fine">'+unit+'</span>'+legend+'</figcaption>';
+ if(!dates.length)return '<figure class="chart">'+caption+'<p class="chart-empty fine">No readings in the last 4 weeks. Add one in the check-in.</p></figure>';
+ const values=series.flatMap(item=>item.points.map(([,value])=>value)).concat(guides.map(([value])=>value));
+ let min=Math.min(...values), max=Math.max(...values);
+ if(max-min<2){min-=1;max+=1}
+ const step=niceStep(max-min);
+ min=Math.floor(min/step)*step;max=Math.ceil(max/step)*step;
+ const W=320,H=150,L=34,R=40,T=10,B=22;
+ const x=key=>L+Math.round((dateFrom(key)-start)/864e5)/(days-1)*(W-L-R);
+ const y=value=>T+(max-value)/(max-min)*(H-T-B);
+ let plot='';
+ for(let value=min;value<=max+step/2;value+=step)plot+='<line class="grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(value)+'" y2="'+y(value)+'"/><text x="'+(L-6)+'" y="'+(y(value)+3.5)+'" text-anchor="end">'+numberText(value,step<1?1:0)+'</text>';
+ for(const [value,label] of guides)plot+='<line class="guide" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(value)+'" y2="'+y(value)+'"/><text class="guide-label" x="'+(W-R-2)+'" y="'+(y(value)-4)+'" text-anchor="end">'+label+'</text>';
+ plot+='<text x="'+L+'" y="'+(H-5)+'">'+shortDate.format(start)+'</text><text x="'+(W-R)+'" y="'+(H-5)+'" text-anchor="end">'+shortDate.format(dateFrom(today))+'</text>';
+ for(const item of series){
+  const points=item.points.map(([key,value])=>[x(key),y(value),value]);
+  if(points.length>1)plot+='<polyline class="line key-'+item.cls+'" points="'+points.map(([px,py])=>px+','+py).join(' ')+'"/>';
+  const [px,py,value]=points[points.length-1]||[];
+  if(points.length)plot+='<circle class="dot key-'+item.cls+'" cx="'+px+'" cy="'+py+'" r="4"/><text class="end-label" x="'+(px+8)+'" y="'+(py+4)+'">'+numberText(value,decimals)+'</text>';
+ }
+ plot+='<g class="hover"><line class="crosshair" x1="0" x2="0" y1="'+T+'" y2="'+(H-B)+'"/>'+series.map(item=>'<circle class="hover-dot key-'+item.cls+'" r="5"/>').join('')+'</g>';
+ const rows=dates.map(key=>[shortDate.format(dateFrom(key)),x(key),series.map(item=>item.points.find(([date])=>date===key)?.[1]??null),series.map(item=>{const point=item.points.find(([date])=>date===key);return point?y(point[1]):null})]);
+ const last=dates[dates.length-1];
+ const summaryText=title+', '+dates.length+' reading'+(dates.length===1?'':'s')+' in the last 4 weeks. Latest on '+shortDate.format(dateFrom(last))+': '+series.map(item=>item.name+' '+numberText(item.points.find(([date])=>date===last)?.[1]??NaN,decimals)).join(', ')+' '+unit+'.';
+ return '<figure class="chart">'+caption+'<div class="chart-plot" role="group" tabindex="0" aria-label="'+summaryText+' Use the arrow keys to read each value." data-chart="'+chartData({unit,decimals,names:series.map(item=>item.name),rows})+'">'+
+  '<svg viewBox="0 0 '+W+' '+H+'" aria-hidden="true">'+plot+'</svg><div class="chart-tip" aria-live="polite"></div></div>'+(note?'<p class="fine">'+note+'</p>':'')+
+  chartTable(['Date',...series.map(item=>item.name+' ('+unit+')')],dates.map(key=>[shortDate.format(dateFrom(key)),...series.map(item=>{const point=item.points.find(([date])=>date===key);return point?numberText(point[1],decimals):'—'})]))+'</figure>';
+}
+function minutesChart(weeks){
+ const W=320,H=150,L=34,R=12,T=16,B=22, goal=150;
+ const top=Math.ceil(Math.max(goal,...weeks.map(([,minutes])=>minutes))/50)*50;
+ const step=top<=200?50:niceStep(top);
+ const y=value=>T+(top-value)/top*(H-T-B), slot=(W-L-R)/weeks.length, width=Math.min(24,slot*.56), base=y(0);
+ let plot='';
+ for(let value=0;value<=top+step/2;value+=step)plot+='<line class="grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(value)+'" y2="'+y(value)+'"/><text x="'+(L-6)+'" y="'+(y(value)+3.5)+'" text-anchor="end">'+value+'</text>';
+ const rows=weeks.map(([key,minutes],i)=>{
+  const left=L+slot*i+(slot-width)/2, height=base-y(minutes), r=Math.min(4,height);
+  if(minutes>0)plot+='<path class="bar key-move" data-i="'+i+'" d="M'+left+' '+base+'V'+(base-height+r)+'Q'+left+' '+(base-height)+' '+(left+r)+' '+(base-height)+'H'+(left+width-r)+'Q'+(left+width)+' '+(base-height)+' '+(left+width)+' '+(base-height+r)+'V'+base+'Z"/>';
+  plot+='<text x="'+(left+width/2)+'" y="'+(H-5)+'" text-anchor="middle">'+shortDate.format(dateFrom(key))+'</text>';
+  if(i===weeks.length-1)plot+='<text class="end-label" x="'+(left+width/2)+'" y="'+(base-height-5)+'" text-anchor="middle">'+minutes+'</text>';
+  return ['Week of '+shortDate.format(dateFrom(key)),left+width/2,[minutes],[base-height]];
+ });
+ plot+='<line class="guide" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(goal)+'" y2="'+y(goal)+'"/><text class="guide-label" x="'+(W-R)+'" y="'+(y(goal)-4)+'" text-anchor="end">150 goal</text>';
+ const current=weeks[weeks.length-1][1];
+ return '<figure class="chart"><figcaption><strong>Active minutes</strong> <span class="fine">per week</span></figcaption>'+
+  '<div class="chart-plot chart-bars" role="group" tabindex="0" aria-label="Active minutes per week for the last 6 weeks. This week so far: '+current+' of 150 minutes. Use the arrow keys to read each week." data-chart="'+chartData({unit:'min',decimals:0,names:['Active'],rows})+'">'+
+  '<svg viewBox="0 0 '+W+' '+H+'" aria-hidden="true">'+plot+'</svg><div class="chart-tip" aria-live="polite"></div></div>'+
+  chartTable(['Week','Active minutes'],weeks.map(([key,minutes])=>['Week of '+shortDate.format(dateFrom(key)),String(minutes)]))+'</figure>';
+}
+function trends(){
+ const monday=mondayOf(dateFrom(today));
+ const weeks=Array.from({length:6},(_,i)=>{const start=offset(monday,(i-5)*7);return [dateKey(start),weekMinutes(start)]});
+ return '<section class="card" aria-labelledby="trends-title"><div class="card-head"><h2 id="trends-title">Trends</h2><span class="fine">From your check-ins</span></div><div class="chart-grid">'+
+  lineChart('Weight','kg',[{name:'Weight',cls:'a',points:readings('weight',28)}],[],1)+
+  lineChart('Blood pressure','mm Hg',[{name:'Top',cls:'a',points:readings('systolic',28)},{name:'Bottom',cls:'b',points:readings('diastolic',28)}],[[130,'130'],[80,'80']],0,
+   'Dashed lines mark 130/80, a common treatment target. Follow the target your clinician sets.')+
+  minutesChart(weeks)+'</div></section>';
+}
+function showChartPoint(plot,index){
+ const data=JSON.parse(plot.dataset.chart), rows=data.rows;
+ const i=Math.max(0,Math.min(rows.length-1,index));
+ const [label,px,values,ys]=rows[i], svg=plot.querySelector('svg'), scale=svg.getBoundingClientRect().width/320;
+ plot.dataset.index=i;
+ plot.classList.add('active');
+ const cross=plot.querySelector('.crosshair');
+ if(cross){cross.setAttribute('x1',px);cross.setAttribute('x2',px)}
+ plot.querySelectorAll('.hover-dot').forEach((dot,j)=>{
+  if(ys[j]===null){dot.setAttribute('display','none');return}
+  dot.removeAttribute('display');dot.setAttribute('cx',px);dot.setAttribute('cy',ys[j]);
+ });
+ plot.querySelectorAll('.bar').forEach(bar=>bar.classList.toggle('lifted',Number(bar.dataset.i)===i));
+ const tip=plot.querySelector('.chart-tip');
+ const heading=document.createElement('span');
+ heading.className='tip-date';heading.textContent=label;
+ tip.replaceChildren(heading,...values.map((value,j)=>{
+  const row=document.createElement('span'), key=document.createElement('i'), number=document.createElement('strong');
+  row.className='tip-row';key.className='key key-'+(plot.classList.contains('chart-bars')?'move':['a','b'][j]);
+  number.textContent=value===null?'—':numberText(value,data.decimals)+' '+data.unit;
+  row.append(key,number,data.names.length>1?' '+data.names[j]:'');
+  return row;
+ }));
+ const width=plot.clientWidth, tipWidth=tip.offsetWidth;
+ tip.style.left=Math.max(0,Math.min(width-tipWidth,px*scale-tipWidth/2))+'px';
+}
+function hideChartPoint(plot){
+ plot.classList.remove('active');
+ plot.querySelectorAll('.bar.lifted').forEach(bar=>bar.classList.remove('lifted'));
+}
+function bindChart(plot){
+ const rows=JSON.parse(plot.dataset.chart).rows;
+ const nearest=event=>{
+  const box=plot.querySelector('svg').getBoundingClientRect(), position=(event.clientX-box.left)/box.width*320;
+  return rows.reduce((best,row,i)=>Math.abs(row[1]-position)<Math.abs(rows[best][1]-position)?i:best,0);
+ };
+ plot.addEventListener('pointermove',event=>showChartPoint(plot,nearest(event)));
+ plot.addEventListener('pointerdown',event=>showChartPoint(plot,nearest(event)));
+ plot.addEventListener('pointerleave',()=>{if(document.activeElement!==plot)hideChartPoint(plot)});
+ plot.addEventListener('focus',()=>showChartPoint(plot,rows.length-1));
+ plot.addEventListener('blur',()=>hideChartPoint(plot));
+ plot.addEventListener('keydown',event=>{
+  const index=Number(plot.dataset.index??rows.length-1);
+  const next={ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:rows.length-1}[event.key];
+  if(next===undefined)return;
+  event.preventDefault();
+  showChartPoint(plot,next);
+ });
+}
+function more(){
+ const profileText=[profile.weight&&profile.weight+' kg',profile.height&&profile.height+' cm'].filter(Boolean).join(' · ');
+ const left=groceriesLeft();
+ const items=[
+  ['recipes','Recipes',Object.keys(recipes).length+' recipes with weighed ingredients','meals'],
+  ['prep','Prep & groceries',(left?left+' items':'No items')+' left · '+menus[week].name,'move'],
+  ['supplements','Supplements','Creatine and nutrients to review','protein'],
+  ['settings','App settings',profileText||'Profile, food labels and backups','neutral']
+ ];
+ return intro('Everything else','More','Recipes, groceries, supplements and settings.')+
+  '<div class="tile-grid more-grid">'+items.map(([key,title,caption,tone])=>'<a class="tile tone-'+tone+'" href="#'+key+'"><span class="tile-icon">'+svg(key)+'</span><strong class="tile-value">'+title+'</strong><span class="tile-caption">'+caption+'</span></a>').join('')+'</div>';
 }
 function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
@@ -406,14 +767,21 @@ async function importBackup(input){
  try{for(const key of Object.keys(recordChecks))localStorage.removeItem(key)}catch{}
  location.reload();
 }
-function route(){const key=location.hash.slice(1);return Object.hasOwn(nav,key)?key:'plan'}
+const pages={today:summary,plan,recipes:library,prep,gym,supplements,tracker,settings,more};
+function route(){const key=location.hash.slice(1);return Object.hasOwn(pages,key)?key:'today'}
 function render(scroll=false,focus){
- const page=route();
+ const page=route(), entering=page!==lastPage;
+ if(entering)ringsShown=null;
+ lastPage=page;
  document.querySelector('#nav').innerHTML=Object.entries(nav).map(([key,label])=>'<a href="#'+key+'" '+(page===key?'aria-current="page"':'')+'>'+svg(key)+label+'</a>').join('');
- main.innerHTML={plan,recipes:library,prep,gym,supplements,tracker,settings}[page]();
+ document.querySelector('#tabbar').innerHTML=Object.entries(tabs).map(([key,label])=>'<a href="#'+key+'"'+(page===key||(key==='more'&&moreRoutes.includes(page))?' aria-current="page"':'')+'>'+svg(key)+'<span>'+label+'</span></a>').join('');
+ // New pages ease in; re-renders on the same page (a tap or a save) stay still.
+ main.setAttribute('data-enter',String(entering));
+ main.innerHTML=pages[page]();
  updateProfile();
  if(page==='recipes'){document.querySelector('#search').value=query;results()}
  if(page==='gym')bindRepViewers(main);
+ for(const plot of main.querySelectorAll('.chart-plot'))bindChart(plot);
  if(scroll)window.scrollTo(0,0);
  if(focus)main.querySelector(focus)?.focus({preventScroll:true});
 }
@@ -435,7 +803,7 @@ function recordStatus(date,task,status){
  if(Object.values(entry).some(value=>value==='done'||value==='missed'))next[date]=entry;
  else delete next[date];
  if(!save('ff-log',next)){
-  alert('Your browser could not save this calendar entry.');
+  warn('Your browser could not save this calendar entry.');
   return false;
  }
  log=next;
@@ -444,7 +812,7 @@ function recordStatus(date,task,status){
 function saveSets(detail,date,key,sets){
  const next={...workoutSets,[date]:{...workoutSets[date],[key]:sets}};
  if(!save('ff-workout-sets',next)){
-  alert('Your browser could not save this set log.');
+  warn('Your browser could not save this set log.');
   return false;
  }
  workoutSets=next;
@@ -457,18 +825,47 @@ function updateRest(){
  document.querySelector('#rest-time').textContent=remaining
   ? Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0')
   : 'Complete';
+ document.querySelector('#rest-progress').setAttribute('stroke-dashoffset',String(100-Math.round(remaining/restTotal*100)));
  if(!remaining){
   clearInterval(restInterval);
   document.querySelector('#rest-label').textContent='Rest complete';
+  document.querySelector('#rest-timer').setAttribute('data-state','done');
+  chime();
  }
 }
-function startRest(key){
- clearInterval(restInterval);
- restEnd=Date.now()+Number.parseInt(lifts[key].rest,10)*1000;
+// iPhone Safari only plays sound from an audio context created during a tap, so create it when rest starts.
+function prepareChime(){
+ try{chimeContext??=new (window.AudioContext||window.webkitAudioContext)();chimeContext.resume?.()}catch{}
+}
+function chime(){
+ try{navigator.vibrate?.([160,80,160])}catch{}
+ if(!chimeContext)return;
+ try{
+  const start=chimeContext.currentTime+.02;
+  for(const [frequency,delay] of [[880,0],[1175,.16]]){
+   const tone=chimeContext.createOscillator(), gain=chimeContext.createGain();
+   tone.frequency.value=frequency;
+   gain.gain.setValueAtTime(.0001,start+delay);
+   gain.gain.exponentialRampToValueAtTime(.18,start+delay+.02);
+   gain.gain.exponentialRampToValueAtTime(.0001,start+delay+.45);
+   tone.connect(gain).connect(chimeContext.destination);
+   tone.start(start+delay);tone.stop(start+delay+.5);
+  }
+ }catch{}
+}
+function runRest(){
  document.querySelector('#rest-label').textContent='Rest between sets';
+ document.querySelector('#rest-timer').setAttribute('data-state','running');
  document.querySelector('#rest-timer').hidden=false;
+ clearInterval(restInterval);
  updateRest();
  restInterval=setInterval(updateRest,250);
+}
+function startRest(key){
+ prepareChime();
+ restTotal=Number.parseInt(lifts[key].rest,10);
+ restEnd=Date.now()+restTotal*1000;
+ runRest();
 }
 dialog.setAttribute('aria-labelledby','recipe-title');
 dialog.addEventListener('close',()=>opener?.focus());
@@ -484,12 +881,12 @@ document.addEventListener('change',e=>{
  if(e.target.id==='breakfast-swap'&&validBreakfast(e.target.value)){
   const next={...breakfastSwaps,[swapKey(week,day)]:e.target.value};
   if(save('ff-ready-breakfasts',next))breakfastSwaps=next;
-  else alert('Your browser could not save this meal swap.');
+  else warn('Your browser could not save this meal swap.');
   render(false,'#breakfast-swap');
  }
  if(e.target.id==='addon-select'&&Object.hasOwn(addOnPlans,e.target.value)){
   if(save('ff-addon',e.target.value))addOn=e.target.value;
-  else alert('Your browser could not save this add-on.');
+  else warn('Your browser could not save this add-on.');
   render(false,'#addon-select');
  }
  if(e.target.id==='import-file'&&e.target.files?.[0])importBackup(e.target);
@@ -498,7 +895,7 @@ document.addEventListener('change',e=>{
   if(save('ff-groceries',next))groceries=next;
   else{
    e.target.checked=Boolean(groceries[week]?.[grocery]);
-   alert('Your browser could not save this checklist.');
+   warn('Your browser could not save this checklist.');
   }
  }
  if(e.target.id==='prep-days'){prepDays=Number(e.target.value);render(false,'#prep-days')}
@@ -514,6 +911,26 @@ document.addEventListener('submit', e => {
   if(!validSet({reps,kg}))return;
   const sets=[...(workoutSets[date]?.[key]||[]),{reps,kg}];
   if(saveSets(e.target.closest('.lift'),date,key,sets))startRest(key);
+  return;
+ }
+ if(e.target.dataset.checkin){
+  e.preventDefault();
+  const date=e.target.dataset.checkin, status=e.target.querySelector('.checkin-status');
+  if(!validDate(date))return;
+  const values=new FormData(e.target), entry={};
+  for(const key of Object.keys(checkinFields)){
+   const raw=values.get(key);
+   if(raw!==null&&raw!=='')entry[key]=Number(raw);
+  }
+  if(Object.hasOwn(entry,'systolic')!==Object.hasOwn(entry,'diastolic')){status.textContent='Enter both blood pressure numbers.';return}
+  if(Object.keys(entry).length&&!validCheckin(entry)){status.textContent='Check the values. The top blood pressure number must be higher than the bottom one.';return}
+  const next={...checkins};
+  if(Object.keys(entry).length)next[date]=entry;
+  else delete next[date];
+  if(!save('ff-checkin',next)){status.textContent='This browser could not save your check-in.';return}
+  checkins=next;
+  render(false,'[data-checkin="'+date+'"] button[type="submit"]');
+  main.querySelector('[data-checkin="'+date+'"] .checkin-status').textContent=Object.keys(entry).length?checkinMessage(entry):'Check-in cleared.';
   return;
  }
  if(e.target.id==='calorie-form'){
@@ -582,8 +999,19 @@ document.addEventListener('click',e=>{
   form.elements.intake.focus();
   return;
  }
- if(ds.logWorkout){
-  selectedDate=ds.logWorkout;
+ if(ds.todayTask!==undefined){
+  const status=log[today]?.[ds.todayTask]==='done'?null:'done';
+  if(recordStatus(today,ds.todayTask,status))render(false,'[data-today-task="'+ds.todayTask+'"]');
+  return;
+ }
+ if(ds.focusCheckin){
+  const input=main.querySelector('#checkin [name="'+ds.focusCheckin+'"]');
+  input?.scrollIntoView({block:'center',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  input?.focus({preventScroll:true});
+  return;
+ }
+ if(ds.logWorkout||ds.openDate){
+  selectedDate=ds.logWorkout||ds.openDate;
   month=dateFrom(selectedDate);
   location.hash='tracker';
   return;
@@ -629,6 +1057,13 @@ document.addEventListener('click',e=>{
   programStart=start;
   render(false,'[data-restart-program]');
   document.querySelector('#program-status').textContent='Week 1 starts '+longDate.format(dateFrom(programStart))+'.';
+  return;
+ }
+ if('addRest'in ds){
+  const now=Date.now();
+  restEnd=Math.max(restEnd,now)+15000;
+  restTotal=Math.max(restTotal,Math.ceil((restEnd-now)/1000));
+  runRest();
   return;
  }
  if('dismissRest'in ds){
