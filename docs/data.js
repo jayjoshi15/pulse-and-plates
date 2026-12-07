@@ -3,13 +3,14 @@ const foods = {
  paneer:['Reduced-fat unsalted paneer',180,23,60], tofu:['Firm plain tofu',144,17,14], dahi:['Plain strained dahi',73,8,36], milk:['Plain low-fat milk',46,3.4,45],
  chana:['Cooked chickpeas, unsalted',164,8.9,7], rajma:['Cooked kidney beans, unsalted',127,8.7,1], lobia:['Cooked black-eyed peas, unsalted',116,7.7,4], masoor:['Cooked masoor dal, unsalted',116,9,2], edamame:['Cooked shelled edamame, unsalted',121,12,6],
  rice:['Cooked brown rice, unsalted',123,2.7,4], quinoa:['Cooked quinoa, unsalted',120,4.4,7], onion:['Onion',40,1.1,4], tomato:['Tomato',18,.9,5], cucumber:['Cucumber',15,.7,2], spinach:['Spinach',23,2.9,79], pepper:['Bell pepper',31,1,4], carrot:['Carrot',41,.9,69], cabbage:['Cabbage',25,1.3,18], peas:['Green peas',81,5.4,5], mango:['Mango',60,.8,1], apple:['Apple',52,.3,1], banana:['Banana',89,1.1,1],
+ almond:['Unsalted almonds',579,21,1], walnut:['Unsalted walnuts',654,15,2], cashew:['Unsalted cashews',553,18,12], dryedamame:['Unsalted roasted edamame',440,44,10],
  peanut:['Unsalted roasted peanuts',587,24,6], pumpkin:['Unsalted pumpkin seeds',559,30,7], oil:['Neutral oil',884,0,0], lemon:['Lemon or lime juice',25,.4,1], ginger:['Fresh ginger',80,1.8,13], garlic:['Garlic',149,6.4,17], chilli:['Fresh green chilli',40,2,7], cumin:['Ground cumin',375,18,168], turmeric:['Ground turmeric',312,10,27], paprika:['Kashmiri chilli powder',282,14,68], coriander:['Ground coriander',298,12,35], garam:['Salt-free garam masala',350,12,50], mint:['Fresh mint',44,3.3,30], cilantro:['Fresh coriander leaves',23,2.1,46], tamarind:['Unsalted tamarind pulp',239,2.8,28], cinnamon:['Ground cinnamon',247,4,10], cardamom:['Ground cardamom',311,11,18], cocoa:['Unsweetened cocoa',228,20,21], sesame:['Unsalted sesame seeds',573,18,11], mustard:['Mustard seeds',508,26,13]
 };
 const recipes={};
-function add(id, name, time, ingredients, steps) {
+function add(id, name, time, ingredients, steps, ready=false) {
  const items=ingredients.split(' ').map(item=>[item.replace(/[\d.]/g,''),Number(item.match(/[\d.]+/)[0])]);
  const nutrition=[1,2,3].map(index=>Math.round(items.reduce((sum,[key,g])=>sum+foods[key][index]*g/100,0)));
- recipes[id]={id,name,time,items,steps:steps.split('|'),nutrition};
+ recipes[id]={id,name,time,items,steps:steps.split('|'),nutrition,ready};
 }
 add('chilla','Masala paneer besan chilla',25,'besan75 paneer85 dahi100 onion40 spinach40 ginger5 chilli3 cumin2 oil8 lemon12','Whisk besan, chopped onion, spinach, ginger, chilli and cumin with about 140 ml water. Rest 5 minutes.|Heat a nonstick pan over medium heat. Use the oil across 2–3 thin pancakes. Cook each 2–3 minutes per side until the center is set.|Crumble paneer over each chilla, fold and warm briefly. Stir lemon into dahi and serve on the side.');
 add('mango','Mango cardamom overnight oats',10,'oats65 dahi220 milk100 mango120 pumpkin20 cardamom1','Whisk dahi, milk and cardamom. Stir in oats and cover.|Refrigerate at least 6 hours. Add a splash of milk if you prefer a looser texture.|Top with diced mango and pumpkin seeds just before eating.');
@@ -33,35 +34,24 @@ add('lassi','Mango cardamom dahi lassi',5,'dahi230 milk90 mango130 cardamom1 pum
 add('chaat','Dahi chana cucumber chaat',10,'dahi210 chana115 cucumber85 tomato75 cumin2 chilli2 cilantro6 lemon14','Dice cucumber and tomato. Toss with drained cooked chickpeas, minced chilli, cumin, cilantro and lemon.|Spoon chilled dahi into a bowl and pile the chaat on top.');
 add('cocoa','Cocoa banana dahi crunch',5,'dahi225 banana115 cocoa8 peanut25 cinnamon1','Whisk cocoa and cinnamon with a spoonful of dahi until smooth, then mix into the remaining dahi.|Top with sliced banana and chopped peanuts. Serve chilled.');
 add('chaased','Mint chaas & edamame',10,'dahi200 edamame120 mint6 cumin2 lemon12 chilli2','Blend dahi with cold water, mint, half the cumin and half the lemon until pourable.|Toss cooked edamame with remaining cumin, lemon and finely chopped chilli. Serve alongside the chilled chaas.');
+add('nutsdahi','Almond, walnut & cashew dahi',5,'dahi270 milk250 almond7 walnut7 cashew7 banana110 cinnamon1','Portion plain strained dahi or store-bought plain Greek yogurt into a bowl. Slice the banana over it and add cinnamon.|Roughly chop the 21 g total of unsalted nuts and scatter over the dahi. Have the chilled milk alongside. For a work lunch bag, pack the nuts separately and keep the dairy cold.',true);
+add('edamamedahi','Roasted edamame & mint dahi',5,'dahi280 dryedamame28 cucumber100 mint5 lemon16 cumin2 chilli2 apple150','Stir diced cucumber, chopped mint, lemon juice, cumin and minced chilli into chilled dahi.|Scatter 28 g of ready-to-eat roasted edamame over the bowl just before eating. Have the apple alongside. Check the protein and sodium on your edamame label.',true);
+add('chanadahi','Lemon chana dahi chaat',8,'dahi275 chana150 cucumber85 tomato100 lemon16 cumin2 chilli2 cilantro6 apple125','Drain and rinse canned no-salt-added chickpeas. Toss with chopped cucumber, tomato, chilli, cumin, cilantro and lemon juice.|Spoon the mixture over chilled dahi. Have the apple alongside, or pack it whole for work.',true);
+add('lemonquinoa','Lemon masoor, paneer & quinoa',20,'masoor190 paneer65 quinoa160 tomato130 onion50 garlic6 cumin2 chilli3 turmeric2 oil13 lemon18','Start with cooked masoor and batch-cooked quinoa. Heat oil in a skillet and cook cumin, diced onion, garlic and chilli for 3 minutes.|Stir in chopped tomato and turmeric and cook for 5 minutes. Add cooked masoor and a splash of water. Simmer until hot, then fold in cubed paneer for 3 minutes.|Serve over hot quinoa and finish with lemon.');
+add('crispquinoa','Air-fried achari tofu & quinoa',25,'tofu125 chana70 quinoa160 dahi55 pepper100 cucumber90 paprika2 cumin2 mustard2 oil12 lemon18','Pat firm tofu dry and cut it into cubes. Toss with oil, paprika, cumin and ground mustard seeds. Air-fry at 195°C for 14–18 minutes in one layer, shaking halfway.|Warm the cooked quinoa and drained chana. Slice bell pepper and cucumber. Stir the lemon juice into dahi.|Add the crisp tofu to the quinoa and chana. Serve with the vegetables and lemon dahi.');
+add('mintquinoa','Tamarind chole quinoa bowl',20,'chana185 quinoa190 dahi145 tomato100 onion45 ginger8 cumin2 coriander2 oil14 mint6 lemon18 tamarind8','Soften tamarind in a splash of warm water, mash and strain. Heat oil and sauté chopped onion, ginger and cumin for 3 minutes.|Add diced tomato and coriander. Cook until the tomato softens, then add drained cooked chana, tamarind and a splash of water. Simmer for 8 minutes.|Serve over warm quinoa. Stir chopped mint and lemon into the dahi and spoon it over the bowl.');
+add('gingerquinoa','Chilli tofu & quinoa stir-fry',20,'tofu140 quinoa180 peas75 carrot90 cabbage95 garlic8 ginger8 chilli3 sesame9 oil12 lemon20','Dry and cube the tofu. Stir-fry it in half the oil over medium-high heat for about 8 minutes, turning until golden, then transfer to a plate.|Add remaining oil, sliced cabbage and carrot, peas, ginger, garlic and chilli. Stir-fry for 4–5 minutes until tender-crisp and the peas are hot.|Return the tofu and toss to heat through. Finish with sesame and lemon. Spoon over hot cooked quinoa.');
 const menus=[
- {name:'North Indian classics',note:'Tandoori spices, mint dahi and slow-simmered rajma.',sets:[['chilla','tikka','lassi','masoor'],['mango','rajma','chaat','peas'],['chilla','rajma','cocoa','chole']]},
- {name:'Tangy tawa week',note:'Crisp achari tofu, tamarind chaat and moong dosa.',sets:[['moong','crispy','chaased','kadhi'],['ragi','lobia','cocoa','tawa'],['moong','lobia','lassi','kadai']]},
- {name:'Street food, meal prepped',note:'Pepper stir-fry, creamy palak and crunchy chaat.',sets:[['oats','pepper','chaat','palak'],['mango','tikka','chaased','chole'],['oats','palak','lassi','masoor']]},
- {name:'Punjabi kitchen',note:'Stuffed parathas, ginger kadhi and smoky chickpeas.',sets:[['paratha','rajma','chaat','kadhi'],['ragi','palak','cocoa','kadai'],['chilla','crispy','chaased','peas']]}
-];
-const lifts={
- press:['Dumbbell chest press','2–3 × 8–12','Plant your feet and keep wrists above elbows. Lower the weights toward mid-chest with elbows slightly inward. Exhale as you press, then inhale on the controlled descent.'],
- row:['Chest-supported dumbbell row','2–3 × 10–12','Set the bench to an incline and rest your chest against it. Exhale as you pull your elbows toward your ribs. Inhale as you lower the weights without lifting your chest off the bench.'],
- pulldown:['Lat pulldown','2–3 × 10–12','Anchor your thighs and keep a slight backward lean. Exhale and draw your elbows toward your sides until the bar nears your upper chest. Inhale as your arms rise under control.'],
- fly:['Standing cable fly','2 × 12–15','Set the pulleys around chest height, take a staggered stance and soften your elbows. Exhale as you bring your hands together in front of your chest. Open your arms slowly to a comfortable stretch.'],
- curl:['Dumbbell biceps curl','2–3 × 10–15','Keep your elbows beside your ribs and turn your palms up as you curl. Exhale as the weights rise without swinging your torso. Lower smoothly to a comfortable full extension.'],
- hammer:['Dumbbell hammer curl','2–3 × 10–15','Hold your palms facing one another. Keep your upper arms still, exhale as you curl and inhale as you lower the weights steadily.'],
- squat:['Goblet box squat','2 × 8–12','Hold a light dumbbell at your chest. Sit back and down to lightly touch a bench. Keep knees tracking over toes and exhale as you stand.'],
- hinge:['Dumbbell Romanian deadlift','2 × 8–12','Soften knees and push hips back with weights near the legs. Stop at a comfortable hamstring stretch and stand by extending the hips.'],
- split:['Supported reverse lunge','2 × 8–10 per side','Hold a rail for balance. Step backward and bend both knees, keeping the front foot flat. Push through the front foot to return.'],
- legcurl:['Seated leg curl','2 × 10–15','Align knees with the machine pivot, secure the thigh pad and bring heels down and back. Return slowly.'],
- calf:['Standing calf raise','2 × 12–15','Hold a support. Rise onto the balls of both feet, then lower with control through a comfortable range.'],
- incline:['Incline dumbbell press','2–3 × 8–12','Set the bench to a slight incline, around 15–30 degrees. Plant your feet and lower the weights toward your upper chest. Exhale as you press up with wrists over elbows.'],
- cable:['Seated cable row','2–3 × 10–12','Sit tall with soft knees. Exhale as you pull the handle toward your lower ribs without rocking. Inhale as you reach forward smoothly.'],
- machinePress:['Machine chest press','2 × 12–15','Set the seat so the handles line up with mid-chest. Keep your feet flat and back supported. Exhale as you press, then inhale as the handles return to a comfortable stretch.'],
- deadbug:['Dead bug','2 × 6–10 per side','Lie on your back with arms up and hips and knees bent. Exhale as you extend the opposite arm and leg. Shorten the reach if your lower back arches.']
-};
-const training=[
- ['Upper A · Chest focus','Strength · 40–50 min',['press','row','pulldown','fly','curl']],
- ['Brisk walk','Cardio · 30 min',[]],
- ['Legs & core maintenance','Easy strength · 35–45 min',['squat','hinge','split','legcurl','calf','deadbug']],
- ['Brisk walk','Cardio · 30 min',[]],
- ['Upper B · Back & biceps focus','Strength · 40–50 min',['pulldown','incline','cable','machinePress','hammer']],
- ['Brisk walk','Cardio · 30 min',[]],
- ['Recovery','Easy movement · 20 min',[]]
+ {name:'North Indian classics',note:'Lemon masoor, mint dahi and smoky rajma.',
+  sets:[['nutsdahi','lemonquinoa','crispquinoa'],['chanadahi','rajma','mintquinoa'],['edamamedahi','mintquinoa','palak']],
+  previousSets:[['chilla','tikka','lassi','masoor'],['mango','rajma','chaat','peas'],['chilla','rajma','cocoa','chole']]},
+ {name:'Tangy tawa week',note:'Crisp achari tofu, tamarind chole and ginger stir-fry.',
+  sets:[['edamamedahi','crispquinoa','mintquinoa'],['nutsdahi','lemonquinoa','gingerquinoa'],['chanadahi','rajma','pepper']],
+  previousSets:[['moong','crispy','chaased','kadhi'],['ragi','lobia','cocoa','tawa'],['moong','lobia','lassi','kadai']]},
+ {name:'Street food, meal prepped',note:'Chilli tofu, roasted edamame and lemon chana chaat.',
+  sets:[['nutsdahi','mintquinoa','pepper'],['edamamedahi','rajma','crispquinoa'],['chanadahi','lemonquinoa','gingerquinoa']],
+  previousSets:[['oats','pepper','chaat','palak'],['mango','tikka','chaased','chole'],['oats','palak','lassi','masoor']]},
+ {name:'Punjabi kitchen',note:'Smoky rajma, garlic palak paneer and tamarind chole.',
+  sets:[['chanadahi','rajma','gingerquinoa'],['edamamedahi','mintquinoa','palak'],['nutsdahi','lemonquinoa','crispquinoa']],
+  previousSets:[['paratha','rajma','chaat','kadhi'],['ragi','palak','cocoa','kadai'],['chilla','crispy','chaased','peas']]}
 ];

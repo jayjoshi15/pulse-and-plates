@@ -2,22 +2,25 @@
 
 | Flow | Evidence |
 | --- | --- |
-| App startup | Reproduced the former blank screen in Chromium. The browser rejected a declaration named `top` before any tabs could render. The corrected build renders the navigation and the four meals for the selected day. |
-| Meal plan and recipes | All 28 menu days and 22 recipes passed data checks. Chromium verified changing weeks and days, recipe search, and scaling serving quantities. |
-| Grocery checklist | Chromium verified changing the list length and checking ingredients. Programmatic checks verified saved grocery entries at a fresh initialization. |
-| Strength routine | Checked all seven schedule days and referenced exercises. Chromium verified the Monday chest session, Wednesday maintenance session, Friday back and biceps session, and expandable form cues. |
-| Supplement guide | Verified access from the gym and the main navigation at mobile width. Checked that creatine guidance and nutrient references render. |
-| Calendar | Marked a meal done and a workout missed, restored the saved values in a fresh Chromium page, and cleared a status. Programmatic checks covered month rollover and leap day. |
-| Profile and responsive layout | Saved optional profile values in Chromium and verified the calendar at a 390 px viewport. The published files contain only generic examples. |
-| iPhone acceptance | The standalone web app manifest and Apple touch icon are provided. The manual steps below are for a physical iPhone. |
+| App startup | Chromium loaded the entry point with all seven navigation links and three meals on the selected day. |
+| Meal plan and recipes | Checked 29 recipes and all 28 menu days. Chromium changed the ready-to-eat meal, opened the roasted edamame recipe, and doubled the ingredients. |
+| Grocery checklist | Verified that a meal swap updates the computed grocery list and that checks persist. |
+| Strength routine | Checked all seven workout dates, the two upper-body sessions, and the four-exercise maintenance session. Every scheduled lift has a movement model, source images, and a reference link. |
+| Exercise viewer | Chromium checked that scrubbing the rep and rotating the camera changed the rendered image. Playback advanced the rep. The linked reference frames decoded and displayed. |
+| Set log and rest | Recorded reps and load, started and dismissed rest, undid one set, and restored the remaining set in a fresh page. |
+| Calendar | Opened the calendar from a workout, verified the date and completion, and returned to the workout. Checks also covered legacy snack marks, breakfast snapshots, month rollover, and leap day. |
+| Profile and responsive layout | Saved optional profile values and verified calendar and workout views at a 390 px viewport. |
+| Offline assets | Verified that the service worker lists all exercise images and versioned scripts under the GitHub Pages subdirectory. |
+| iPhone acceptance | Full installation and touch behavior are for a physical iPhone check. |
 
 ## Repeat the checks
 
-Run `node qa/check.cjs` from the repository root. With Chromium and Playwright Core available, run `node qa/browser.cjs` to repeat the browser interactions and refresh the README images. The browser check loads the authored files into a real Chromium document and supplies a small storage fixture so it can test a return visit without recording data in a personal browser. Set `PULSE_PLATES_CHROMIUM` and `PULSE_PLATES_PLAYWRIGHT` for custom executable and module paths.
+Run `node qa/check.cjs`. With Chromium and Playwright Core available, run `node qa/browser.cjs` to repeat the interaction tests and refresh the README screenshots. The browser test loads the authored scripts into Chromium and uses an isolated storage fixture. Set `PULSE_PLATES_CHROMIUM` and `PULSE_PLATES_PLAYWRIGHT` for custom executable and module paths.
 
-## iPhone acceptance steps
+## iPhone acceptance
 
-1. Open the published app in Safari and verify the meal plan, recipes, workout, and calendar open.
-2. Use **Share**, **Add to Home Screen**, and **Add**. Enable **Open as Web App** if offered.
-3. Open Pulse & Plates from the new icon. Mark an item done, close the app, then reopen and verify that the mark persists.
-4. After the first online load, turn on Airplane Mode and reopen the app. Check that a recipe and the gym schedule still open from the installed cache.
+1. Open the GitHub Pages app in Safari. Use **Share**, then **Add to Home Screen**. Enable **Open as Web App** if it appears.
+2. Open a lifting day. Play one rep, drag the preview horizontally, and scrub the rep position. Open the form images.
+3. Save a set and check the rest timer. Mark the workout done and open its calendar date.
+4. Return to the meal plan and swap the ready-to-eat breakfast. Check the day’s protein and grocery list.
+5. After an online load, use Airplane Mode and reopen the app to check the saved set and movement previews.

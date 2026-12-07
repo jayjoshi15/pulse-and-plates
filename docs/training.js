@@ -1,0 +1,247 @@
+const lifts = {
+ press: {
+  name:'Flat dumbbell chest press', focus:'Chest', reps:'2–3 × 8–12', rest:'90–120 sec',
+  steps:[
+   'Lie on a flat bench with feet planted. Start with the dumbbells over your chest and wrists above elbows.',
+   'Inhale as you lower the weights toward mid-chest. Keep elbows angled slightly inward and stop at a comfortable depth.',
+   'Exhale as you press the weights back up. Lower smoothly for the next rep.'
+  ],
+  guide:'https://www.strengthlog.com/dumbbell-chest-press/'
+ },
+ row: {
+  name:'Bench-supported dumbbell row', focus:'Back', reps:'2–3 × 10–12 per side', rest:'90–120 sec after both sides',
+  steps:[
+   'Support one hand and the same-side knee on a flat bench. Plant the other foot and let the dumbbell hang below your shoulder.',
+   'Exhale as you pull your elbow toward your hip. Keep your shoulders level and torso steady.',
+   'Inhale as you lower under control. Complete the other side before resting.'
+  ],
+  guide:'https://www.strengthlog.com/dumbbell-row/'
+ },
+ pulldown: {
+  name:'Lat pulldown', focus:'Back', reps:'2–3 × 10–12', rest:'90–120 sec',
+  steps:[
+   'Sit under the thigh pads with feet grounded. Grip the bar at a comfortable width and lean back slightly.',
+   'Exhale and draw your elbows down toward your sides until the bar nears your upper chest.',
+   'Inhale as your arms rise. Keep the torso steady through the full rep.'
+  ],
+  guide:'https://www.strengthlog.com/lat-pulldown-types/'
+ },
+ fly: {
+  name:'Dumbbell chest fly', focus:'Chest', reps:'2 × 12–15', rest:'60–90 sec',
+  steps:[
+   'Lie on a flat bench with light dumbbells above your chest, palms facing each other and elbows softly bent.',
+   'Inhale and open your arms in a wide arc to a comfortable stretch. Keep the bend in your elbows.',
+   'Exhale and bring the weights back over your chest with control.'
+  ],
+  guide:'https://www.strengthlog.com/dumbbell-chest-fly/'
+ },
+ curl: {
+  name:'Dumbbell biceps curl', focus:'Biceps', reps:'2–3 × 10–15', rest:'60–90 sec',
+  steps:[
+   'Stand tall with your elbows beside your ribs and your palms facing forward.',
+   'Exhale as you curl the dumbbells. Keep your upper arms and torso steady.',
+   'Inhale and lower smoothly until your arms are comfortably straight.'
+  ],
+  guide:'https://www.strengthlog.com/dumbbell-curl/'
+ },
+ squat: {
+  name:'Goblet squat', focus:'Legs', reps:'2 × 8–12', rest:'90–120 sec',
+  steps:[
+   'Hold a light dumbbell or kettlebell close to your chest. Stand with feet about shoulder width apart.',
+   'Inhale as you sit down between your hips. Keep feet flat and knees tracking in the direction of your toes.',
+   'Exhale as you stand. Use a comfortable depth and finish with about four reps in reserve.'
+  ],
+  guide:'https://www.strengthlog.com/goblet-squat/'
+ },
+ hinge: {
+  name:'Dumbbell Romanian deadlift', focus:'Legs & hips', reps:'2 × 8–12', rest:'90–120 sec',
+  steps:[
+   'Hold light dumbbells in front of your thighs with soft knees.',
+   'Inhale and push your hips back. Keep the weights close to your legs and stop at a comfortable hamstring stretch.',
+   'Exhale as you extend your hips to stand tall.'
+  ],
+  guide:'https://www.strengthlog.com/dumbbell-romanian-deadlift/'
+ },
+ calf: {
+  name:'Supported calf raise', focus:'Calves', reps:'2 × 12–15', rest:'60–90 sec',
+  steps:[
+   'Stand with both feet flat and hold a wall or rail lightly for balance.',
+   'Exhale as you rise onto the balls of both feet. Keep your movement controlled.',
+   'Inhale as your heels return to the floor.'
+  ],
+  guide:'https://www.strengthlog.com/standing-calf-raise/'
+ },
+ birdDog: {
+  name:'Bird dog', focus:'Core', reps:'2 × 6–10 per side', rest:'60–90 sec',
+  steps:[
+   'Start on hands and knees with hands below shoulders and knees below hips.',
+   'Exhale as you extend one arm and the opposite leg. Keep your hips level and reach only as far as you can control.',
+   'Inhale as your hand and knee return, then switch sides.'
+  ],
+  guide:'https://www.acefitness.org/resources/everyone/exercise-library/14/bird-dog/'
+ },
+ incline: {
+  name:'Incline dumbbell press', focus:'Upper chest', reps:'2–3 × 8–12', rest:'90–120 sec',
+  steps:[
+   'Set the bench to a slight incline, about 15–30 degrees, and ground both feet.',
+   'Inhale as the weights come down toward your upper chest. Keep wrists above elbows.',
+   'Exhale as you press. Keep your hips on the bench and lower smoothly between reps.'
+  ],
+  guide:'https://exrx.net/WeightExercises/PectoralClavicular/DBInclineBenchPress'
+ },
+ cable: {
+  name:'Seated cable row', focus:'Back', reps:'2–3 × 10–12', rest:'90–120 sec',
+  steps:[
+   'Place your feet on the pads with knees slightly bent. Sit tall and hold the handle with arms comfortably extended.',
+   'Exhale as you pull the handle toward your lower ribs. Keep your torso steady.',
+   'Inhale as you reach forward slowly and let your shoulder blades move.'
+  ],
+  guide:'https://exrx.net/WeightExercises/BackGeneral/CBSeatedRow'
+ },
+ machinePress: {
+  name:'Machine chest press', focus:'Chest', reps:'2 × 12–15', rest:'90–120 sec',
+  steps:[
+   'Set the seat so the handles start near mid-chest. Keep your feet planted and back supported.',
+   'Exhale as you press the handles forward.',
+   'Inhale as you return to a comfortable stretch, keeping control of the load.'
+  ],
+  guide:'https://www.strengthlog.com/machine-chest-press/'
+ },
+ hammer: {
+  name:'Dumbbell hammer curl', focus:'Biceps & forearms', reps:'2–3 × 10–15', rest:'60–90 sec',
+  steps:[
+   'Hold a dumbbell in each hand with palms facing each other and elbows by your ribs.',
+   'Exhale as you curl the weights without moving your upper arms.',
+   'Inhale as you lower steadily. Keep the same grip throughout.'
+  ],
+  guide:'https://www.strengthlog.com/hammer-curl/'
+ }
+};
+
+const walk = {
+ name:'Brisk walk', label:'Walk', duration:'25–35 min', lifts:[],
+ detail:'Start with 5 minutes at an easy pace. Walk briskly at a pace where you can still talk in sentences. Finish with 5 minutes of easy walking.'
+};
+
+const training = [
+ {name:'Upper A · Chest focus', label:'Chest focus', duration:'40–50 min', lifts:['press','row','pulldown','fly','curl']},
+ walk,
+ {name:'Legs & core maintenance', label:'Legs & core', duration:'25–35 min', lifts:['squat','hinge','calf','birdDog']},
+ walk,
+ {name:'Upper B · Back & biceps focus', label:'Back & biceps', duration:'40–50 min', lifts:['pulldown','incline','cable','machinePress','hammer']},
+ walk,
+ {name:'Recovery', label:'Recovery', duration:'15–20 min', lifts:[], detail:'Take an easy walk and spend a few minutes moving your shoulders, hips and ankles. Keep the effort comfortable.'}
+];
+
+const exerciseImages = {
+ press: {
+  author: "Everkinetic",
+  license: "CC BY-SA 3.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/",
+  frames:[
+   {"src": "assets/exercises/press-1.webp", "alt": "Dumbbells lowered by the chest", "source": "https://wger.de/media/exercise-images/97/Dumbbell-bench-press-2.png", "width": 394, "height": 550},
+   {"src": "assets/exercises/press-2.webp", "alt": "Dumbbells pressed above the chest", "source": "https://wger.de/media/exercise-images/97/Dumbbell-bench-press-1.png", "width": 394, "height": 550},
+  ]
+ },
+ row: {
+  author: "Franpol",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  frames:[
+   {"src": "assets/exercises/row-1.webp", "alt": "One hand and knee on a bench as the dumbbell hangs, then rises beside the torso", "source": "https://wger.de/media/exercise-images/81/a751a438-ae2d-4751-8d61-cef0e9292174.png", "width": 474, "height": 316},
+  ]
+ },
+ pulldown: {
+  author: "Franpol",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  frames:[
+   {"src": "assets/exercises/pulldown-1.webp", "alt": "Bar above the head and then drawn toward the upper chest", "source": "https://wger.de/media/exercise-images/158/0d51a0f2-622f-434b-beb8-1a003c54712a.png", "width": 474, "height": 316},
+  ]
+ },
+ fly: {
+  author: "cshep442",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  frames:[
+   {"src": "assets/exercises/fly-1.webp", "alt": "Dumbbells together over the chest", "source": "https://wger.de/media/exercise-images/238/2fc242d3-5bdd-4f97-99bd-678adb8c96fc.png", "width": 457, "height": 550},
+   {"src": "assets/exercises/fly-2.webp", "alt": "Arms opened in an arc with soft elbows", "source": "https://wger.de/media/exercise-images/238/c6464fb3-1924-4ff1-adfa-fd36da9b5d13.png", "width": 457, "height": 550},
+  ]
+ },
+ curl: {
+  author: "Everkinetic",
+  license: "CC BY-SA 3.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/",
+  frames:[
+   {"src": "assets/exercises/curl-1.webp", "alt": "Dumbbells hanging at the sides", "source": "https://wger.de/media/exercise-images/81/Biceps-curl-1.png", "width": 249, "height": 550},
+   {"src": "assets/exercises/curl-2.webp", "alt": "Dumbbells curled up with palms facing the shoulders", "source": "https://wger.de/media/exercise-images/81/Biceps-curl-2.png", "width": 249, "height": 550},
+  ]
+ },
+ squat: {
+  author: "philip",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  frames:[
+   {"src": "assets/exercises/squat-1.webp", "alt": "Weight held at chest level during the standing and lowered positions of a goblet squat", "source": "https://wger.de/media/exercise-images/203/1c052351-2af0-4227-aeb0-244008e4b0a8.jpeg", "width": 550, "height": 550},
+  ]
+ },
+ hinge: {
+  author: "AlucardEvil40",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  frames:[
+   {"src": "assets/exercises/hinge-1.webp", "alt": "Hips hinged back with dumbbells near the legs, then standing tall", "source": "https://wger.de/media/exercise-images/1652/0306c8c0-70cc-45d4-92de-6fa72ceaa834.webp", "width": 720, "height": 378},
+  ]
+ },
+ calf: {
+  author: "BruceBlaus",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+  frames:[
+   {"src": "assets/exercises/calf-1.webp", "alt": "Both feet on the floor and then both heels lifted", "source": "https://commons.wikimedia.org/wiki/File:Exercise_Heel_Raise_Two_Legs.png", "width": 720, "height": 540},
+  ]
+ },
+ birdDog: {
+  author: "utkb",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  frames:[
+   {"src": "assets/exercises/birdDog-1.webp", "alt": "Opposite arm and leg extended from hands and knees", "source": "https://wger.de/media/exercise-images/957/0fd94587-6021-4763-856e-7227f5fcba2a.png", "width": 720, "height": 405},
+  ]
+ },
+ incline: {
+  author: "Everkinetic",
+  license: "CC BY-SA 3.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/",
+  frames:[
+   {"src": "assets/exercises/incline-1.webp", "alt": "Dumbbells lowered toward the upper chest on an incline bench", "source": "https://wger.de/media/exercise-images/16/Incline-press-1.png", "width": 298, "height": 450},
+   {"src": "assets/exercises/incline-2.webp", "alt": "Dumbbells pressed up from the incline bench", "source": "https://wger.de/media/exercise-images/16/Incline-press-2.png", "width": 298, "height": 450},
+  ]
+ },
+ cable: {
+  author: "Everkinetic",
+  license: "CC BY-SA 3.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0",
+  frames:[
+   {"src": "assets/exercises/cable-1.webp", "alt": "Cable handle held with arms extended", "source": "https://commons.wikimedia.org/wiki/File:Cable-seated-rows-2.png", "width": 720, "height": 484},
+   {"src": "assets/exercises/cable-2.webp", "alt": "Handle pulled back to the torso", "source": "https://commons.wikimedia.org/wiki/File:Cable-seated-rows-1.png", "width": 720, "height": 484},
+  ]
+ },
+ machinePress: {
+  author: "roneydya",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  frames:[
+   {"src": "assets/exercises/machinePress-1.webp", "alt": "Machine handles at chest level in the start and pressed positions", "source": "https://wger.de/media/exercise-images/129/b263c968-e067-4750-916a-d8758a7df23e.webp", "width": 720, "height": 508},
+  ]
+ },
+ hammer: {
+  author: "Everkinetic",
+  license: "CC BY-SA 3.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/",
+  frames:[
+   {"src": "assets/exercises/hammer-1.webp", "alt": "Dumbbells at the sides with palms facing in", "source": "https://wger.de/media/exercise-images/86/Bicep-hammer-curl-1.png", "width": 247, "height": 550},
+   {"src": "assets/exercises/hammer-2.webp", "alt": "Dumbbells curled with palms still facing inward", "source": "https://wger.de/media/exercise-images/86/Bicep-hammer-curl-2.png", "width": 247, "height": 550},
+  ]
+ },
+};

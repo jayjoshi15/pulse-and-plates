@@ -1,10 +1,28 @@
 const cachePrefix = 'pulse-and-plates:' + self.registration.scope + ':';
-const cacheName = cachePrefix + '2';
+const cacheName = cachePrefix + '3';
 const root = self.registration.scope;
 const assets = new Set([
-  './', './index.html', './styles.css?v=2', './data.js?v=3', './app.js?v=3',
-  './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png',
-  './hero.webp'
+  './', './index.html', './styles.css?v=4', './data.js?v=4', './training.js?v=4', './motion.js?v=4', './app.js?v=4',
+  './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './hero.webp',
+  './assets/exercises/birdDog-1.webp',
+  './assets/exercises/cable-1.webp',
+  './assets/exercises/cable-2.webp',
+  './assets/exercises/calf-1.webp',
+  './assets/exercises/curl-1.webp',
+  './assets/exercises/curl-2.webp',
+  './assets/exercises/fly-1.webp',
+  './assets/exercises/fly-2.webp',
+  './assets/exercises/hammer-1.webp',
+  './assets/exercises/hammer-2.webp',
+  './assets/exercises/hinge-1.webp',
+  './assets/exercises/incline-1.webp',
+  './assets/exercises/incline-2.webp',
+  './assets/exercises/machinePress-1.webp',
+  './assets/exercises/press-1.webp',
+  './assets/exercises/press-2.webp',
+  './assets/exercises/pulldown-1.webp',
+  './assets/exercises/row-1.webp',
+  './assets/exercises/squat-1.webp',
 ].map(file => new URL(file, root).href));
 
 self.addEventListener('install', event => {

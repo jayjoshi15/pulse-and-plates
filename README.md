@@ -6,11 +6,12 @@ Pulse & Plates is a vegetarian meal prep and strength training app for people wh
 
 ## What you can do
 
-- Rotate four high-protein vegetarian menus with 22 complete recipes, from paneer chilla to tamarind lobia chaat.
+- Rotate four high-protein vegetarian menus with one ready-to-eat meal and two cooked meals each day. Swap breakfast to update the day's nutrition totals and the grocery list.
 - Cook with ordinary ingredients, make thick dahi in a yogurt strainer, and crisp tofu in an air fryer or stir-fry.
-- Follow a weekly lifting plan with two chest, back, and biceps sessions, one legs and core maintenance session, three walking days, and a recovery day.
+- Follow a 12-week plan with two chest, back, and biceps sessions, one shorter legs and core maintenance session, three walking days, and a recovery day.
+- Play, scrub, and rotate a 3D movement preview for each lift. Open the illustrated form references, record reps and load, and time your rest between sets.
 - Read about optional creatine and ways to cover nutrients in a vegetarian diet, with links to NIH guidance.
-- Mark meals and workouts done or missed on the calendar. Your profile, grocery checks, and calendar entries stay in your browser or installed web app.
+- Open the matching workout from a date on the calendar. Your profile, meal swaps, grocery checks, set logs, and calendar entries stay in your browser or installed web app.
 
 ![Upper-body gym routine with sets and exercise form](screenshots/gym-routine.png)
 
@@ -27,7 +28,9 @@ Recipe contributions, exercise descriptions, accessibility fixes, and iPhone tes
 The static app lives in `docs/`. Run `python3 -m http.server 3000 --directory docs` from the repository root and open `http://localhost:3000` for local development. GitHub Pages can publish `main` from `/docs` directly.
 
 - Add recipes and update weekly rotations in `docs/data.js`. Include ingredient quantities, cooking steps, and serving information.
-- Add exercise methods and weekly schedules in `docs/data.js`. Check the exercise cards and dated calendar entry together.
+- Add exercise methods and weekly schedules in `docs/training.js`. Keep 3D movement previews in `docs/motion.js` and check the exercise cards and dated calendar entry together.
 - Update versioned asset URLs and the cache version in `docs/sw.js` when changing offline assets.
+
+The 3D previews illustrate each movement path. The exercise cards link to form guides and include separate credited reference images. [Exercise image credits](docs/assets/exercises/CREDITS.md)
 
 Run `node qa/check.cjs` for the content and app-flow checks. See [QA notes](qa/results.md) for browser coverage and the iPhone acceptance steps.

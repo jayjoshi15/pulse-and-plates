@@ -12,9 +12,11 @@
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=2">
-  <script defer src="data.js?v=3"></script>
-  <script defer src="app.js?v=3"></script>
+  <link rel="stylesheet" href="styles.css?v=4">
+  <script defer src="data.js?v=4"></script>
+  <script defer src="training.js?v=4"></script>
+  <script defer src="motion.js?v=4"></script>
+  <script defer src="app.js?v=4"></script>
 </head>
 <body>
   <aside class="sidebar">
@@ -32,5 +34,9 @@
     <div id="recipe-content"></div>
     <form method="dialog"><button aria-label="Close recipe" class="close">×</button></form>
   </dialog>
+  <aside id="rest-timer" class="rest-timer" hidden aria-label="Workout rest timer">
+    <div><span id="rest-label" role="status">Rest between sets</span><strong id="rest-time" role="timer"></strong></div>
+    <button class="button" type="button" data-dismiss-rest>Dismiss</button>
+  </aside>
 </body>
 </html>
