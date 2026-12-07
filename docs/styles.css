@@ -58,3 +58,13 @@ main{max-width:1500px;margin-left:232px;padding:31px clamp(20px,4vw,60px) 48px}.
 .label-form label{flex:1 1 84px;min-width:0;font-size:.8rem;font-weight:700}
 .label-form input{display:block;width:100%;margin-top:4px;padding:8px 7px;color:var(--ink);background:var(--white);border:1px solid var(--line);border-radius:8px}
 label.button{display:inline-block;cursor:pointer}
+.calorie-fields{margin-bottom:10px}
+.calorie-fields label{flex:1 1 150px;max-width:240px}
+.calorie-result{display:block;font-weight:700;margin-bottom:12px}
+#calorie-status:empty{margin:0}
+.calorie-week{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+.calorie-chart{display:grid;gap:8px;margin-bottom:10px;max-width:480px}
+.calorie-row{display:grid;grid-template-columns:4.5rem minmax(0,1fr) auto;align-items:center;gap:8px;font-size:.85rem}
+.calorie-bar{display:block;height:9px;border-radius:8px;background:#f1e8dc;overflow:hidden}
+.calorie-bar i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+.calorie-row:nth-child(2) i,.marks .calorie-mark{background:#51715d}

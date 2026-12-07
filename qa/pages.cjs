@@ -29,10 +29,11 @@ async function main() {
  let browser;
  try {
   browser = await chromium.launch({executablePath: process.env.PULSE_PLATES_CHROMIUM || '/usr/bin/chromium', headless: true});
-  const context = await browser.newContext({viewport: {width: 390, height: 844}, locale: 'en-US', acceptDownloads: true});
+  const context = await browser.newContext({viewport: {width: 390, height: 844}, locale: 'en-US', timezoneId: 'UTC', acceptDownloads: true});
   // Keep Google Fonts out of the test so it runs without internet access.
   await context.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
   const page = await context.newPage();
+  await page.clock.setFixedTime(new Date('2026-12-07T12:00:00Z'));
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -67,6 +68,32 @@ async function main() {
   await press.getByRole('button', {name: 'Save set'}).click();
   await page.getByRole('button', {name: 'Open in calendar'}).click();
   await page.getByRole('button', {name: 'Mark lunch missed', exact: true}).click();
+
+  // Record a completed day, then keep the partial current day out of the average.
+  await page.locator('[data-date="2026-12-06"]').click();
+  const eaten = page.getByLabel('Calories eaten (kcal)', {exact: true});
+  const burned = page.getByLabel('Total calories burned (kcal)', {exact: true});
+  const saveCalories = page.getByRole('button', {name: 'Save calories', exact: true});
+  await page.getByRole('button', {name: /Use plan estimate/}).click();
+  assert.ok(Number(await eaten.inputValue()) > 0);
+  await eaten.fill('2100');
+  await burned.fill('2200');
+  assert.match(await page.locator('#calorie-result').innerText(), /100 kcal below/);
+  await saveCalories.click();
+  assert.match(await page.locator('.calorie-week').innerText(), /1 of the last 7 completed days/);
+  await page.locator('[data-date="2026-12-07"]').click();
+  await burned.fill('1000');
+  await saveCalories.click();
+  assert.match(await page.locator('#calorie-result').innerText(), /Enter both totals/);
+  assert.match(await page.locator('.calorie-week').innerText(), /2,200 kcal/);
+  await page.goto(root + '#plan');
+  await page.getByRole('button', {name: 'Week 1', exact: true}).click();
+  await page.getByRole('button', {name: 'Mon', exact: true}).click();
+  assert.match(await page.locator('[data-plan-calories]').innerText(), /242 kcal below estimated burn/);
+  await page.getByLabel('Daily add-on for steady weight').selectOption('nuts');
+  assert.match(await page.locator('[data-plan-calories]').innerText(), /This plan has 2,199 kcal\. 1 kcal below/);
+  await page.getByLabel('Daily add-on for steady weight').selectOption('none');
+
   await page.goto(root + '#settings');
   await page.getByLabel('Weight in kg').fill('72.5');
   await page.getByRole('button', {name: 'Save profile'}).click();
@@ -74,6 +101,7 @@ async function main() {
   const backupFile = await download.path();
   const backup = JSON.parse(fs.readFileSync(backupFile, 'utf8'));
   assert.equal(Object.values(JSON.parse(backup.data['ff-workout-sets']))[0].press[0].kg, 14);
+  assert.deepEqual(JSON.parse(backup.data['ff-calories'])['2026-12-06'], {intake:2100,burn:2200});
 
   // Offline: the app shell, scripts and exercise images load from the cache.
   await context.setOffline(true);
@@ -98,6 +126,7 @@ async function main() {
    {'ff-program-start':JSON.stringify('2026-02-30')},
    {'ff-labels':JSON.stringify({paneer:{1:'unknown'}})},
    {'ff-workout-sets':JSON.stringify({'2026-12-07':{press:[{reps:9,kg:'unknown'}]}})},
+   {'ff-calories':JSON.stringify({'2026-12-06':{intake:2100,burn:-1}})},
   ]) {
    await upload({...backup.data, ...invalid});
    await page.waitForFunction(() => /Choose a valid Pulse/.test(document.querySelector('#backup-status').textContent));
@@ -142,9 +171,13 @@ async function main() {
   assert.match(await press.locator('.set-history').innerText(), /9 reps · 14 kg/);
   await page.getByRole('button', {name: 'Open in calendar'}).click();
   assert.equal(await page.getByRole('button', {name: 'Mark lunch missed', exact: true}).getAttribute('aria-pressed'), 'true');
+  assert.equal(await burned.inputValue(), '1000');
+  await page.locator('[data-date="2026-12-06"]').click();
+  assert.equal(await eaten.inputValue(), '2100');
+  assert.match(await page.locator('#calorie-result').innerText(), /100 kcal below/);
 
   assert.deepEqual(errors, []);
-  console.log('PASS: GitHub Pages path, offline reload and images, 390 px views, backup export and restore, rejection of invalid records, quota recovery, cross-tab refresh, and saves after restore.');
+  console.log('PASS: GitHub Pages path, offline reload, 390 px views, calorie logs and meal comparison, backup validation and restore, quota recovery, cross-tab refresh, and saves after restore.');
  } finally {
   await browser?.close();
   server.close();

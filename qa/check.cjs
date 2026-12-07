@@ -80,6 +80,15 @@ assert.equal(settings.run("programWeek(dateFrom('2026-12-07'))"),1);
 assert.equal(settings.run("programWeek(dateFrom('2027-02-28'))"),12);
 assert.equal(settings.run("programWeek(dateFrom('2027-03-01'))"),13);
 assert.equal(setup('#gym').run('programStart'),'2026-12-07');
+// Use exactly the seven completed dates, without today's partial entry.
+const calories=setup('#plan');
+calories.run(`today='2026-12-07';calorieLog={
+ '2026-11-29':{intake:2900,burn:3050},'2026-11-30':{intake:2100,burn:2200},
+ '2026-12-06':{intake:null,burn:2300},'2026-12-07':{intake:null,burn:1400}
+}`);
+assert.equal(calories.run('completedCalories().length'),2);
+assert.equal(calories.run("averageCalories(completedCalories(),'burn')"),2250);
+assert.match(calories.run('calorieWeek()'),/1 of the last 7 completed days/);
 app.click({recipe:'edamamedahi'});
 assert.equal(app.node('#recipe').open,true);
 assert.match(app.node('#recipe-content').innerHTML,/28 g Unsalted roasted edamame/);
@@ -102,6 +111,7 @@ const prepReload=setup('#prep');
 prepReload.click({week:'0'});
 assert.match(prepReload.node('#main').innerHTML,/data-grocery="dahi" checked/);
 const gym=setup('#gym');
+gym.run("gymMonday=dateFrom('2026-12-07')");
 gym.click({gym:'2'});
 assert.match(gym.node('#main').innerHTML,/Legs & core maintenance/);
 assert.match(gym.node('#main').innerHTML,/Goblet squat/);

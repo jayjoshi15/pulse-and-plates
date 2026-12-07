@@ -29,6 +29,12 @@ const restoreKey='pulse-and-plates:records';
 const isRecord=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const everyEntry=(value,test)=>isRecord(value)&&Object.entries(value).every(([key,item])=>test(key,item));
 const nonnegative=value=>Number.isFinite(value)&&value>=0;
+const wholeCalories=value=>Number.isSafeInteger(value)&&value>=0;
+function validCalories(entry){
+ return isRecord(entry)&&Object.keys(entry).length===2&&
+  (entry.intake===null||wholeCalories(entry.intake))&&
+  (entry.burn===null||(wholeCalories(entry.burn)&&entry.burn>0));
+}
 const validDate=key=>typeof key==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(key)&&dateKey(dateFrom(key))===key;
 const validBreakfast=id=>typeof id==='string'&&Object.hasOwn(recipes,id)&&recipes[id].ready&&!recipes[id].addon;
 function validSet(set){
@@ -52,6 +58,7 @@ const recordChecks={
  'ff-groceries':value=>everyEntry(value,(week,items)=>/^[0-3]$/.test(week)&&
   everyEntry(items,(food,checked)=>Object.hasOwn(foods,food)&&typeof checked==='boolean')),
  'ff-log':value=>everyEntry(value,(date,entry)=>validDate(date)&&everyEntry(entry,validCalendarField)),
+ 'ff-calories':value=>everyEntry(value,(date,entry)=>validDate(date)&&validCalories(entry)),
  'ff-workout-sets':value=>everyEntry(value,(date,sets)=>validDate(date)&&
   everyEntry(sets,(lift,items)=>Object.hasOwn(lifts,lift)&&Array.isArray(items)&&items.every(validSet)))
 };
@@ -107,6 +114,7 @@ let week=weekOf(dateFrom(today)), day=dayOf(dateFrom(today)), gymDay=day, query=
 let gymMonday=mondayOf(dateFrom(today));
 let selectedDate=today, month=dateFrom(today);
 let log=read('ff-log',{}), groceries=read('ff-groceries',{});
+let calorieLog=read('ff-calories',{});
 let labelValues=read('ff-labels',{});
 applyLabelValues(labelValues);
 let addOn=read('ff-addon','none');
@@ -130,6 +138,27 @@ function idsFor(w,d){
 }
 const sums=ids=>[0,1,2].map(i=>ids.reduce((sum,id)=>sum+recipes[id].nutrition[i],0));
 const addOnLabels={none:'None',nuts:'Nuts & banana',milk:'Milk & nuts',both:'Both'};
+const kcalText=value=>value.toLocaleString()+' kcal';
+function completedCalories(){
+ const date=dateFrom(today);
+ return Array.from({length:7},(_,i)=>calorieLog[dateKey(offset(date,-i-1))]).filter(Boolean);
+}
+const averageCalories=(entries,field)=>Math.round(entries.reduce((sum,entry)=>sum+entry[field],0)/entries.length);
+function balanceText(intake,burn){
+ const difference=intake-burn;
+ if(!difference)return 'Intake matches estimated burn.';
+ return kcalText(Math.abs(difference))+(difference>0?' above':' below')+' estimated burn.';
+}
+function planCalories(ids,kcal){
+ const days=completedCalories().filter(entry=>entry.burn!==null);
+ const link='<a href="#tracker">Log calories in the calendar</a>.';
+ if(!days.length)return '<p>Compare your planned intake with completed days from Apple Fitness. '+link+'</p>';
+ const burn=averageCalories(days,'burn');
+ const choices=Object.entries(addOnPlans).map(([id,extras])=>({id,total:sums(ids.concat(extras))[0]}));
+ const closest=choices.reduce((best,choice)=>Math.abs(choice.total-burn)<Math.abs(best.total-burn)?choice:best);
+ const suggestion=closest.id===addOn?'':(closest.id==='none'?' The three meals alone':' The '+addOnLabels[closest.id].toLowerCase()+' add-on')+' gets closest at '+kcalText(closest.total)+'.';
+ return '<p data-plan-calories>Average daily burn over '+days.length+' of the last 7 completed days is '+kcalText(burn)+'. This plan has '+kcalText(kcal)+'. '+balanceText(kcal,burn)+suggestion+' '+link+'</p>';
+}
 const pageBanner=label=>'<div class="top"><span class="kicker">'+label+'</span><span class="pill">Vegetarian · Whole foods</span></div>';
 const intro=(label,title,desc)=>pageBanner(label)+'<header class="intro"><h1>'+title+'</h1><p class="secondary">'+desc+'</p></header>';
 const weekButtons=()=>'<div class="weeks" aria-label="Menu week">'+menus.map((m,i)=>'<button class="week" data-week="'+i+'" aria-pressed="'+(week===i)+'">Week '+(i+1)+'</button>').join('')+'</div>';
@@ -150,7 +179,7 @@ function plan(){
  '<div class="meal-swap"><label for="breakfast-swap">Ready-to-eat breakfast</label><select id="breakfast-swap">'+readyRecipes.map(r=>'<option value="'+r.id+'" '+(ids[0]===r.id?'selected':'')+'>'+r.name+'</option>').join('')+'</select></div>'+
  '<div class="meal-swap"><label for="addon-select">Daily add-on for steady weight</label><select id="addon-select">'+Object.keys(addOnPlans).map(key=>'<option value="'+key+'" '+(addOn===key?'selected':'')+'>'+addOnLabels[key]+(key==='none'?'':' · +'+sums(addOnPlans[key])[0]+' kcal')+'</option>').join('')+'</select></div>'+
  '<div class="meal-grid daily-meals">'+ids.map((id,i)=>card(id,slots[plannedSlots[i]])).join('')+extras.map(id=>card(id,'Daily add-on')).join('')+'</div></section>'+
- '<section class="panel notice"><h3>Portions for steady weight and training</h3><p>These starter meals use generic ingredient values, so treat the totals as estimates. Three meals without an add-on can land below maintenance for many active adults. To keep your weight roughly steady, average three morning weigh-ins each week and compare two-week averages. If the average falls by more than about 0.25 kg a week, choose a daily add-on above or larger grain portions. If it rises, step back down.</p><p>For resistance training, '+proteinReference+' is a practical reference. Gains tend to level off around that intake. If you have kidney disease, ask your clinician what protein intake suits you. Replace the generic dahi, paneer, tofu, milk and roasted edamame values with your own labels in <a href="#settings">App settings</a>.</p><p>Sodium excludes added salt. Measure it: ¼ teaspoon of salt adds about 580 mg of sodium. <a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">Protein and resistance training review</a> · <a href="https://www.heart.org/en/healthy-living/healthy-eating/eat-smart/sodium/how-much-sodium-should-i-eat-per-day">AHA sodium guidance</a></p></section>';
+ '<section class="panel notice"><h3>Portions for steady weight and training</h3>'+planCalories(ids,kcal)+'<p>Food labels, recipes and wearables give estimates. Average three morning weigh-ins each week and compare two-week trends. If your weight is dropping and you want to hold it steady, use an add-on or increase grain portions. If it rises beyond your intended trend, step back down.</p><p>For resistance training, '+proteinReference+' is a practical reference. Gains tend to level off around that intake. If you have kidney disease, ask your clinician what protein intake suits you. Replace the generic dahi, paneer, tofu, milk and roasted edamame values with your own labels in <a href="#settings">App settings</a>.</p><p>Sodium excludes added salt. A quarter teaspoon of salt adds about 580 mg of sodium. <a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">Protein and resistance training review</a> · <a href="https://www.heart.org/en/healthy-living/healthy-eating/eat-smart/sodium/how-much-sodium-should-i-eat-per-day">AHA sodium guidance</a></p></section>';
 }
 function library(){
  return intro('Recipe library','Recipes','Find ready-to-eat meals and cooked dishes with weighed ingredients and per-serving estimates.')+'<label for="search" class="secondary">Find a recipe or ingredient</label><br><input id="search" class="filter" type="search" placeholder="Try quinoa, edamame or dahi"><div id="recipe-results" class="meal-grid" aria-live="polite"></div>';
@@ -249,6 +278,35 @@ function supplements(){
   '<section class="panel"><h3>'+name+'</h3><p>'+detail+'</p><a href="'+source+'">NIH guide to '+name+'</a></section>'
  ).join('')+'</div></section>';
 }
+function calorieResult(entry){
+ return entry.intake!==null&&entry.burn!==null&&validCalories(entry)?balanceText(entry.intake,entry.burn):'Enter both totals to compare.';
+}
+function caloriesFromForm(form){
+ const {intake,burn}=form.elements;
+ return {intake:intake.value===''?null:intake.valueAsNumber,burn:burn.value===''?null:burn.valueAsNumber};
+}
+function calorieWeek(){
+ const pairs=completedCalories().filter(entry=>entry.intake!==null&&entry.burn!==null);
+ if(!pairs.length)return '<p class="fine">Enter both totals for a completed day to see a weekly comparison.</p>';
+ const intake=averageCalories(pairs,'intake'), burn=averageCalories(pairs,'burn');
+ const max=Math.max(intake,burn);
+ return '<p class="fine">Daily averages from '+pairs.length+' of the last 7 completed days.</p>'+
+ '<div class="calorie-chart">'+[['Eaten',intake],['Burned',burn]].map(([label,value])=>
+  '<div class="calorie-row"><span>'+label+'</span><span class="calorie-bar" aria-hidden="true"><i style="width:'+Math.round(value/max*100)+'%"></i></span><strong>'+kcalText(value)+'</strong></div>'
+ ).join('')+'</div><p class="fine">'+balanceText(intake,burn)+'</p>';
+}
+function caloriePanel(planned){
+ const entry=calorieLog[selectedDate]??{intake:null,burn:null};
+ return '<section id="calorie-panel" class="panel" tabindex="-1" aria-labelledby="calorie-title"><h2 id="calorie-title">Calorie balance</h2><p class="secondary">'+longDate.format(dateFrom(selectedDate))+'</p>'+
+ '<p>In Apple Fitness, find <strong>Total</strong> below the Move chart for a completed day. It includes resting and active calories. Count all meals, snacks and drinks in the amount you ate.</p>'+
+ '<form id="calorie-form"><div class="set-form calorie-fields">'+
+ '<label>Calories eaten (kcal)<input name="intake" type="number" min="0" step="1" inputmode="numeric" value="'+(entry.intake??'')+'"></label>'+
+ '<label>Total calories burned (kcal)<input name="burn" type="number" min="1" step="1" inputmode="numeric" value="'+(entry.burn??'')+'"></label></div>'+
+ '<output class="calorie-result" id="calorie-result">'+calorieResult(entry)+'</output>'+
+ '<div class="actions"><button class="button primary" type="submit">Save calories</button><button class="button" type="button" data-use-plan="'+planned+'">Use plan estimate · '+kcalText(planned)+'</button></div>'+
+ '<p class="fine" id="calorie-status" role="status"></p></form>'+
+ '<div class="calorie-week"><h3>Last 7 completed days</h3>'+calorieWeek()+'</div></section>';
+}
 function tracker(){
  const first=new Date(month.getFullYear(),month.getMonth(),1,12);
  const last=new Date(month.getFullYear(),month.getMonth()+1,0,12);
@@ -257,19 +315,20 @@ function tracker(){
  // Older entries use four meal slots. Keep their recipe titles and saved marks.
  const previousPlan=Boolean(log[selectedDate]&&!current.scheduleVersion);
  const ids=previousPlan?menus[w].previousSets[cycle[d]].slice():idsFor(w,d);
- if(!previousPlan&&current[0]&&recipes[current.breakfastId]?.ready)ids[0]=current.breakfastId;
+ if(!previousPlan&&current[0]&&validBreakfast(current.breakfastId))ids[0]=current.breakfastId;
  const mealSlots=previousPlan?[0,1,2,3]:plannedSlots;
+ const planned=sums(ids.concat(previousPlan?[]:addOnIds()))[0];
  const monthLogs=Object.entries(log).filter(([key])=>key.slice(0,7)===dateKey(first).slice(0,7)).flatMap(([,entry])=>Object.values(entry));
  let cells=days.map(name=>'<span class="cal-head">'+name+'</span>').join('')+'<span></span>'.repeat(dayOf(first));
  for(let i=1;i<=last.getDate();i++){
   const key=dateKey(new Date(first.getFullYear(),first.getMonth(),i,12)), states=Object.values(log[key]||{});
   const done=states.filter(s=>s==='done').length, missed=states.filter(s=>s==='missed').length;
-  cells+='<button class="cal-day" data-date="'+key+'" aria-label="'+longDate.format(dateFrom(key))+', '+done+' done, '+missed+' missed" aria-pressed="'+(key===selectedDate)+'" '+(key===today?'aria-current="date"':'')+'>'+i+'<span class="marks" aria-hidden="true">'+(done?'<i></i>':'')+(missed?'<i class="red"></i>':'')+'</span></button>';
+  cells+='<button class="cal-day" data-date="'+key+'" aria-label="'+longDate.format(dateFrom(key))+', '+done+' done, '+missed+' missed'+(calorieLog[key]?', calories logged':'')+'" aria-pressed="'+(key===selectedDate)+'" '+(key===today?'aria-current="date"':'')+'>'+i+'<span class="marks" aria-hidden="true">'+(done?'<i></i>':'')+(missed?'<i class="red"></i>':'')+(calorieLog[key]?'<i class="calorie-mark"></i>':'')+'</span></button>';
  }
  const tasks=[...ids.map((id,i)=>[mealSlots[i],slots[mealSlots[i]],recipes[id].name]),[workoutSlot,'Workout',training[d].name]];
- return intro('Schedule & progress','Calendar tracker','Mark each meal and workout as done or missed. Tap the selected status again to clear it. Records stay in this browser.')+
+ return intro('Schedule & progress','Calendar tracker','Mark meals and workouts as done or missed, and log calories for any day. Records stay on this device.')+
  '<div class="tracker-layout"><section class="panel"><div class="section-title"><h2>'+fmt.format(month)+'</h2><div class="actions"><button class="button" data-month="-1" aria-label="Previous month">‹</button><button class="button" data-today>Today</button><button class="button" data-month="1" aria-label="Next month">›</button></div></div><div class="calendar">'+cells+'</div><p class="fine month-summary">'+monthLogs.filter(s=>s==='done').length+' done · '+monthLogs.filter(s=>s==='missed').length+' missed this month</p></section>'+
- '<section class="panel"><div class="kicker">Week '+(w+1)+' · '+menus[w].name+'</div><h2>'+longDate.format(date)+'</h2><button class="button" data-open-workout="'+selectedDate+'">View workout</button><div class="tracker-items">'+tasks.map(([i,slot,title])=>'<div class="tracker-item"><div><small class="secondary">'+slot+'</small><strong>'+title+'</strong></div><div class="actions"><button class="status" data-task="'+i+'" data-status="done" aria-label="Mark '+slot.toLowerCase()+' done" aria-pressed="'+(current[i]==='done')+'">Done</button><button class="status" data-task="'+i+'" data-status="missed" aria-label="Mark '+slot.toLowerCase()+' missed" aria-pressed="'+(current[i]==='missed')+'">Missed</button></div></div>').join('')+'</div></section></div>';
+ '<section class="panel"><div class="kicker">Week '+(w+1)+' · '+menus[w].name+'</div><h2>'+longDate.format(date)+'</h2><div class="actions"><button class="button" data-open-workout="'+selectedDate+'">View workout</button><button class="button" data-calorie-panel>Log calories</button></div><div class="tracker-items">'+tasks.map(([i,slot,title])=>'<div class="tracker-item"><div><small class="secondary">'+slot+'</small><strong>'+title+'</strong></div><div class="actions"><button class="status" data-task="'+i+'" data-status="done" aria-label="Mark '+slot.toLowerCase()+' done" aria-pressed="'+(current[i]==='done')+'">Done</button><button class="status" data-task="'+i+'" data-status="missed" aria-label="Mark '+slot.toLowerCase()+' missed" aria-pressed="'+(current[i]==='missed')+'">Missed</button></div></div>').join('')+'</div></section></div>'+caloriePanel(planned);
 }
 function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
@@ -414,7 +473,12 @@ function startRest(key){
 dialog.setAttribute('aria-labelledby','recipe-title');
 dialog.addEventListener('close',()=>opener?.focus());
 window.addEventListener('hashchange',()=>render(true));
-document.addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.value;results()}});
+document.addEventListener('input',e=>{
+ if(e.target.id==='search'){query=e.target.value;results()}
+ if(e.target.form?.id==='calorie-form'){
+  document.querySelector('#calorie-result').textContent=calorieResult(caloriesFromForm(e.target.form));
+ }
+});
 document.addEventListener('change',e=>{
  const {grocery}=e.target.dataset;
  if(e.target.id==='breakfast-swap'&&validBreakfast(e.target.value)){
@@ -450,6 +514,22 @@ document.addEventListener('submit', e => {
   if(!validSet({reps,kg}))return;
   const sets=[...(workoutSets[date]?.[key]||[]),{reps,kg}];
   if(saveSets(e.target.closest('.lift'),date,key,sets))startRest(key);
+  return;
+ }
+ if(e.target.id==='calorie-form'){
+  e.preventDefault();
+  const entry=caloriesFromForm(e.target);
+  if(!validCalories(entry))return;
+  const next={...calorieLog};
+  if(entry.intake===null&&entry.burn===null)delete next[selectedDate];
+  else next[selectedDate]=entry;
+  if(!save('ff-calories',next)){
+   document.querySelector('#calorie-status').textContent='This browser could not save your calories.';
+   return;
+  }
+  calorieLog=next;
+  render(false,'#calorie-form button[type="submit"]');
+  document.querySelector('#calorie-status').textContent='Calories saved for this date.';
   return;
  }
  if(e.target.id==='label-form'){
@@ -489,6 +569,19 @@ document.addEventListener('click',e=>{
  if(ds.recipe){activeRecipe=ds.recipe;portions=1;opener=button;recipeContent();dialog.showModal();return}
  if(ds.portion){portions+=Number(ds.portion);recipeContent();(dialog.querySelector('[data-portion="'+ds.portion+'"]:enabled')||dialog.querySelector('.close')).focus();return}
  if('jump'in ds){document.querySelector('#weekly').scrollIntoView();return}
+ if('caloriePanel'in ds){
+  const panel=document.querySelector('#calorie-panel');
+  panel.scrollIntoView();
+  panel.focus({preventScroll:true});
+  return;
+ }
+ if(ds.usePlan){
+  const form=document.querySelector('#calorie-form');
+  form.elements.intake.value=ds.usePlan;
+  document.querySelector('#calorie-result').textContent=calorieResult(caloriesFromForm(form));
+  form.elements.intake.focus();
+  return;
+ }
  if(ds.logWorkout){
   selectedDate=ds.logWorkout;
   month=dateFrom(selectedDate);
