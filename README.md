@@ -7,11 +7,12 @@ Pulse & Plates is a vegetarian meal prep and strength training app for people wh
 ## What you can do
 
 - Rotate four high-protein vegetarian menus with one ready-to-eat meal and two cooked meals each day. Swap breakfast to update the day's nutrition totals and the grocery list.
+- Add an optional measured top-up of nuts, fruit or milk when you want to hold your weight steady, and replace the generic dahi, paneer, tofu, milk and roasted edamame values with the ones on your own labels.
 - Cook with ordinary ingredients, make thick dahi in a yogurt strainer, and crisp tofu in an air fryer or stir-fry.
-- Follow a 12-week plan with two chest, back, and biceps sessions, one shorter legs and core maintenance session, three walking days, and a recovery day.
+- Follow a 12-week plan with two upper-body sessions for chest, back, shoulders and arms, one shorter legs and core maintenance session, three flexible walking days, and a recovery day. The gym view shows which program week you're in.
 - Play, scrub, and rotate a 3D movement preview for each lift. Open the illustrated form references, record reps and load, and time your rest between sets.
 - Read about optional creatine and ways to cover nutrients in a vegetarian diet, with links to NIH guidance.
-- Open the matching workout from a date on the calendar. Your profile, meal swaps, grocery checks, set logs, and calendar entries stay in your browser or installed web app.
+- Open the matching workout from a date on the calendar. Your profile, meal swaps, grocery checks, set logs, and calendar entries stay in your browser or installed web app. Save a backup file from App settings and restore it on another device or browser.
 
 ![Upper-body gym routine with sets and exercise form](screenshots/gym-routine.png)
 
@@ -29,8 +30,8 @@ The static app lives in `docs/`. Run `python3 -m http.server 3000 --directory do
 
 - Add recipes and update weekly rotations in `docs/data.js`. Include ingredient quantities, cooking steps, and serving information.
 - Add exercise methods and weekly schedules in `docs/training.js`. Keep 3D movement previews in `docs/motion.js` and check the exercise cards and dated calendar entry together.
-- Update versioned asset URLs and the cache version in `docs/sw.js` when changing offline assets.
+- When you change an offline asset, bump `version` in `docs/sw.js` and the matching `?v=` query strings in `docs/index.html`. `node qa/check.cjs` fails if they differ.
 
 The 3D previews illustrate each movement path. The exercise cards link to form guides and include separate credited reference images. [Exercise image credits](docs/assets/exercises/CREDITS.md)
 
-Run `node qa/check.cjs` for the content and app-flow checks. See [QA notes](qa/results.md) for browser coverage and the iPhone acceptance steps.
+Run `node qa/check.cjs` for the content and app-flow checks. `node qa/browser.cjs` repeats the interactions in Chromium, and `node qa/pages.cjs` serves `docs/` at the GitHub Pages path to check the service worker, offline use and backup restore. See [QA notes](qa/results.md) for browser coverage and the iPhone acceptance steps.

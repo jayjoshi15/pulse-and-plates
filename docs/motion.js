@@ -67,6 +67,28 @@ function curl(hammer) {
  return {from,to,view:22,weight:hammer?'hammer':'pair',curl:true,gear:[]};
 }
 
+function lateralRaise() {
+ const from=athlete();
+ from.elbows=sides.map(s=>[s*.27,1.17,.03]);
+ from.hands=sides.map(s=>[s*.29,.92,.07]);
+ const to={...from,
+  elbows:sides.map(s=>[s*.49,1.40,.05]),
+  hands:sides.map(s=>[s*.73,1.37,.08])
+ };
+ return {from,to,view:16,weight:'lateral',gear:[]};
+}
+
+function pushdown() {
+ const from=athlete([0,.96,0],[0,1.43,.07]);
+ from.elbows=sides.map(s=>[s*.21,1.17,.05]);
+ from.hands=sides.map(s=>[s*.11,1.20,.31]);
+ const to={...from,hands:sides.map(s=>[s*.13,.92,.11])};
+ return {from,to,view:58,handle:'pushdown',gear:[
+  [[0,.04,.58],[0,2.02,.58],.07],
+  [[0,2.02,.58],[0,2.02,.42],.06]
+ ]};
+}
+
 function squat() {
  const from=athlete();
  from.elbows=sides.map(s=>[s*.18,1.18,.20]);
@@ -149,7 +171,8 @@ const motionViews = {
  press:()=>benchPress(false,false), row:supportedRow, pulldown:()=>seated('pulldown'),
  fly:()=>benchPress(false,true), curl:()=>curl(false), squat, hinge, calf, birdDog,
  incline:()=>benchPress(true,false), cable:()=>seated('row'),
- machinePress:()=>seated('press'), hammer:()=>curl(true)
+ machinePress:()=>seated('press'), hammer:()=>curl(true),
+ lateral:lateralRaise, pushdown
 };
 
 function renderMotion(ctx,model,position,angle) {
@@ -213,21 +236,23 @@ function renderMotion(ctx,model,position,angle) {
   dot(hands[i],.048,'#d5a277');
  }
  if(model.weight){
-  const dumbbell=([x,y,z],upright=false)=>{
-   const a=upright?[x,y-.075,z]:[x-.075,y,z];
-   const b=upright?[x,y+.075,z]:[x+.075,y,z];
+  const dumbbell=([x,y,z],axis='x')=>{
+   const offset={x:[.075,0,0],y:[0,.075,0],z:[0,0,.075]}[axis];
+   const a=[x-offset[0],y-offset[1],z-offset[2]];
+   const b=[x+offset[0],y+offset[1],z+offset[2]];
    line(a,b,.036,'#48444a');
    dot(a,.061,'#34323a');
    dot(b,.061,'#34323a');
   };
-  if(model.weight==='goblet')dumbbell(mixPoint(hands[0],hands[1],.5),true);
-  else (model.weight==='right'?[hands[1]]:hands).forEach(hand=>dumbbell(hand,model.weight==='hammer'));
+  if(model.weight==='goblet')dumbbell(mixPoint(hands[0],hands[1],.5),'y');
+  else (model.weight==='right'?[hands[1]]:hands).forEach(hand=>dumbbell(hand,model.weight==='hammer'?'y':model.weight==='lateral'?'z':'x'));
  }
  if(model.handle){
   line(hands[0],hands[1],.034,'#45424a');
   const middle=mixPoint(hands[0],hands[1],.5);
   if(model.handle==='pulldown')line([0,1.90,.12],middle,.013,'#777078');
   if(model.handle==='row')line([0,.79,.89],middle,.013,'#777078');
+  if(model.handle==='pushdown')line([0,2.02,.42],middle,.013,'#777078');
   if(model.handle==='press'){
    for(let i=0;i<2;i++)line([sides[i]*.43,1.27,-.42],hands[i],.043,'#777078');
   }

@@ -14,7 +14,10 @@ async function load(page,hash='#plan',stored={}){
   location.hash=hash;
   Object.defineProperty(window,'localStorage',{value:{
    getItem:key=>stored[key]??null,
-   setItem:(key,value)=>{stored[key]=String(value)}
+   setItem:(key,value)=>{stored[key]=String(value)},
+   removeItem:key=>{delete stored[key]},
+   key:index=>Object.keys(stored)[index]??null,
+   get length(){return Object.keys(stored).length}
   }});
  },{hash,stored});
  const index=asset('index.html');
@@ -41,6 +44,13 @@ async function walkThrough(page){
  const daily=page.locator('.daily-meals');
  assert.match(await daily.innerText(),/Almond, walnut & cashew dahi/);
  await page.screenshot({path:path.join(root,'screenshots/meal-plan.png')});
+ const energy=async()=>Number((await page.locator('.stat strong').nth(1).innerText()).replace(/\D/g,''));
+ assert.equal(await energy(),1958);
+ await page.getByLabel('Daily add-on for steady weight').selectOption('nuts');
+ assert.equal(await page.locator('.daily-meals .meal').count(),4);
+ assert.equal(await energy(),1958+241);
+ await page.getByLabel('Daily add-on for steady weight').selectOption('none');
+ assert.equal(await page.locator('.daily-meals .meal').count(),3);
  await page.getByLabel('Ready-to-eat breakfast').selectOption('edamamedahi');
  await daily.getByRole('button',{name:/Roasted edamame & mint dahi/}).click();
  const recipe=page.getByRole('dialog',{name:'Roasted edamame & mint dahi'});
@@ -93,11 +103,23 @@ async function walkThrough(page){
  await page.getByRole('button',{name:'Dismiss',exact:true}).click();
  assert.equal(await page.locator('#rest-timer').isVisible(),false);
 
+ for(const [day,key] of [[0,'pushdown'],[4,'lateral']]){
+  await page.locator('[data-gym="'+day+'"]').click();
+  const lift=page.locator('[data-lift="'+key+'"]');
+  await lift.locator('summary').first().click();
+  const view=lift.locator('canvas');
+  const start=await view.evaluate(element=>element.toDataURL());
+  await lift.getByLabel('Rep position').press('End');
+  assert.notEqual(await view.evaluate(element=>element.toDataURL()),start);
+  await lift.locator('.reference-photos summary').click();
+  await page.waitForFunction(selector=>Array.from(document.querySelectorAll(selector+' img')).every(img=>img.complete&&img.naturalWidth>0),'[data-lift="'+key+'"]');
+ }
+ assert.equal(await page.locator('[data-lift]').count(),6);
  await page.locator('[data-gym="2"]').click();
  assert.equal(await page.locator('.workout-heading h2').innerText(),'Legs & core maintenance');
  assert.equal(await page.locator('[data-lift]').count(),4);
  await page.locator('[data-gym="4"]').click();
- assert.match(await page.locator('.workout-heading h2').innerText(),/Back & biceps/);
+ assert.match(await page.locator('.workout-heading h2').innerText(),/Back & shoulders/);
  await page.screenshot({path:path.join(root,'screenshots/gym-routine.png')});
  const calendar=page.getByRole('button',{name:'Open in calendar'});
  const workoutDate=await calendar.getAttribute('data-log-workout');
@@ -108,7 +130,7 @@ async function walkThrough(page){
  assert.equal(await page.locator('.tracker-item').count(),4);
  await page.getByRole('button',{name:'Mark breakfast missed',exact:true}).click();
  await page.getByRole('button',{name:'View workout',exact:true}).click();
- assert.match(await page.locator('.workout-heading h2').innerText(),/Back & biceps/);
+ assert.match(await page.locator('.workout-heading h2').innerText(),/Back & shoulders/);
 
  await page.getByRole('link',{name:'Supplements',exact:true}).click();
  await page.getByRole('heading',{name:'Supplements',exact:true}).waitFor();
@@ -117,6 +139,24 @@ async function walkThrough(page){
  await page.getByLabel('Height in cm').fill('170');
  await page.getByRole('button',{name:'Save profile'}).click();
  assert.equal(await page.locator('#profile-summary').innerText(),'72.5 kg · 170 cm');
+ const labels=page.locator('#label-form');
+ await labels.locator('[name="paneer-1"]').fill('280');
+ await labels.locator('[name="paneer-2"]').fill('18');
+ await labels.getByRole('button',{name:'Save label values'}).click();
+ assert.match(await page.locator('#label-status').innerText(),/saved/);
+ await page.getByRole('link',{name:'Meal plan',exact:true}).click();
+ await page.getByRole('button',{name:'Week 1',exact:true}).click();
+ await page.getByRole('button',{name:'Mon',exact:true}).click();
+ assert.match(await page.locator('.daily-meals').innerText(),/781 kcal/);
+ await page.locator('#nav').getByRole('link',{name:'App settings',exact:true}).click();
+ await page.getByRole('button',{name:'Use generic values'}).click();
+ assert.equal(await page.locator('[name="paneer-1"]').inputValue(),'');
+ const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Save a backup'}).click()]);
+ const backup=JSON.parse(fs.readFileSync(await download.path(),'utf8'));
+ assert.equal(backup.app,'pulse-and-plates');
+ assert.equal(JSON.parse(backup.data['ff-profile']).weight,72.5);
+ await page.locator('#import-file').setInputFiles({name:'notes.json',mimeType:'application/json',buffer:Buffer.from('{"hello":1}')});
+ await page.waitForFunction(()=>/not a Pulse/.test(document.querySelector('#backup-status').textContent));
  assert.deepEqual(errors,[]);
  const stored=await page.evaluate(()=>Object.fromEntries(
   ['ff-anchor','ff-log','ff-groceries','ff-profile','ff-ready-breakfasts','ff-workout-sets'].map(key=>[key,localStorage.getItem(key)])
@@ -146,7 +186,9 @@ async function main(){
   assert.match(await mobile.locator('[data-lift="press"] .set-history').innerText(),/10 reps · 12.5 kg/);
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]);
-  console.log('PASS: Chromium meal swaps, recipes, groceries, schedule, rotating and playing the 3D model, credited images, set logging, rest timer, calendar navigation, profile and 390 px layout.');
+  await mobile.getByRole('link',{name:'App settings',exact:true}).click();
+  assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  console.log('PASS: Chromium meal swaps and add-ons, recipes, groceries, schedule, rotating and playing the 3D models (including the new pushdown and lateral raise), credited images, set logging, rest timer, calendar navigation, profile, label values, backup export and 390 px layout.');
  }finally{
   await browser.close();
  }

@@ -6,11 +6,22 @@ const foods = {
  almond:['Unsalted almonds',579,21,1], walnut:['Unsalted walnuts',654,15,2], cashew:['Unsalted cashews',553,18,12], dryedamame:['Unsalted roasted edamame',440,44,10],
  peanut:['Unsalted roasted peanuts',587,24,6], pumpkin:['Unsalted pumpkin seeds',559,30,7], oil:['Neutral oil',884,0,0], lemon:['Lemon or lime juice',25,.4,1], ginger:['Fresh ginger',80,1.8,13], garlic:['Garlic',149,6.4,17], chilli:['Fresh green chilli',40,2,7], cumin:['Ground cumin',375,18,168], turmeric:['Ground turmeric',312,10,27], paprika:['Kashmiri chilli powder',282,14,68], coriander:['Ground coriander',298,12,35], garam:['Salt-free garam masala',350,12,50], mint:['Fresh mint',44,3.3,30], cilantro:['Fresh coriander leaves',23,2.1,46], tamarind:['Unsalted tamarind pulp',239,2.8,28], cinnamon:['Ground cinnamon',247,4,10], cardamom:['Ground cardamom',311,11,18], cocoa:['Unsweetened cocoa',228,20,21], sesame:['Unsalted sesame seeds',573,18,11], mustard:['Mustard seeds',508,26,13]
 };
+// Generic values per 100 g: [name, kcal, protein g, sodium mg]. Packaged and homemade foods vary, so
+// labelFoods can be replaced with the values on your own labels from App settings.
+const defaultFoods=JSON.parse(JSON.stringify(foods));
+const labelFoods=['dahi','paneer','tofu','milk','dryedamame'];
 const recipes={};
+const nutritionOf=items=>[1,2,3].map(index=>Math.round(items.reduce((sum,[key,g])=>sum+foods[key][index]*g/100,0)));
 function add(id, name, time, ingredients, steps, ready=false) {
  const items=ingredients.split(' ').map(item=>[item.replace(/[\d.]/g,''),Number(item.match(/[\d.]+/)[0])]);
- const nutrition=[1,2,3].map(index=>Math.round(items.reduce((sum,[key,g])=>sum+foods[key][index]*g/100,0)));
- recipes[id]={id,name,time,items,steps:steps.split('|'),nutrition,ready};
+ recipes[id]={id,name,time,items,steps:steps.split('|'),nutrition:nutritionOf(items),ready};
+}
+function applyLabelValues(values={}) {
+ for(const key of labelFoods){
+  const custom=values[key]||{};
+  foods[key]=defaultFoods[key].map((value,i)=>i&&Number.isFinite(custom[i])&&custom[i]>=0?custom[i]:value);
+ }
+ for(const recipe of Object.values(recipes))recipe.nutrition=nutritionOf(recipe.items);
 }
 add('chilla','Masala paneer besan chilla',25,'besan75 paneer85 dahi100 onion40 spinach40 ginger5 chilli3 cumin2 oil8 lemon12','Whisk besan, chopped onion, spinach, ginger, chilli and cumin with about 140 ml water. Rest 5 minutes.|Heat a nonstick pan over medium heat. Use the oil across 2–3 thin pancakes. Cook each 2–3 minutes per side until the center is set.|Crumble paneer over each chilla, fold and warm briefly. Stir lemon into dahi and serve on the side.');
 add('mango','Mango cardamom overnight oats',10,'oats65 dahi220 milk100 mango120 pumpkin20 cardamom1','Whisk dahi, milk and cardamom. Stir in oats and cover.|Refrigerate at least 6 hours. Add a splash of milk if you prefer a looser texture.|Top with diced mango and pumpkin seeds just before eating.');
@@ -41,6 +52,11 @@ add('lemonquinoa','Lemon masoor, paneer & quinoa',20,'masoor190 paneer65 quinoa1
 add('crispquinoa','Air-fried achari tofu & quinoa',25,'tofu125 chana70 quinoa160 dahi55 pepper100 cucumber90 paprika2 cumin2 mustard2 oil12 lemon18','Pat firm tofu dry and cut it into cubes. Toss with oil, paprika, cumin and ground mustard seeds. Air-fry at 195°C for 14–18 minutes in one layer, shaking halfway.|Warm the cooked quinoa and drained chana. Slice bell pepper and cucumber. Stir the lemon juice into dahi.|Add the crisp tofu to the quinoa and chana. Serve with the vegetables and lemon dahi.');
 add('mintquinoa','Tamarind chole quinoa bowl',20,'chana185 quinoa190 dahi145 tomato100 onion45 ginger8 cumin2 coriander2 oil14 mint6 lemon18 tamarind8','Soften tamarind in a splash of warm water, mash and strain. Heat oil and sauté chopped onion, ginger and cumin for 3 minutes.|Add diced tomato and coriander. Cook until the tomato softens, then add drained cooked chana, tamarind and a splash of water. Simmer for 8 minutes.|Serve over warm quinoa. Stir chopped mint and lemon into the dahi and spoon it over the bowl.');
 add('gingerquinoa','Chilli tofu & quinoa stir-fry',20,'tofu140 quinoa180 peas75 carrot90 cabbage95 garlic8 ginger8 chilli3 sesame9 oil12 lemon20','Dry and cube the tofu. Stir-fry it in half the oil over medium-high heat for about 8 minutes, turning until golden, then transfer to a plate.|Add remaining oil, sliced cabbage and carrot, peas, ginger, garlic and chilli. Stir-fry for 4–5 minutes until tender-crisp and the peas are hot.|Return the tofu and toss to heat through. Finish with sesame and lemon. Spoon over hot cooked quinoa.');
+// Optional measured add-ons for keeping weight steady. They sit alongside the three meals and are not breakfast swaps.
+add('nutstopup','Nuts & banana top-up',2,'almond8 walnut8 cashew8 banana110','Weigh 24 g of unsalted almonds, walnuts and cashews into a small dry container.|Eat them with the banana alongside breakfast, at work or after training. A 150 g apple works instead of the banana.',true);
+add('milktopup','Milk & measured nuts top-up',2,'milk250 almond8 walnut8 cashew8','Pour a 250 ml glass of chilled plain milk.|Have it with 24 g of unsalted almonds, walnuts and cashews. Keep the milk cold until you drink it.',true);
+recipes.nutstopup.addon=recipes.milktopup.addon=true;
+const addOnPlans={none:[],nuts:['nutstopup'],milk:['milktopup'],both:['nutstopup','milktopup']};
 const menus=[
  {name:'North Indian classics',note:'Lemon masoor, mint dahi and smoky rajma.',
   sets:[['nutsdahi','lemonquinoa','crispquinoa'],['chanadahi','rajma','mintquinoa'],['edamamedahi','mintquinoa','palak']],

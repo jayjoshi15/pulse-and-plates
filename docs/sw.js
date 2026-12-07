@@ -1,8 +1,10 @@
+// Bump version together with the ?v= query strings in index.html whenever an asset changes.
+const version = '5';
 const cachePrefix = 'pulse-and-plates:' + self.registration.scope + ':';
-const cacheName = cachePrefix + '3';
+const cacheName = cachePrefix + version;
 const root = self.registration.scope;
 const assets = new Set([
-  './', './index.html', './styles.css?v=4', './data.js?v=4', './training.js?v=4', './motion.js?v=4', './app.js?v=4',
+  './', './index.html', ...['styles.css', 'data.js', 'training.js', 'motion.js', 'app.js'].map(file => './' + file + '?v=' + version),
   './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './hero.webp',
   './assets/exercises/birdDog-1.webp',
   './assets/exercises/cable-1.webp',
@@ -17,10 +19,13 @@ const assets = new Set([
   './assets/exercises/hinge-1.webp',
   './assets/exercises/incline-1.webp',
   './assets/exercises/incline-2.webp',
+  './assets/exercises/lateral-1.webp',
+  './assets/exercises/lateral-2.webp',
   './assets/exercises/machinePress-1.webp',
   './assets/exercises/press-1.webp',
   './assets/exercises/press-2.webp',
   './assets/exercises/pulldown-1.webp',
+  './assets/exercises/pushdown-1.webp',
   './assets/exercises/row-1.webp',
   './assets/exercises/squat-1.webp',
 ].map(file => new URL(file, root).href));

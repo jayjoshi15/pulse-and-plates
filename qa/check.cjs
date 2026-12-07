@@ -27,7 +27,8 @@ function setup(hash) {
  return {run,node,listeners,click:dataset=>listeners.click({target:{closest:()=>({dataset})}})};
 }
 const app=setup('#plan');
-assert.equal(app.run('Object.keys(recipes).length'),29);
+assert.equal(app.run('Object.keys(recipes).length'),31);
+assert.equal(app.run('readyRecipes.length'),3);
 app.run(`
  for(const recipe of Object.values(recipes)){
   if(recipe.items.some(([id,g])=>!foods[id]||g<=0)||recipe.steps.length<2||recipe.nutrition.some(n=>!Number.isFinite(n)||n<=0))throw Error(recipe.id);
@@ -40,6 +41,7 @@ app.run(`
   }
  }
  if(training.length!==7||training.filter(day=>day.lifts.length).length!==3)throw Error('Weekly schedule');
+ if(!training[0].lifts.includes('pushdown')||!training[4].lifts.includes('lateral'))throw Error('Arm and shoulder work');
  for(const day of training)for(const key of day.lifts){
   if(!lifts[key]?.guide||!exerciseImages[key]?.frames.length||!motionViews[key])throw Error('Missing exercise guide '+key);
   const motion=motionViews[key]();
@@ -55,6 +57,24 @@ app.listeners.change({target:{dataset:{},id:'breakfast-swap',value:'edamamedahi'
 assert.match(app.node('#main').innerHTML,/Roasted edamame & mint dahi/);
 assert.equal(app.run('idsFor(0,0)[0]'),'edamamedahi');
 assert.equal(setup('#plan').run('idsFor(0,0)[0]'),'edamamedahi');
+// Default Monday matches the hand-checked totals, and the add-on changes them.
+assert.equal(JSON.stringify(setup('#plan').run("sums(['nutsdahi','lemonquinoa','crispquinoa'])")),'[1958,119,344]');
+app.listeners.change({target:{dataset:{},id:'addon-select',value:'milk'}});
+assert.match(app.node('#main').innerHTML,/Milk &amp; measured nuts top-up|Milk & measured nuts top-up/);
+assert.match(app.node('#main').innerHTML,/with add-on/);
+assert.equal(setup('#plan').run('addOn'),'milk');
+app.listeners.change({target:{dataset:{},id:'addon-select',value:'unknown'}});
+assert.equal(app.run('addOn'),'milk');
+// Label values replace the generic food values and recalculate recipes.
+assert.equal(JSON.stringify(app.run("applyLabelValues({paneer:{1:280,2:18}});recipes.lemonquinoa.nutrition")),'[781,39,68]');
+assert.equal(JSON.stringify(app.run("applyLabelValues({});recipes.lemonquinoa.nutrition")),'[716,42,68]');
+storage.set('ff-labels',JSON.stringify({tofu:{2:10}}));
+assert.equal(setup('#plan').run('recipes.crispquinoa.nutrition[1]'),33);
+storage.delete('ff-labels');
+// The 12-week counter.
+assert.equal(app.run("programWeek(dateFrom('2026-12-07'))"),1);
+assert.equal(app.run("programWeek(dateFrom('2027-02-28'))"),12);
+assert.equal(app.run("programWeek(dateFrom('2027-03-01'))"),13);
 app.click({recipe:'edamamedahi'});
 assert.equal(app.node('#recipe').open,true);
 assert.match(app.node('#recipe-content').innerHTML,/28 g Unsalted roasted edamame/);
@@ -66,6 +86,10 @@ assert.equal((library.node('#recipe-results').innerHTML.match(/data-recipe=/g)||
 const prep=setup('#prep');
 prep.click({week:'0'});
 assert.match(prep.node('#main').innerHTML,/Unsalted roasted edamame · 28 g/);
+// Mon–Wed with the milk add-on: Monday was swapped to the edamame bowl above, so 250 g breakfast milk on Tuesday plus 3 × 250 g add-on milk.
+assert.match(prep.node('#main').innerHTML,/Plain low-fat milk · 1000 g/);
+assert.match(prep.node('#main').innerHTML,/start with about/);
+assert.match(prep.node('#main').innerHTML,/This menu week uses about 3 kg of strained dahi, or roughly 6 kg of curd/);
 prep.listeners.change({target:{id:'prep-days',value:'7',dataset:{}}});
 assert.match(prep.node('#main').innerHTML,/7 days/);
 prep.listeners.change({target:{dataset:{grocery:'dahi'},checked:true}});
@@ -78,10 +102,14 @@ assert.match(gym.node('#main').innerHTML,/Legs & core maintenance/);
 assert.match(gym.node('#main').innerHTML,/Goblet squat/);
 assert.match(gym.node('#main').innerHTML,/2 × 8–12/);
 gym.click({gym:'0'});
-assert.match(gym.node('#main').innerHTML,/Upper A · Chest focus/);
+assert.match(gym.node('#main').innerHTML,/Upper A · Chest &amp; arms focus|Upper A · Chest & arms focus/);
+assert.match(gym.node('#main').innerHTML,/Cable triceps pushdown/);
+assert.match(gym.node('#main').innerHTML,/Program week 1 of 12/);
+assert.match(gym.node('#main').innerHTML,/above 160\/100/);
 assert.match(gym.node('#main').innerHTML,/Dumbbell biceps curl/);
 gym.click({gym:'4'});
-assert.match(gym.node('#main').innerHTML,/Upper B · Back & biceps focus/);
+assert.match(gym.node('#main').innerHTML,/Upper B · Back & shoulders focus/);
+assert.match(gym.node('#main').innerHTML,/Dumbbell lateral raise/);
 assert.match(gym.node('#main').innerHTML,/Dumbbell hammer curl/);
 assert.match(gym.node('#main').innerHTML,/Play rep/);
 assert.match(gym.node('#main').innerHTML,/Save set/);
@@ -123,5 +151,18 @@ for(const file of images){
  assert.ok(fs.existsSync(path.join(docs,file)),file);
  assert.ok(cached.includes(scope+file),'Offline asset '+file);
 }
-for(const file of ['data','training','motion','app'])assert.ok(cached.includes(scope+file+'.js?v=4'));
-console.log('PASS: 29 recipes, 28 three-meal days, meal swaps and updated groceries, workout details, exercise media, and new and legacy calendar entries.');
+const version=vm.runInContext('version',worker);
+const html=fs.readFileSync(path.join(docs,'index.html'),'utf8');
+const queries=[...html.matchAll(/\?v=(\w+)/g)].map(match=>match[1]);
+assert.equal(queries.length,5);
+assert.ok(queries.every(query=>query===version),'index.html ?v= must match the service worker version');
+for(const file of ['data','training','motion','app'])assert.ok(cached.includes(scope+file+'.js?v='+version));
+assert.ok(cached.includes(scope+'styles.css?v='+version));
+
+// An installed app that resumes on a later day moves "today" forward.
+const resumed=setup('#gym');
+resumed.run("today='2026-12-01';selectedDate=today;document.visibilityState='visible'");
+resumed.listeners.visibilitychange();
+assert.equal(resumed.run('today'),resumed.run('dateKey(new Date())'));
+assert.equal(resumed.run('selectedDate'),resumed.run('today'));
+console.log('PASS: 31 recipes (3 breakfasts, 2 add-ons), 28 three-meal days, meal swaps, add-ons, label values and updated groceries, the 12-week counter, workout details, exercise media, cache versioning, date rollover, and new and legacy calendar entries.');

@@ -107,6 +107,24 @@ const lifts = {
   ],
   guide:'https://www.strengthlog.com/machine-chest-press/'
  },
+ pushdown: {
+  name:'Cable triceps pushdown', focus:'Triceps', reps:'2–3 × 10–15', rest:'60–90 sec',
+  steps:[
+   'Set a rope or straight bar at the top of a cable stack. Stand close with a slight forward lean and elbows tucked by your sides.',
+   'Exhale as you push the handle down until your elbows are straight. Keep your upper arms still.',
+   'Inhale as the handle rises until your forearms are about parallel to the floor. Alternate sets with your curls to save time.'
+  ],
+  guide:'https://exrx.net/WeightExercises/Triceps/CBPushdown'
+ },
+ lateral: {
+  name:'Dumbbell lateral raise', focus:'Side shoulders', reps:'2–3 × 12–20', rest:'60–90 sec',
+  steps:[
+   'Stand tall with light dumbbells at your sides, palms facing in and elbows softly bent.',
+   'Exhale as you raise your arms out to the sides to about shoulder height. Lead with your elbows and keep your shoulders down.',
+   'Inhale as you lower slowly. Use a load you can lift without swinging. Alternate sets with your hammer curls to save time.'
+  ],
+  guide:'https://exrx.net/WeightExercises/DeltoidLateral/DBLateralRaise'
+ },
  hammer: {
   name:'Dumbbell hammer curl', focus:'Biceps & forearms', reps:'2–3 × 10–15', rest:'60–90 sec',
   steps:[
@@ -120,17 +138,17 @@ const lifts = {
 
 const walk = {
  name:'Brisk walk', label:'Walk', duration:'25–35 min', lifts:[],
- detail:'Start with 5 minutes at an easy pace. Walk briskly at a pace where you can still talk in sentences. Finish with 5 minutes of easy walking.'
+ detail:'Start with 5 minutes at an easy pace. Walk briskly at a pace where you can still talk in sentences. Finish with 5 minutes of easy walking. Walk days are flexible: move them to any day, or split the time into 10–15 minute brisk walks at lunch or after lifting. Work toward about 150 minutes of moderate activity across the week.'
 };
 
 const training = [
- {name:'Upper A · Chest focus', label:'Chest focus', duration:'40–50 min', lifts:['press','row','pulldown','fly','curl']},
+ {name:'Upper A · Chest & arms focus', label:'Chest & arms', duration:'40–50 min', lifts:['press','row','pulldown','fly','curl','pushdown'], note:'Pair the curls and pushdowns: do one set of each, then rest. Rest after both sides on rows.'},
  walk,
  {name:'Legs & core maintenance', label:'Legs & core', duration:'25–35 min', lifts:['squat','hinge','calf','birdDog']},
  walk,
- {name:'Upper B · Back & biceps focus', label:'Back & biceps', duration:'40–50 min', lifts:['pulldown','incline','cable','machinePress','hammer']},
+ {name:'Upper B · Back & shoulders focus', label:'Back & shoulders', duration:'40–50 min', lifts:['pulldown','incline','cable','machinePress','lateral','hammer'], note:'Pair the lateral raises and hammer curls: do one set of each, then rest.'},
  walk,
- {name:'Recovery', label:'Recovery', duration:'15–20 min', lifts:[], detail:'Take an easy walk and spend a few minutes moving your shoulders, hips and ankles. Keep the effort comfortable.'}
+ {name:'Recovery', label:'Recovery', duration:'15–20 min', lifts:[], detail:'Take an easy walk and spend a few minutes moving your shoulders, hips and ankles. Keep the effort comfortable. This is a good day to batch-cook and to take your weekly waist measurement.'}
 ];
 
 const exerciseImages = {
@@ -233,6 +251,23 @@ const exerciseImages = {
   licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
   frames:[
    {"src": "assets/exercises/machinePress-1.webp", "alt": "Machine handles at chest level in the start and pressed positions", "source": "https://wger.de/media/exercise-images/129/b263c968-e067-4750-916a-d8758a7df23e.webp", "width": 720, "height": 508},
+  ]
+ },
+ pushdown: {
+  author: "a wger.de contributor",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  frames:[
+   {"src": "assets/exercises/pushdown-1.webp", "alt": "Cable handle at chest height with elbows bent, then pushed down with straight arms", "source": "https://wger.de/media/exercise-images/805/7a437824-e2cc-46e1-804a-674f0ea31d25.png", "width": 720, "height": 511},
+  ]
+ },
+ lateral: {
+  author: "Everkinetic",
+  license: "CC BY-SA 3.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/",
+  frames:[
+   {"src": "assets/exercises/lateral-1.webp", "alt": "Dumbbells at the sides with palms facing in", "source": "https://wger.de/media/exercise-images/148/lateral-dumbbell-raises-large-2.png", "width": 494, "height": 550},
+   {"src": "assets/exercises/lateral-2.webp", "alt": "Arms raised out to the sides at shoulder height", "source": "https://wger.de/media/exercise-images/148/lateral-dumbbell-raises-large-1.png", "width": 494, "height": 550},
   ]
  },
  hammer: {

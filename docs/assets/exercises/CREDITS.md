@@ -20,6 +20,9 @@ These images were resized and encoded as WebP. Each exercise illustration is ava
 | `incline-2.webp` | Everkinetic, [Incline Bench Press - Dumbbell](https://wger.de/media/exercise-images/16/Incline-press-2.png) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | `cable-1.webp` | Everkinetic, [Cable-seated-rows-2.png](https://commons.wikimedia.org/wiki/File:Cable-seated-rows-2.png) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
 | `cable-2.webp` | Everkinetic, [Cable-seated-rows-1.png](https://commons.wikimedia.org/wiki/File:Cable-seated-rows-1.png) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
+| `pushdown-1.webp` | wger.de contributor (no author name listed), [Tricep Pushdown on Cable](https://wger.de/media/exercise-images/805/7a437824-e2cc-46e1-804a-674f0ea31d25.png) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `lateral-1.webp` | Everkinetic, [Lateral Raises](https://wger.de/media/exercise-images/148/lateral-dumbbell-raises-large-2.png) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `lateral-2.webp` | Everkinetic, [Lateral Raises](https://wger.de/media/exercise-images/148/lateral-dumbbell-raises-large-1.png) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | `machinePress-1.webp` | roneydya, [Chest Press](https://wger.de/media/exercise-images/129/b263c968-e067-4750-916a-d8758a7df23e.webp) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `hammer-1.webp` | Everkinetic, [Hammer Curls](https://wger.de/media/exercise-images/86/Bicep-hammer-curl-1.png) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | `hammer-2.webp` | Everkinetic, [Hammer Curls](https://wger.de/media/exercise-images/86/Bicep-hammer-curl-2.png) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
