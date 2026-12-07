@@ -71,10 +71,15 @@ assert.equal(JSON.stringify(app.run("applyLabelValues({});recipes.lemonquinoa.nu
 storage.set('ff-labels',JSON.stringify({tofu:{2:10}}));
 assert.equal(setup('#plan').run('recipes.crispquinoa.nutrition[1]'),33);
 storage.delete('ff-labels');
-// The 12-week counter.
-assert.equal(app.run("programWeek(dateFrom('2026-12-07'))"),1);
-assert.equal(app.run("programWeek(dateFrom('2027-02-28'))"),12);
-assert.equal(app.run("programWeek(dateFrom('2027-03-01'))"),13);
+// The meal-plan anchor cannot start the lifting program.
+assert.equal(app.run("programWeek(dateFrom('2027-03-01'))"),null);
+const settings=setup('#settings');
+settings.run("today='2026-12-07'");
+settings.click({restartProgram:''});
+assert.equal(settings.run("programWeek(dateFrom('2026-12-07'))"),1);
+assert.equal(settings.run("programWeek(dateFrom('2027-02-28'))"),12);
+assert.equal(settings.run("programWeek(dateFrom('2027-03-01'))"),13);
+assert.equal(setup('#gym').run('programStart'),'2026-12-07');
 app.click({recipe:'edamamedahi'});
 assert.equal(app.node('#recipe').open,true);
 assert.match(app.node('#recipe-content').innerHTML,/28 g Unsalted roasted edamame/);
@@ -105,11 +110,13 @@ gym.click({gym:'0'});
 assert.match(gym.node('#main').innerHTML,/Upper A · Chest &amp; arms focus|Upper A · Chest & arms focus/);
 assert.match(gym.node('#main').innerHTML,/Cable triceps pushdown/);
 assert.match(gym.node('#main').innerHTML,/Program week 1 of 12/);
-assert.match(gym.node('#main').innerHTML,/above 160\/100/);
+assert.match(gym.node('#main').innerHTML,/top number is above 160 or your bottom number is above 100/);
 assert.match(gym.node('#main').innerHTML,/Dumbbell biceps curl/);
+assert.match(gym.node('#main').innerHTML,/Cable triceps pushdown <span>2 × 10–15/);
 gym.click({gym:'4'});
 assert.match(gym.node('#main').innerHTML,/Upper B · Back & shoulders focus/);
 assert.match(gym.node('#main').innerHTML,/Dumbbell lateral raise/);
+assert.match(gym.node('#main').innerHTML,/Dumbbell lateral raise <span>2 × 12–20/);
 assert.match(gym.node('#main').innerHTML,/Dumbbell hammer curl/);
 assert.match(gym.node('#main').innerHTML,/Play rep/);
 assert.match(gym.node('#main').innerHTML,/Save set/);

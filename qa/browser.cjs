@@ -156,7 +156,7 @@ async function walkThrough(page){
  assert.equal(backup.app,'pulse-and-plates');
  assert.equal(JSON.parse(backup.data['ff-profile']).weight,72.5);
  await page.locator('#import-file').setInputFiles({name:'notes.json',mimeType:'application/json',buffer:Buffer.from('{"hello":1}')});
- await page.waitForFunction(()=>/not a Pulse/.test(document.querySelector('#backup-status').textContent));
+ await page.waitForFunction(()=>/Choose a valid Pulse/.test(document.querySelector('#backup-status').textContent));
  assert.deepEqual(errors,[]);
  const stored=await page.evaluate(()=>Object.fromEntries(
   ['ff-anchor','ff-log','ff-groceries','ff-profile','ff-ready-breakfasts','ff-workout-sets'].map(key=>[key,localStorage.getItem(key)])
@@ -186,7 +186,7 @@ async function main(){
   assert.match(await mobile.locator('[data-lift="press"] .set-history').innerText(),/10 reps · 12.5 kg/);
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]);
-  await mobile.getByRole('link',{name:'App settings',exact:true}).click();
+  await mobile.locator('#nav').getByRole('link',{name:'App settings',exact:true}).click();
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   console.log('PASS: Chromium meal swaps and add-ons, recipes, groceries, schedule, rotating and playing the 3D models (including the new pushdown and lateral raise), credited images, set logging, rest timer, calendar navigation, profile, label values, backup export and 390 px layout.');
  }finally{

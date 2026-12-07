@@ -112,7 +112,7 @@ const lifts = {
   steps:[
    'Set a rope or straight bar at the top of a cable stack. Stand close with a slight forward lean and elbows tucked by your sides.',
    'Exhale as you push the handle down until your elbows are straight. Keep your upper arms still.',
-   'Inhale as the handle rises until your forearms are about parallel to the floor. Alternate sets with your curls to save time.'
+   'Inhale as the handle rises until your forearms are about parallel to the floor. Let the cable pull the handle up under control.'
   ],
   guide:'https://exrx.net/WeightExercises/Triceps/CBPushdown'
  },
@@ -121,7 +121,7 @@ const lifts = {
   steps:[
    'Stand tall with light dumbbells at your sides, palms facing in and elbows softly bent.',
    'Exhale as you raise your arms out to the sides to about shoulder height. Lead with your elbows and keep your shoulders down.',
-   'Inhale as you lower slowly. Use a load you can lift without swinging. Alternate sets with your hammer curls to save time.'
+   'Inhale as you lower slowly. Use a load you can lift without swinging.'
   ],
   guide:'https://exrx.net/WeightExercises/DeltoidLateral/DBLateralRaise'
  },
@@ -142,11 +142,11 @@ const walk = {
 };
 
 const training = [
- {name:'Upper A · Chest & arms focus', label:'Chest & arms', duration:'40–50 min', lifts:['press','row','pulldown','fly','curl','pushdown'], note:'Pair the curls and pushdowns: do one set of each, then rest. Rest after both sides on rows.'},
+ {name:'Upper A · Chest & arms focus', label:'Chest & arms', duration:'40–50 min', lifts:['press','row','pulldown','fly','curl','pushdown'], note:'Rest after both sides on rows. Rest after each curl and pushdown set.'},
  walk,
  {name:'Legs & core maintenance', label:'Legs & core', duration:'25–35 min', lifts:['squat','hinge','calf','birdDog']},
  walk,
- {name:'Upper B · Back & shoulders focus', label:'Back & shoulders', duration:'40–50 min', lifts:['pulldown','incline','cable','machinePress','lateral','hammer'], note:'Pair the lateral raises and hammer curls: do one set of each, then rest.'},
+ {name:'Upper B · Back & shoulders focus', label:'Back & shoulders', duration:'40–50 min', lifts:['pulldown','incline','cable','machinePress','lateral','hammer'], note:'Let your breathing settle between lateral raise and hammer curl sets.'},
  walk,
  {name:'Recovery', label:'Recovery', duration:'15–20 min', lifts:[], detail:'Take an easy walk and spend a few minutes moving your shoulders, hips and ankles. Keep the effort comfortable. This is a good day to batch-cook and to take your weekly waist measurement.'}
 ];

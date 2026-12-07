@@ -16,7 +16,7 @@ function serve() {
   if (!url.pathname.startsWith(base)) { response.writeHead(404).end(); return; }
   const relative = decodeURIComponent(url.pathname.slice(base.length)) || 'index.html';
   const file = path.resolve(docs, relative);
-  if (!file.startsWith(docs) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { response.writeHead(404).end(); return; }
+  if (!file.startsWith(docs + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { response.writeHead(404).end(); return; }
   response.writeHead(200, {'content-type': types[path.extname(file)] || 'application/octet-stream'});
   fs.createReadStream(file).pipe(response);
  });
@@ -26,12 +26,14 @@ function serve() {
 async function main() {
  const server = await serve();
  const root = 'http://127.0.0.1:' + server.address().port + base;
- const browser = await chromium.launch({executablePath: process.env.PULSE_PLATES_CHROMIUM || '/usr/bin/chromium', headless: true});
+ let browser;
  try {
+  browser = await chromium.launch({executablePath: process.env.PULSE_PLATES_CHROMIUM || '/usr/bin/chromium', headless: true});
   const context = await browser.newContext({viewport: {width: 390, height: 844}, locale: 'en-US', acceptDownloads: true});
   // Keep Google Fonts out of the test so it runs without internet access.
   await context.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
   const page = await context.newPage();
+  page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
 
@@ -63,7 +65,11 @@ async function main() {
   await press.getByLabel('Reps', {exact: true}).fill('9');
   await press.getByLabel('Load in kg').fill('14');
   await press.getByRole('button', {name: 'Save set'}).click();
+  await page.getByRole('button', {name: 'Open in calendar'}).click();
+  await page.getByRole('button', {name: 'Mark lunch missed', exact: true}).click();
   await page.goto(root + '#settings');
+  await page.getByLabel('Weight in kg').fill('72.5');
+  await page.getByRole('button', {name: 'Save profile'}).click();
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', {name: 'Save a backup'}).click()]);
   const backupFile = await download.path();
   const backup = JSON.parse(fs.readFileSync(backupFile, 'utf8'));
@@ -72,24 +78,75 @@ async function main() {
   // Offline: the app shell, scripts and exercise images load from the cache.
   await context.setOffline(true);
   await page.goto(root + '#gym');
+  await page.reload();
+  await page.locator('h1').waitFor();
   await page.locator('[data-gym="4"]').click();
   for (const lift of await page.locator('[data-lift]').all()) await lift.evaluate(element => { element.open = true; element.querySelector('.reference-photos').open = true; element.querySelectorAll('img').forEach(img => { img.loading = 'eager'; }); });
   await page.waitForFunction(() => Array.from(document.querySelectorAll('.exercise-frames img')).every(img => img.complete && img.naturalWidth > 0));
   assert.equal(await page.locator('.exercise-frames img').count(), 10);
   await context.setOffline(false);
 
-  // Restore: clear storage, import the backup and find the logged set again.
+  // Reject structurally invalid backups before changing any saved records.
   await page.goto(root + '#settings');
-  await page.evaluate(() => localStorage.clear());
+  const stored = () => page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
+  const before = await stored();
+  const upload = data => page.locator('#import-file').setInputFiles({
+   name: 'restore-test.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({...backup, data})),
+  });
+  for (const invalid of [
+   {'ff-anchor':'12345'},
+   {'ff-program-start':JSON.stringify('2026-02-30')},
+   {'ff-labels':JSON.stringify({paneer:{1:'unknown'}})},
+   {'ff-workout-sets':JSON.stringify({'2026-12-07':{press:[{reps:9,kg:'unknown'}]}})},
+  ]) {
+   await upload({...backup.data, ...invalid});
+   await page.waitForFunction(() => /Choose a valid Pulse/.test(document.querySelector('#backup-status').textContent));
+   assert.deepEqual(await stored(), before);
+  }
+
+  // Simulate a quota error at the write. The existing profile, calendar and sets must survive.
+  await page.evaluate(() => {
+   const setItem = Storage.prototype.setItem;
+   Storage.prototype.setItem = function(key, value) {
+    if (key === 'pulse-and-plates:records') throw new DOMException('Test quota failure', 'QuotaExceededError');
+    return setItem.call(this, key, value);
+   };
+  });
   page.once('dialog', dialog => dialog.accept());
-  await Promise.all([page.waitForEvent('load'), page.locator('#import-file').setInputFiles(backupFile)]);
-  const logged = await page.evaluate(() => JSON.parse(localStorage.getItem('ff-workout-sets')));
-  assert.equal(Object.values(logged)[0].press[0].reps, 9);
+  await upload({...backup.data, 'ff-profile':JSON.stringify({weight:81,height:null})});
+  await page.waitForFunction(() => /could not save the restored backup/.test(document.querySelector('#backup-status').textContent));
+  assert.deepEqual(await stored(), before);
+  await page.reload();
+
+  // A successful restore replaces the app records and updates another open tab.
+  await page.evaluate(() => localStorage.setItem('qa-unrelated', 'keep'));
+  const other = await context.newPage();
+  await other.goto(root + '#settings');
+  page.once('dialog', dialog => dialog.accept());
+  await Promise.all([
+   other.waitForEvent('load'),
+   page.waitForEvent('load'),
+   upload({...backup.data, 'ff-profile':JSON.stringify({weight:81,height:null})}),
+  ]);
+  assert.equal(await other.getByLabel('Weight in kg').inputValue(), '81');
+  assert.equal(await page.getByLabel('Weight in kg').inputValue(), '81');
+  assert.equal(await page.evaluate(() => localStorage.getItem('qa-unrelated')), 'keep');
+  await other.close();
+
+  // Program dates and subsequent writes persist after a restore.
+  await page.getByRole('button', {name: 'Start week 1 this week'}).click();
+  await page.goto(root + '#gym');
+  await page.reload();
+  await page.locator('[data-gym="0"]').click();
+  assert.match(await page.locator('[data-program-week]').innerText(), /Program week 1 of 12/);
+  assert.match(await press.locator('.set-history').innerText(), /9 reps · 14 kg/);
+  await page.getByRole('button', {name: 'Open in calendar'}).click();
+  assert.equal(await page.getByRole('button', {name: 'Mark lunch missed', exact: true}).getAttribute('aria-pressed'), 'true');
 
   assert.deepEqual(errors, []);
-  console.log('PASS: GitHub Pages path over HTTP: fresh load, service worker and versioned cache, offline gym images, 390 px views, and backup export and restore.');
+  console.log('PASS: GitHub Pages path, offline reload and images, 390 px views, backup export and restore, rejection of invalid records, quota recovery, cross-tab refresh, and saves after restore.');
  } finally {
-  await browser.close();
+  await browser?.close();
   server.close();
  }
 }

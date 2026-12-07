@@ -6,14 +6,15 @@
 | Meal plan and recipes | Checked 31 recipes: 3 ready-to-eat breakfasts, 2 optional add-ons and the cooked meals. Checked all 28 menu days. The default Monday totals 1,958 kcal, 119 g protein and 344 mg sodium before added salt. Swapping breakfast and choosing an add-on update the totals. |
 | Food label values | Replacing the paneer values with 280 kcal and 18 g protein per 100 g changes the Monday lunch to 781 kcal and 39 g protein. Restoring the generic values returns it to 716 kcal and 42 g. |
 | Grocery checklist | A meal swap and the daily add-on update the computed list. The strained dahi line shows the approximate curd needed. Checks persist. |
-| Strength routine | Checked all seven workout dates. Monday has 6 lifts, including the cable triceps pushdown. Wednesday's maintenance session has 4. Friday has 6, including the dumbbell lateral raise. The program-week counter reads week 1 at the start, week 12 on day 84 and week 13 afterwards. Every scheduled lift has a movement model, credited images and a reference link. |
+| Strength routine | Checked all seven workout dates. Monday's six prescribed lifts include cable triceps pushdowns, Wednesday has four maintenance lifts, and Friday's six prescribed lifts include dumbbell lateral raises. Starting the program in App settings sets week 1 independently of the menu rotation. The counter reaches week 12 on day 84. Each prescribed lift has a movement model, credited images and a reference link. |
 | Exercise viewer | In Chromium, scrubbing and rotating changed the rendered image for the press, pushdown and lateral raise. Playback advanced the rep. The linked reference frames decoded. |
 | Set log and rest | Recorded reps and load, started and dismissed rest, undid one set, and restored the remaining set in a fresh page. |
 | Calendar | Opened the calendar from a workout, verified the date and completion, and returned to the workout. Checks also covered legacy snack marks, breakfast snapshots, month rollover and leap day. |
 | Date rollover | An installed app that resumes on a later day moves Today, the selected calendar date and the menu day forward. |
-| Profile, backup and responsive layout | Saved optional profile values and exported a backup. Cleared storage, restored the backup and found the logged set again. Rejected a file that isn't a backup. All seven views fit a 390 px viewport. |
-| Offline assets | `qa/pages.cjs` registered the service worker under the project path and confirmed it controls the page. It found a single cache named for the current version and loaded the gym images offline. `qa/check.cjs` confirms that the `?v=` values in `index.html` match the service worker version. |
-| iPhone acceptance | Full installation and touch behavior need a check on a physical iPhone. |
+| Backup and restore | Exported a backup with profile, calendar and set records. Rejected invalid nested values before changing storage. A simulated quota error preserved the existing records. A valid restore updated both open tabs, kept an unrelated storage key and supported later program-date saves. |
+| Upgrade and offline use | Upgraded a local replica of the previously published GitHub Pages build. Profile, calendar and set records survived. The app replaced its cache and reopened offline with images for all three lifting days. `qa/check.cjs` confirms that the `?v=` values in `index.html` match the service worker version. |
+| Responsive layout | All seven views fit 320, 375, 390 and 430 px Chromium viewports. |
+| iPhone acceptance | A physical iPhone is needed to verify Home Screen installation, touch behavior and the **Save to Files** share action. |
 
 ## Repeat the checks
 
