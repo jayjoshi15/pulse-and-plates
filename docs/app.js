@@ -80,7 +80,8 @@ function validCheckin(entry){
 const validDate=key=>typeof key==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(key)&&dateKey(dateFrom(key))===key;
 const validProgramStart=value=>validDate(value)||(isRecord(value)&&Object.keys(value).length===2&&validDate(value.date)&&
  Array.isArray(value.tuesdayStarts)&&value.tuesdayStarts.every(key=>validDate(key)&&dayOf(dateFrom(key))===1));
-const validBreakfast=id=>typeof id==='string'&&Object.hasOwn(recipes,id)&&recipes[id].ready&&!recipes[id].addon;
+// Breakfast swaps: the ready-to-eat breakfasts and the cooked dal chillas.
+const validBreakfast=id=>typeof id==='string'&&Object.hasOwn(recipes,id)&&Boolean(recipes[id].ready||recipes[id].breakfast)&&!recipes[id].addon;
 function validSet(set){
  return isRecord(set)&&Object.keys(set).length===2&&Number.isInteger(set.reps)&&set.reps>=1&&set.reps<=100&&
   (set.kg===null||(nonnegative(set.kg)&&set.kg<=500));
@@ -207,7 +208,7 @@ const scheduleFor=date=>dateKey(date)<scheduleChange?previousTraining:training;
 const workoutForDate=date=>scheduleFor(date)[tuesdayStarts.includes(dateKey(date))?0:dayOf(date)];
 let breakfastSwaps=read('ff-ready-breakfasts',{});
 let workoutSets=read('ff-workout-sets',{});
-const readyRecipes=Object.values(recipes).filter(recipe=>recipe.ready&&!recipe.addon);
+const breakfastRecipes=Object.values(recipes).filter(recipe=>validBreakfast(recipe.id));
 let restEnd=0, restTotal=1, restInterval, chimeContext;
 let lastPage=null, targetsShown=null, pendingCheckin=null;
 let progressDays=84, bodyMetric='waist', progressLift='press';
@@ -239,7 +240,7 @@ const kcalText=value=>value.toLocaleString()+' kcal';
 // at lunch and dinner. If the day is still over, an almond dahi breakfast becomes the lighter roasted edamame dahi.
 const trimLimit=150, halfFoods=['quinoa','rice','oil'];
 const trimmedItems=id=>recipes[id].baseItems.map(([key,g])=>halfFoods.includes(key)?[key,key==='oil'?Math.round(g/2):Math.round(g/10)*5]:[key,g]);
-const trims=(id,trim)=>Boolean(trim)&&!recipes[id].ready&&!recipes[id].addon;
+const trims=(id,trim)=>Boolean(trim)&&!recipes[id].ready&&!recipes[id].breakfast&&!recipes[id].addon;
 const mealItems=(id,trim)=>trims(id,trim)?trimmedItems(id):recipes[id].items;
 const mealNutrition=(id,trim)=>trims(id,trim)?nutritionOf(trimmedItems(id)):recipes[id].nutrition;
 const menuSums=(ids,trim)=>[0,1,2].map(i=>ids.reduce((sum,id)=>sum+mealNutrition(id,trim)[i],0));
@@ -525,8 +526,8 @@ function mealSwapSheet(slot){
 }
 function breakfastSheet(){
  const current=idsFor(week,day)[0];
- return '<h2 id="sheet-title">Swap breakfast</h2><p class="secondary">Ready-to-eat breakfasts for '+days[day]+'.</p><div class="option-list">'+
-  readyRecipes.map(r=>optionRow(r.id,'data-choose-breakfast="'+r.id+'"',r.id===current,'')).join('')+'</div>';
+ return '<h2 id="sheet-title">Swap breakfast</h2><p class="secondary">Breakfasts for '+days[day]+'. Dal chillas take about 25 minutes plus soaking.</p><div class="option-list">'+
+  breakfastRecipes.map(r=>optionRow(r.id,'data-choose-breakfast="'+r.id+'"',r.id===current,r.ready?'Ready to eat':'Cooked')).join('')+'</div>';
 }
 function library(){
  return head('Meals',segments('plan'))+'<input id="search" class="filter" type="search" aria-label="Find a recipe or ingredient" placeholder="Search recipes or ingredients"><div id="recipe-results" class="meal-grid" aria-live="polite"></div>';
@@ -538,7 +539,7 @@ function results(){
 const aisles=[
  ['Produce',['onion','tomato','cucumber','spinach','pepper','carrot','cabbage','peas','mango','apple','banana','lemon','ginger','garlic','chilli','mint','cilantro']],
  ['Dairy and tofu',['dahi','milk','paneer','tofu']],
- ['Beans, grains and flour',['chana','rajma','lobia','masoor','moong','edamame','quinoa','rice','oats','atta','besan','ragi']],
+ ['Beans, grains and flour',['chana','rajma','lobia','masoor','moong','masoordal','toor','edamame','quinoa','rice','oats','atta','besan','ragi']],
  ['Nuts and seeds',['almond','walnut','cashew','peanut','pumpkin','sesame','dryedamame']],
  ['Spices and pantry',['oil','cumin','turmeric','paprika','coriander','garam','tamarind','cinnamon','cardamom','cocoa','mustard']]
 ];
@@ -1743,7 +1744,7 @@ function recipeContent(){
 }
 // Cook mode keeps the screen on, ticks off ingredients and runs a timer for any step that names minutes.
 function cookContent(r,items){
- const eatBy=r.ready?'':'<p class="eat-by">'+svg('timer')+'<span>Batch-cooking? Chill portions within 2 hours and eat them by <strong>'+dayDate.format(offset(dateFrom(today),3))+'</strong>, 3–4 days at most. Freeze the rest.</span></p>';
+ const eatBy=r.ready||r.breakfast?'':'<p class="eat-by">'+svg('timer')+'<span>Batch-cooking? Chill portions within 2 hours and eat them by <strong>'+dayDate.format(offset(dateFrom(today),3))+'</strong>, 3–4 days at most. Freeze the rest.</span></p>';
  return '<div class="kicker">Cook mode · screen stays on</div><h2 id="recipe-title">'+r.name+'</h2>'+eatBy+
  '<h3>Ingredients <small class="fine">'+cookTicks.size+' of '+items.length+' ready</small></h3><ul class="tick-list">'+items.map(([key,g],i)=>'<li><label><input type="checkbox" data-cook-tick="'+i+'"'+(cookTicks.has(i)?' checked':'')+'> <span>'+g*portions+' g '+foods[key][0]+'</span></label></li>').join('')+'</ul>'+
  '<h3>Steps</h3><ol class="cook-steps">'+r.steps.map((step,i)=>{
@@ -1929,11 +1930,6 @@ function saveChoice(key,next,message){
 }
 document.addEventListener('change',e=>{
  const {grocery,cookTick}=e.target.dataset;
- if(e.target.id==='breakfast-swap'&&validBreakfast(e.target.value)){
-  const next={...breakfastSwaps,[swapKey(week,day)]:e.target.value};
-  if(saveChoice('ff-ready-breakfasts',next,'Your browser could not save this meal swap.'))breakfastSwaps=next;
-  render(false,'#breakfast-swap');
- }
  if(e.target.id==='goal-select'&&Object.hasOwn(goals,e.target.value)){
   const next=e.target.value, saved=save('ff-goal',next);
   if(saved){

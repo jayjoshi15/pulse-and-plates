@@ -1,5 +1,5 @@
 const foods = {
- besan:['Besan',387,22,64], moong:['Dry split moong dal',347,24,15], oats:['Rolled oats',379,13,6], ragi:['Ragi flour',336,7,11], atta:['Whole wheat atta',340,13,5],
+ besan:['Besan',387,22,64], moong:['Dry split moong dal',347,24,15], masoordal:['Dry split masoor dal',358,24,7], toor:['Dry toor dal',343,21.7,17], oats:['Rolled oats',379,13,6], ragi:['Ragi flour',336,7,11], atta:['Whole wheat atta',340,13,5],
  paneer:['Reduced-fat unsalted paneer',180,23,60], tofu:['Firm plain tofu',144,17,14], dahi:['Plain strained dahi',73,8,36], milk:['Plain low-fat milk',46,3.4,45],
  chana:['Cooked chickpeas, unsalted',164,8.9,7], rajma:['Cooked kidney beans, unsalted',127,8.7,1], lobia:['Cooked black-eyed peas, unsalted',116,7.7,4], masoor:['Cooked masoor dal, unsalted',116,9,2], edamame:['Cooked shelled edamame, unsalted',121,12,6],
  rice:['Cooked brown rice, unsalted',123,2.7,4], quinoa:['Cooked quinoa, unsalted',120,4.4,7], onion:['Onion',40,1.1,4], tomato:['Tomato',18,.9,5], cucumber:['Cucumber',15,.7,2], spinach:['Spinach',23,2.9,79], pepper:['Bell pepper',31,1,4], carrot:['Carrot',41,.9,69], cabbage:['Cabbage',25,1.3,18], peas:['Green peas',81,5.4,5], mango:['Mango',60,.8,1], apple:['Apple',52,.3,1], banana:['Banana',89,1.1,1],
@@ -21,7 +21,7 @@ const leanTrim={quinoa:.65,rice:.65,oil:.7};
 function applyPortions(lean) {
  for(const recipe of Object.values(recipes)){
   recipe.items=recipe.baseItems.map(([key,g])=>{
-   if(!lean||recipe.ready||!leanTrim[key])return [key,g];
+   if(!lean||recipe.ready||recipe.breakfast||!leanTrim[key])return [key,g];
    return [key,key==='oil'?Math.round(g*leanTrim[key]):Math.round(g*leanTrim[key]/5)*5];
   });
   recipe.nutrition=nutritionOf(recipe.items);
@@ -63,6 +63,18 @@ add('lemonquinoa','Lemon masoor, paneer & quinoa',20,'masoor190 paneer65 quinoa1
 add('crispquinoa','Air-fried achari tofu & quinoa',25,'tofu125 chana70 quinoa160 dahi55 pepper100 cucumber90 paprika2 cumin2 mustard2 oil12 lemon18','Pat firm tofu dry and cut it into cubes. Toss with oil, paprika, cumin and ground mustard seeds. Air-fry at 195°C for 14–18 minutes in one layer, shaking halfway.|Warm the cooked quinoa and drained chana. Slice bell pepper and cucumber. Stir the lemon juice into dahi.|Add the crisp tofu to the quinoa and chana. Serve with the vegetables and lemon dahi.');
 add('mintquinoa','Tamarind chole quinoa bowl',20,'chana185 quinoa190 dahi145 tomato100 onion45 ginger8 cumin2 coriander2 oil14 mint6 lemon18 tamarind8','Soften tamarind in a splash of warm water, mash and strain. Heat oil and sauté chopped onion, ginger and cumin for 3 minutes.|Add diced tomato and coriander. Cook until the tomato softens, then add drained cooked chana, tamarind and a splash of water. Simmer for 8 minutes.|Serve over warm quinoa. Stir chopped mint and lemon into the dahi and spoon it over the bowl.');
 add('gingerquinoa','Chilli tofu & quinoa stir-fry',20,'tofu140 quinoa180 peas75 carrot90 cabbage95 garlic8 ginger8 chilli3 sesame9 oil12 lemon20','Dry and cube the tofu. Stir-fry it in half the oil over medium-high heat for about 8 minutes, turning until golden, then transfer to a plate.|Add remaining oil, sliced cabbage and carrot, peas, ginger, garlic and chilli. Stir-fry for 4–5 minutes until tender-crisp and the peas are hot.|Return the tofu and toss to heat through. Finish with sesame and lemon. Spoon over hot cooked quinoa.');
+// Cooked breakfast swaps: dal chillas with paneer and a side of dahi. Dal is weighed dry. They are not on the menus;
+// choose one from Swap breakfast. Lean-out portions and auto trim leave breakfasts as they are.
+const chillaSteps=(dal,soak,extra)=>['Rinse 70 g '+dal+' and soak it in plenty of water for '+soak+'.',
+ 'Drain. Blend with ginger, chilli, cumin and about 80 ml fresh water to a thick, pourable batter.'+extra,
+ 'Stir in finely chopped onion, spinach and cilantro. Crumble the paneer.',
+ 'Heat a nonstick pan over medium heat and brush it with a little of the measured oil. Spread a third of the batter thin and scatter a third of the paneer on top.',
+ 'Cook for 2–3 minutes until the edges lift, flip and cook for 1–2 minutes more. Repeat to make three chillas.',
+ 'Serve with the strained dahi. Cover leftover batter, refrigerate it and use it the next day.'].join('|');
+add('moongchilla','Moong dal paneer chilla',25,'moong70 paneer60 dahi150 onion40 spinach40 ginger5 chilli3 cumin2 cilantro5 oil5',chillaSteps('split moong dal','3–4 hours',''));
+add('masoorchilla','Masoor dal paneer chilla',25,'masoordal70 paneer60 dahi150 onion40 spinach40 ginger5 chilli3 cumin2 cilantro5 oil5',chillaSteps('split masoor dal','about 2 hours',''));
+add('toorchilla','Toor dal paneer chilla',25,'toor70 paneer60 dahi150 onion40 spinach40 ginger5 chilli3 cumin2 cilantro5 oil5',chillaSteps('toor dal','4–6 hours',' Toor batter is thicker, so add a splash more water. For thinner, crisper chillas, use half moong dal.'));
+recipes.moongchilla.breakfast=recipes.masoorchilla.breakfast=recipes.toorchilla.breakfast=true;
 // Optional add-ons sit alongside the three meals and are not breakfast swaps: measured top-ups for holding weight,
 // and a protein bowl that lifts protein while leaning out.
 add('nutstopup','Nuts & banana top-up',2,'almond8 walnut8 cashew8 banana110','Weigh 24 g of unsalted almonds, walnuts and cashews into a small dry container.|Eat them with the banana alongside breakfast, at work or after training. A 150 g apple works instead of the banana.',true);

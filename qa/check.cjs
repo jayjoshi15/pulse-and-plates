@@ -58,8 +58,9 @@ assert.match(home.node('#main').innerHTML,/id="checkin" open>/);
 assert.equal(home.run("route.call(null,location.hash='#more')"),'more');
 home.run("location.hash=''");
 const app=setup('#plan');
-assert.equal(app.run('Object.keys(recipes).length'),32);
-assert.equal(app.run('readyRecipes.length'),3);
+assert.equal(app.run('Object.keys(recipes).length'),35);
+assert.equal(app.run('Object.values(recipes).filter(r=>r.ready&&!r.addon).length'),3);
+assert.equal(app.run('breakfastRecipes.length'),6);
 app.run(`
  for(const recipe of Object.values(recipes)){
   if(recipe.items.some(([id,g])=>!foods[id]||g<=0)||recipe.steps.length<2||recipe.nutrition.some(n=>!Number.isFinite(n)||n<=0))throw Error(recipe.id);
@@ -99,12 +100,48 @@ app.click({day:'0'});
 assert.match(app.node('#main').innerHTML,/Almond, walnut & cashew dahi/);
 app.click({swapBreakfast:''});
 assert.match(app.node('#sheet-content').innerHTML,/Swap breakfast/);
-assert.equal((app.node('#sheet-content').innerHTML.match(/data-choose-breakfast="/g)||[]).length,3);
+assert.equal((app.node('#sheet-content').innerHTML.match(/data-choose-breakfast="/g)||[]).length,6);
 app.click({chooseBreakfast:'edamamedahi'});
 assert.equal(app.node('#sheet').open,false);
 assert.match(app.node('#main').innerHTML,/Roasted edamame & mint dahi/);
 assert.equal(app.run('idsFor(0,0)[0]'),'edamamedahi');
 assert.equal(setup('#plan').run('idsFor(0,0)[0]'),'edamamedahi');
+// Dal chillas with paneer are cooked breakfast swaps. They keep their oil when leaning out or trimming.
+{
+ const before=storage.get('ff-ready-breakfasts');
+ const chilla=setup('#plan');
+ const ids=['moongchilla','masoorchilla','toorchilla'];
+ assert.equal(chilla.run("JSON.stringify(['moongchilla','masoorchilla','toorchilla'].map(id=>recipes[id].nutrition))"),'[[544,45,140],[551,45,135],[541,43,142]]');
+ assert.equal(chilla.run("['moongchilla','masoorchilla','toorchilla'].every(id=>recipes[id].breakfast&&!recipes[id].ready&&recipes[id].items.some(([key])=>key==='paneer')&&!recipes[id].items.some(([key])=>key==='tofu'))"),true);
+ chilla.click({week:'1'});
+ chilla.click({day:'2'});
+ chilla.click({swapBreakfast:''});
+ const sheet=chilla.node('#sheet-content').innerHTML;
+ assert.equal((sheet.match(/data-choose-breakfast="/g)||[]).length,6);
+ assert.match(sheet,/Dal chillas take about 25 minutes plus soaking/);
+ assert.match(sheet,/Toor dal paneer chilla<\/strong><small>541 kcal · 43 g protein · Cooked/);
+ assert.match(sheet,/Lemon chana dahi chaat<\/strong><small>556 kcal · 38 g protein · Ready to eat/);
+ chilla.click({chooseBreakfast:'toorchilla'});
+ assert.equal(chilla.node('#sheet').open,false);
+ assert.equal(chilla.run('idsFor(1,2)[0]'),'toorchilla');
+ assert.match(storage.get('ff-ready-breakfasts'),/"1:2":"toorchilla"/);
+ assert.match(chilla.node('#main').innerHTML,/data-cook="toorchilla"><span class="nav-icon"[\s\S]*?<\/span>Cook<\/button>/);
+ // Neither auto trim nor lean-out portions change a breakfast.
+ assert.equal(chilla.run("trims('toorchilla',true)"),false);
+ chilla.run('applyPortions(true)');
+ assert.equal(chilla.run("JSON.stringify(recipes.toorchilla.items.find(([key])=>key==='oil'))"),'["oil",5]');
+ chilla.run('applyPortions(false)');
+ // The dry dals sit with the beans in the grocery list, and the method steps get a timer.
+ assert.equal(chilla.run("aisleOf('toor')+'|'+aisleOf('masoordal')"),'Beans, grains and flour|Beans, grains and flour');
+ assert.equal(chilla.run("groceryTotals(1,7).toor"),70);
+ assert.match(chilla.run("recipes.moongchilla.steps.join(' ')"),/soak it in plenty of water for 3–4 hours.*Cook for 2–3 minutes/);
+ // Saved swaps, calendar snapshots and backups accept the chillas but not other cooked meals.
+ for(const id of ids)assert.equal(chilla.run("validBreakfast('"+id+"')"),true);
+ for(const id of ['moong','kadhi','dahibowl'])assert.equal(chilla.run("validBreakfast('"+id+"')"),false);
+ assert.equal(chilla.run("JSON.stringify(parseRecord('ff-ready-breakfasts','{\"0:1\":\"masoorchilla\"}'))"),'{"0:1":"masoorchilla"}');
+ assert.equal(chilla.run("parseRecord('ff-ready-breakfasts','{\"0:1\":\"kadhi\"}')"),undefined);
+ if(before===undefined)storage.delete('ff-ready-breakfasts');else storage.set('ff-ready-breakfasts',before);
+}
 // Default Monday matches the hand-checked totals, and the add-on changes them.
 assert.equal(JSON.stringify(setup('#plan').run("sums(['nutsdahi','lemonquinoa','crispquinoa'])")),'[1958,119,344]');
 app.listeners.change({target:{dataset:{},id:'addon-select',value:'milk'}});

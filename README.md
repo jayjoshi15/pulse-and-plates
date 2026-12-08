@@ -26,6 +26,7 @@ Four tabs keep each screen short: **Today**, **Meals** (Plan, Recipes and Grocer
 - Compare the day's plan with your calorie target. With **Auto trim** on, a day more than 150 kcal over target halves the quinoa, rice and oil at lunch and dinner. If the day is still over, the almond, walnut & cashew dahi becomes roasted edamame dahi. Each change is listed with the calories it saves.
 - Cook mode keeps the screen on, ticks off ingredients, runs a timer for any step that names minutes, and says when to eat batch-cooked portions by.
 - Rotate four high-protein vegetarian menus with one ready-to-eat meal and two cooked meals each day. Swaps update the totals and the grocery list.
+- Swap breakfast for another ready-to-eat bowl or a cooked dal chilla with paneer: moong (544 kcal, 45 g protein), masoor (551 kcal, 45 g) or toor (541 kcal, 43 g). Each takes about 25 minutes after soaking the dal and comes with a side of strained dahi.
 - Groceries follow your swaps, add-ons and trimmed days. Items are grouped by aisle, **Have at home** moves an item out of the list, and **Share list** sends it as plain text.
 - Replace the generic dahi, paneer, tofu, milk and roasted edamame values with the ones on your own labels.
 
