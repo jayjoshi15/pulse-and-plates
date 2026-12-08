@@ -21,8 +21,9 @@
 | Calorie balance | Saved actual intake and daily total burn. A 2,100 kcal intake against a 2,200 kcal burn shows a 100 kcal gap. The seven-day comparison excludes today's partial reading. The plan changes from 1,958 to 2,199 kcal when the nuts and banana are selected. Calorie data survived backup and restore, and a log saved offline persisted after reload. |
 | Date rollover | An installed app that resumes on a later day moves Today, the selected calendar date and the menu day forward. |
 | Backup and restore | Exported a backup with profile, calendar and set records. Rejected invalid nested values before changing storage. A simulated quota error preserved the existing records. A valid restore updated both open tabs, kept an unrelated storage key and supported later program-date saves. |
-| Upgrade and offline use | Upgraded from `4e4912e` (cache 9) to cache 10. The browser retained all stored records, including the old program start date format, legacy meal marks, check-ins and workout sets. The app reopened offline. `qa/check.cjs` verifies that the asset versions match the service worker. |
-| Responsive layout | Checked all ten views at 320, 375, 390, 430, 820 and 1280 px in light and dark Chromium. Phones use the floating tab bar and wider screens use the sidebar. |
+| Upgrade and offline use | Upgraded from `4e4912e` (cache 9) and `151d690` (cache 10) to cache 11. The browser retained all stored records, including the old program start date format, legacy meal marks, check-ins and workout sets. The app reopened offline. `qa/check.cjs` verifies that the asset versions match the service worker. |
+| Ask Claude | The summary covers only the selected 7, 14 or 28 days. Verified weight, measurement and blood-pressure lines, meal, workout and minute counts, completed-day calories and the latest sets for each lift, including an empty-record summary. The preview matches the shared text exactly. Without a share sheet, **Share** copies instead. Cancelling the share sheet and a failed copy show a message. The page makes no network requests, escapes the change request text and keeps it through a re-render. |
+| Responsive layout | Checked all eleven views at 320, 375, 390, 430, 820 and 1280 px in light and dark Chromium. Phones use the floating tab bar and wider screens use the sidebar. |
 | iPhone acceptance | A physical iPhone is needed to verify Home Screen installation, touch behavior, the rest chime and the **Save to Files** share action. |
 
 ## Repeat the checks
@@ -37,5 +38,6 @@ Run `node qa/check.cjs`. With Chromium and Playwright Core available, run `node 
 4. Save a set and check the rest timer. With the ringer on, the chime should sound when rest ends. Mark the workout done and open its calendar date.
 5. Return to the meal plan, swap the ready-to-eat breakfast and choose an add-on. Check the day's protein and the grocery list.
 6. In App settings, save a backup and confirm the share sheet offers **Save to Files**.
-7. After an online load, turn on Airplane Mode and reopen the app. Check the saved set, the movement previews and the form images.
-8. Leave the app in the background overnight, reopen it and check that Today shows the new date.
+7. Open **More → Ask Claude**, tap **Share with Claude** and confirm the share sheet lists the Claude app. Paste a copied summary into a new chat.
+8. After an online load, turn on Airplane Mode and reopen the app. Check the saved set, the movement previews and the form images.
+9. Leave the app in the background overnight, reopen it and check that Today shows the new date.

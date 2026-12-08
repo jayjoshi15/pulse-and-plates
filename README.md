@@ -20,6 +20,7 @@ Pulse & Plates is a vegetarian meal prep and strength training app for people wh
 - Play, scrub, and rotate a 3D movement preview for each lift. Open the illustrated form references, record reps and load, and time your rest between sets. The rest timer shows a ring, can add 15 seconds and chimes when rest ends.
 - Read about optional creatine and ways to cover nutrients in a vegetarian diet, with links to NIH guidance.
 - Open the matching workout from a date on the calendar. Your profile, meal swaps, grocery checks, set logs, and calendar entries stay in your browser or installed web app. Save a backup file from App settings and restore it on another device or browser.
+- Open **Ask Claude** from More to share a summary of your recent records with the Claude app you already use. Preview the summary first, choose 7, 14 or 28 days, then share it or copy it. You can also write a change request for Claude Code to make in this repository. Nothing leaves your device until you tap **Share** or **Copy**, and the app uses no API key.
 - Use it like an iPhone app: a floating tab bar, light and dark appearance that follows your device, and system fonts instead of downloaded ones, so every screen works offline.
 
 ![Pulse & Plates meal plan on desktop](screenshots/meal-plan.png)

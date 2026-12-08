@@ -19,11 +19,12 @@ const icons={
  heart:'<path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/><path d="M7 12h2.5l1.5-2.5 2 5 1.5-2.5H17"/>',
  scale:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 10a5 5 0 0 1 7 0M12 12.5l1.6-2.6"/>',
  flame:'<path d="M12 3c.8 3 5 5.2 5 10a5 5 0 0 1-10 0c0-2.4 1.3-3.9 2.4-4.9.2 1.6.9 2.5 1.9 2.9.3-2.9-.5-5.3.7-8z"/>',
- streak:'<circle cx="12" cy="12" r="9"/><path d="m8 12.4 2.7 2.7L16 9.6"/>'
+ streak:'<circle cx="12" cy="12" r="9"/><path d="m8 12.4 2.7 2.7L16 9.6"/>',
+ ask:'<path d="M5 4.5h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-7.5L7 20.5V17H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="m12 7.2.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z"/>'
 };
-const nav={today:'Today',plan:'Meal plan',recipes:'Recipes',prep:'Prep & groceries',gym:'Gym routine',progress:'Progress',supplements:'Supplements',tracker:'Calendar tracker',settings:'App settings'};
+const nav={today:'Today',plan:'Meal plan',recipes:'Recipes',prep:'Prep & groceries',gym:'Gym routine',progress:'Progress',supplements:'Supplements',tracker:'Calendar tracker',ask:'Ask Claude',settings:'App settings'};
 const tabs={today:'Today',plan:'Meals',gym:'Gym',tracker:'Calendar',more:'More'};
-const moreRoutes=['progress','recipes','prep','supplements','settings'];
+const moreRoutes=['ask','progress','recipes','prep','supplements','settings'];
 const svg=key=>'<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24">'+icons[key]+'</svg></span>';
 const main=document.querySelector('#main');
 const dialog=document.querySelector('#recipe');
@@ -164,6 +165,7 @@ let restEnd=0, restTotal=1, restInterval, chimeContext;
 let lastPage=null, targetsShown=null, pendingCheckin=null;
 let progressDays=84, bodyMetric='waist', progressLift='press';
 let activeRecipe=null, portions=1, opener;
+let shareDays=14, changeRequest='';
 const swapKey=(w,d)=>w+':'+d;
 function idsFor(w,d){
  const [breakfast,lunch,dinner]=menus[w].sets[cycle[d]];
@@ -750,6 +752,7 @@ function more(){
  const profileText=[profile.weight&&profile.weight+' kg',profile.height&&profile.height+' cm'].filter(Boolean).join(' · ');
  const left=groceriesLeft();
  const items=[
+  ['ask','Ask Claude','Share your progress or request a change','meals'],
   ['progress','Progress','Measurements and lift history','protein'],
   ['recipes','Recipes',Object.keys(recipes).length+' recipes with weighed ingredients','meals'],
   ['prep','Prep & groceries',(left?left+' items':'No items')+' left · '+menus[week].name,'move'],
@@ -758,6 +761,110 @@ function more(){
  ];
  return '<header class="intro"><h1>More</h1></header>'+
   '<div class="tile-grid more-grid">'+items.map(([key,title,caption,tone])=>'<a class="tile tone-'+tone+'" href="#'+key+'"><span class="tile-icon">'+svg(key)+'</span><strong class="tile-value">'+title+'</strong><span class="tile-caption">'+caption+'</span></a>').join('')+'</div>';
+}
+// Ask Claude: plain-text summaries for the person's own Claude app. Built on demand; shared only when they tap.
+const claudeLinks={chat:'https://claude.ai/new',code:'https://claude.ai/code'};
+const escapeHtml=text=>String(text).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const shareRanges=[7,14,28];
+function rangeKeys(count,end=today){
+ const last=dateFrom(end);
+ return Array.from({length:count},(_,i)=>dateKey(offset(last,i-count+1)));
+}
+const setsText=sets=>sets.map(({reps,kg})=>reps+(kg===null?' reps':' × '+kg+' kg')).join(', ');
+const cmText=value=>(Math.round(value*10)/10)+' cm';
+function claudeSummary(count){
+ const keys=rangeKeys(count), date=dateFrom(today), week12=programWeek(date), when=key=>shortDate.format(dateFrom(key));
+ const lines=['Pulse & Plates summary, '+when(keys[0])+' to '+when(today)+' ('+count+' days)','',
+  'Please review these records against my meal and training plan and suggest what to adjust. Keep these personal details out of the public app repository.',''];
+ const plan=['meal week '+(weekOf(date)+1)+' of 4 ('+menus[weekOf(date)].name+')',week12>=1&&week12<=12?'program week '+week12+' of 12':null,'daily add-on: '+addOnLabels[addOn].toLowerCase(),
+  profile.weight&&'profile weight '+profile.weight+' kg',profile.height&&'height '+profile.height+' cm'].filter(Boolean);
+ lines.push('Plan: '+plan.join(', ')+'.','','Body');
+ const weights=readings('weight',count), trend=weightTrend();
+ if(weights.length){
+  const [lastKey,lastValue]=weights[weights.length-1], [firstKey,firstValue]=weights[0];
+  let text='- Weight: '+weights.length+' weigh-in'+(weights.length===1?'':'s')+', latest '+kgText(lastValue)+' on '+when(lastKey);
+  if(weights.length>1)text+=', first '+kgText(firstValue)+' on '+when(firstKey);
+  if(trend?.change!=null)text+='. 7-day average '+kgText(trend.now)+', '+(Math.abs(trend.change)<0.25?'about the same as':Math.abs(trend.change).toFixed(1)+' kg '+(trend.change<0?'lower':'higher')+' than')+' the week before';
+  lines.push(text+'.');
+ }else lines.push('- Weight: no weigh-ins logged.');
+ const sizes=Object.entries(measurements).map(([field,label])=>{
+  const values=readings(field,count);
+  if(!values.length)return null;
+  const [lastKey,lastValue]=values[values.length-1], change=values.length>1?lastValue-values[0][1]:null;
+  const since=change===null?'':Math.abs(change)<0.05?' (no change since '+when(values[0][0])+')':' ('+(change>0?'+':'−')+cmText(Math.abs(change))+' since '+when(values[0][0])+')';
+  return label+' '+cmText(lastValue)+' on '+when(lastKey)+since;
+ }).filter(Boolean);
+ lines.push('- Measurements: '+(sizes.length?sizes.join('; '):'none logged')+'.');
+ const pressures=readings('systolic',count).map(([key,systolic])=>[key,systolic,checkins[key].diastolic]);
+ if(pressures.length){
+  const [lastKey,systolic,diastolic]=pressures[pressures.length-1];
+  const average=Math.round(mean(pressures.map(item=>item[1])))+'/'+Math.round(mean(pressures.map(item=>item[2])));
+  const high=pressures.filter(([,top,bottom])=>top>160||bottom>100).length;
+  lines.push('- Blood pressure: '+pressures.length+' reading'+(pressures.length===1?'':'s')+', average '+average+' mm Hg, latest '+systolic+'/'+diastolic+' on '+when(lastKey)+' ('+bpCategory(systolic,diastolic)[1].toLowerCase()+')'+
+   (high?'. '+high+' above the lifting limit of 160/100':'')+'.');
+ }else lines.push('- Blood pressure: no readings logged.');
+ let planned=0, eaten=0, empty=0, workouts=0, strength=0, strengthDone=0, minutes=0;
+ for(const key of keys){
+  const {mealSlots}=dayPlan(key), entry=log[key]||{}, day=training[dayOf(dateFrom(key))];
+  planned+=mealSlots.length;
+  eaten+=mealSlots.filter(slot=>entry[slot]==='done').length;
+  if(!log[key]&&!checkins[key]&&!calorieLog[key]&&!setCount(key))empty++;
+  if(entry[workoutSlot]==='done')workouts++;
+  if(day.lifts.length){strength++;if(entry[workoutSlot]==='done')strengthDone++}
+  minutes+=activeMinutes(key);
+ }
+ const streakDays=streak();
+ lines.push('','Meals and activity',
+  '- Planned meals marked done: '+eaten+' of '+planned+(empty?' ('+empty+' day'+(empty===1?'':'s')+' with nothing logged)':'')+'.',
+  '- Meal streak: '+streakDays+' day'+(streakDays===1?'':'s')+' with every meal done.',
+  '- Workouts marked done: '+workouts+' of '+count+' days, including '+strengthDone+' of '+strength+' strength sessions.',
+  '- Active minutes logged: '+minutes+' in total; '+weekMinutes(mondayOf(date))+' of 150 so far this week.');
+ const finished=keys.filter(key=>key<today).map(key=>calorieLog[key]).filter(Boolean);
+ const intakes=finished.filter(entry=>entry.intake!==null), burns=finished.filter(entry=>entry.burn!==null);
+ lines.push('','Calories (completed days)');
+ if(intakes.length||burns.length){
+  if(intakes.length)lines.push('- Intake: average '+kcalText(averageCalories(intakes,'intake'))+' over '+intakes.length+' day'+(intakes.length===1?'':'s')+'.');
+  if(burns.length)lines.push('- Estimated burn from a wrist device: average '+kcalText(averageCalories(burns,'burn'))+' over '+burns.length+' day'+(burns.length===1?'':'s')+'.');
+ }else lines.push('- None logged.');
+ lines.push('','Lifts (latest session in this period)');
+ const liftLines=Object.keys(lifts).map(key=>{
+  const day=keys.filter(item=>workoutSets[item]?.[key]?.some(validSet)).pop();
+  return day&&'- '+lifts[key].name+', '+when(day)+': '+setsText(workoutSets[day][key].filter(validSet))+'.';
+ }).filter(Boolean);
+ lines.push(...(liftLines.length?liftLines:['- None logged.']));
+ return lines.join('\n');
+}
+const changeText=request=>'Please update the Pulse & Plates app in my pulse-and-plates GitHub repository.\n\nChange: '+request+
+ '\n\nRun the checks in qa/, bump the offline cache version if an app file changes, and keep personal health details out of the public repository.';
+function ask(){
+ return intro('Your Claude account','Ask Claude','Chat with Claude about your progress, or ask for a change to this app, in the Claude app you already sign in to. Nothing leaves this device until you tap Share or Copy.')+
+ '<div class="panels"><section class="panel" aria-labelledby="ask-progress-title"><h2 id="ask-progress-title">Talk about your progress</h2>'+
+ '<p>Share a summary of your recent records, then ask Claude what to adjust in your meals or training.</p>'+
+ '<div class="share-range"><label for="share-days">Summary covers</label><select id="share-days">'+shareRanges.map(n=>'<option value="'+n+'"'+(n===shareDays?' selected':'')+'>Last '+n+' days</option>').join('')+'</select></div>'+
+ '<div class="actions"><button class="button primary" type="button" data-share-summary>Share with Claude</button><button class="button" type="button" data-copy-summary>Copy summary</button>'+
+ '<a class="button" href="'+claudeLinks.chat+'" target="_blank" rel="noopener">Open Claude</a></div><p id="summary-status" class="fine" role="status"></p>'+
+ '<details class="share-preview"><summary>Preview what you’ll share</summary><pre id="summary-text" tabindex="0">'+escapeHtml(claudeSummary(shareDays))+'</pre></details>'+
+ '<p class="fine">The summary includes your weight, measurements, blood pressure, meals, workouts, calories and lift sets. On iPhone, choose Claude in the share sheet. If Claude isn’t listed, tap Copy summary, open Claude and paste it into a new chat.</p></section>'+
+ '<section class="panel" aria-labelledby="ask-change-title"><h2 id="ask-change-title">Change the app</h2>'+
+ '<p>Describe what you’d like changed. Claude Code edits the app in your GitHub repository, runs its checks and pushes a branch for you to review and merge.</p>'+
+ '<form id="change-form" class="change-form"><label for="change-text">What should change?</label><textarea id="change-text" name="change" rows="4" maxlength="2000" placeholder="For example: remind me to log blood pressure on gym days">'+escapeHtml(changeRequest)+'</textarea>'+
+ '<div class="actions"><button class="button primary" type="submit">Share request</button><button class="button" type="button" data-copy-request>Copy request</button>'+
+ '<a class="button" href="'+claudeLinks.code+'" target="_blank" rel="noopener">Open Claude Code</a></div><p id="change-status" class="fine" role="status"></p></form>'+
+ '<p class="fine">In Claude Code, pick the pulse-and-plates repository and paste the request. Keep personal health details out of change requests, because the repository is public. Once you merge a change, this app updates the next time you open it online.</p></section></div>';
+}
+async function copyText(text,status,done){
+ try{
+  await navigator.clipboard.writeText(text);
+  status.textContent=done;
+ }catch{status.textContent='This browser could not copy. Select the text and copy it instead.'}
+}
+// The share sheet lists the Claude app on iPhone. Browsers without it copy instead.
+async function shareText(text,status,done,copied){
+ if(navigator.share){
+  try{await navigator.share({text});status.textContent=done;return}
+  catch(error){if(error?.name==='AbortError'){status.textContent='Sharing cancelled.';return}}
+ }
+ await copyText(text,status,copied);
 }
 function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
@@ -835,7 +942,7 @@ async function importBackup(input){
  try{for(const key of Object.keys(recordChecks))localStorage.removeItem(key)}catch{}
  location.reload();
 }
-const pages={today:summary,plan,recipes:library,prep,gym,progress,supplements,tracker,settings,more};
+const pages={today:summary,plan,recipes:library,prep,gym,progress,supplements,tracker,ask,settings,more};
 function route(){const key=location.hash.slice(1);return Object.hasOwn(pages,key)?key:'today'}
 function render(scroll=false,focus){
  const page=route(), entering=page!==lastPage;
@@ -970,6 +1077,7 @@ window.addEventListener('hashchange',()=>{
 });
 document.addEventListener('input',e=>{
  if(e.target.id==='search'){query=e.target.value;results()}
+ if(e.target.id==='change-text')changeRequest=e.target.value;
  if(e.target.form?.id==='calorie-form'){
   document.querySelector('#calorie-result').textContent=calorieResult(caloriesFromForm(e.target.form));
  }
@@ -999,6 +1107,9 @@ document.addEventListener('change',e=>{
  if(e.target.id==='prep-days'){prepDays=Number(e.target.value);render(false,'#prep-days')}
  if(e.target.id==='progress-days'&&[28,84].includes(Number(e.target.value))){
   progressDays=Number(e.target.value);render(false,'#progress-days');
+ }
+ if(e.target.id==='share-days'&&shareRanges.includes(Number(e.target.value))){
+  shareDays=Number(e.target.value);render(false,'#share-days');
  }
  if(e.target.id==='progress-lift'&&Object.hasOwn(lifts,e.target.value)){
   progressLift=e.target.value;render(false,'#progress-lift');
@@ -1051,6 +1162,13 @@ document.addEventListener('submit', e => {
   calorieLog=next;
   render(false,'#calorie-form button[type="submit"]');
   document.querySelector('#calorie-status').textContent='Calories saved for this date.';
+  return;
+ }
+ if(e.target.id==='change-form'){
+  e.preventDefault();
+  const request=changeRequest.trim(), status=document.querySelector('#change-status');
+  if(!request){status.textContent='Describe the change first.';document.querySelector('#change-text').focus();return}
+  shareText(changeText(request),status,'Request shared.','Request copied. Open Claude Code, pick the repository and paste it.');
   return;
  }
  if(e.target.id==='label-form'){
@@ -1140,6 +1258,18 @@ document.addEventListener('click',e=>{
  }
  if(ds.startRest&&lifts[ds.startRest]){startRest(ds.startRest);return}
  if('export'in ds){exportBackup();return}
+ if('shareSummary'in ds||'copySummary'in ds){
+  const text=claudeSummary(shareDays), status=document.querySelector('#summary-status'), copied='Summary copied. Open Claude and paste it into a new chat.';
+  if('shareSummary'in ds)shareText(text,status,'Summary shared.',copied);
+  else copyText(text,status,copied);
+  return;
+ }
+ if('copyRequest'in ds){
+  const request=changeRequest.trim(), status=document.querySelector('#change-status');
+  if(!request){status.textContent='Describe the change first.';document.querySelector('#change-text').focus();return}
+  copyText(changeText(request),status,'Request copied. Open Claude Code, pick the repository and paste it.');
+  return;
+ }
  if('resetLabels'in ds){
   if(!save('ff-labels',{})){
    document.querySelector('#label-status').textContent='This browser could not reset your label values.';

@@ -36,7 +36,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 input,select,textarea{font-size:max(16px,1rem)}
 button{cursor:pointer}
 a{color:var(--accent);text-underline-offset:2px}
-:is(a,button,input,select,summary,[tabindex]):focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
+:is(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
 button[disabled]{opacity:.45;cursor:default}
 p{line-height:1.55;margin:0 0 .8em}
 h1,h2,h3{margin:0 0 .35em;line-height:1.15}
@@ -203,6 +203,16 @@ dialog h2{padding-right:36px}
 .more-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))}
 .more-grid .tile{min-height:150px}
 .more-grid .tile-value{margin-top:12px;font-family:var(--font);font-size:1.1rem}
+
+/* Ask Claude */
+.share-range{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px}
+.share-range label,.change-form label{font-weight:600}
+.share-preview{margin:14px 0 12px;padding:12px 14px;border:1px solid var(--sep);border-radius:14px}
+.share-preview summary{color:var(--accent);font-weight:600;cursor:pointer}
+.share-preview pre{margin:10px 0 0;max-height:340px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);font:.82rem/1.55 ui-monospace,SFMono-Regular,Menlo,monospace}
+.change-form label{display:block;margin-bottom:6px}
+.change-form textarea{display:block;width:100%;min-height:112px;margin-bottom:12px;padding:10px 12px;border:0;border-radius:10px;background:var(--fill-2);color:var(--ink);line-height:1.45;resize:vertical}
+.change-form textarea::placeholder{color:var(--muted);opacity:.75}
 
 /* Check-in */
 .field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));align-items:end;gap:12px;margin-bottom:14px}
