@@ -33,7 +33,21 @@ assert.equal(home.run('route()'),'today');
 assert.match(home.node('#main').innerHTML,/Today’s progress/);
 assert.match(home.node('#main').innerHTML,/data-checkin="/);
 assert.equal((home.node('#tabbar').innerHTML.match(/<a /g)||[]).length,5);
-assert.equal((home.node('#nav').innerHTML.match(/<a /g)||[]).length,10);
+assert.equal((home.node('#nav').innerHTML.match(/<a /g)||[]).length,7);
+assert.match(home.node('#tabbar').innerHTML,/href="#today" aria-current="page"/);
+for(const label of ['Today','Meals','Gym','Progress','More'])assert.match(home.node('#tabbar').innerHTML,new RegExp('<span>'+label+'</span>'));
+// Sub-views highlight their parent tab and show the segmented control.
+for(const [hash,parent,segment] of [['#recipes','plan','Recipes'],['#prep','plan','Groceries'],['#tracker','progress','Calendar'],['#settings','more',null]]){
+ const view=setup(hash);
+ assert.match(view.node('#tabbar').innerHTML,new RegExp('href="#'+parent+'" aria-current="page"'),hash);
+ if(segment)assert.match(view.node('#main').innerHTML,new RegExp('aria-current="page">'+segment+'</a>'),hash);
+}
+// Long guidance stays folded, and a folded section remembers being opened.
+assert.doesNotMatch(home.node('#main').innerHTML,/class="chart"/);
+assert.match(home.node('#main').innerHTML,/<details class="fold checkin-card" id="checkin"><summary>Daily check-in<small>/);
+home.listeners.toggle({target:{tagName:'DETAILS',id:'checkin',open:true}});
+home.run('render()');
+assert.match(home.node('#main').innerHTML,/id="checkin" open>/);
 assert.equal(home.run("route.call(null,location.hash='#more')"),'more');
 home.run("location.hash=''");
 const app=setup('#plan');
@@ -127,7 +141,7 @@ assert.match(prep.node('#main').innerHTML,/Plain low-fat milk · 1000 g/);
 assert.match(prep.node('#main').innerHTML,/start with about/);
 assert.match(prep.node('#main').innerHTML,/This menu week uses about 3 kg of strained dahi, or roughly 6 kg of curd/);
 prep.listeners.change({target:{id:'prep-days',value:'7',dataset:{}}});
-assert.match(prep.node('#main').innerHTML,/7 days/);
+assert.match(prep.node('#main').innerHTML,/North Indian classics · full week/);
 prep.listeners.change({target:{dataset:{grocery:'dahi'},checked:true}});
 const prepReload=setup('#prep');
 prepReload.click({week:'0'});
@@ -152,6 +166,13 @@ assert.match(gym.node('#main').innerHTML,/Dumbbell lateral raise <span>2 × 12�
 assert.match(gym.node('#main').innerHTML,/Dumbbell hammer curl/);
 assert.match(gym.node('#main').innerHTML,/Play rep/);
 assert.match(gym.node('#main').innerHTML,/Save set/);
+// Logging comes first in each lift; the how-to, guide and full safety text are folded, with a short safety line visible.
+const gymHtml=gym.node('#main').innerHTML;
+assert.ok(gymHtml.indexOf('data-set-lift="pulldown"')<gymHtml.indexOf('Rotatable movement model for Lat pulldown'));
+assert.match(gymHtml,/<details class="how-to"><summary>How to do it<\/summary>/);
+assert.match(gymHtml,/<p class="safety-line"><strong>Train safely\.<\/strong> Skip lifting if your resting reading is above 160\/100 mm Hg and skip exercise above 180\/110/);
+assert.match(gymHtml,/<details class="fold" id="gym-guide"><summary>Training guide<\/summary>/);
+assert.doesNotMatch(gymHtml,/id="gym-guide" open/);
 
 const oldDate='2026-12-04';
 storage.set('ff-log',JSON.stringify({[oldDate]:{2:'done',3:'missed'}}));
@@ -275,7 +296,7 @@ assert.match(today.run("progressHint('row','2026-12-09')"),/10 clean reps/);
 assert.equal(today.run("lastSetFor('row','2026-12-09')"),null);
 // Charts: a one-axis line chart with a table view, and the minutes chart with the 150-minute goal.
 today.run("checkins={'2026-12-01':{weight:74.8,systolic:128,diastolic:82},'2026-12-08':{weight:74.6,systolic:124,diastolic:80,minutes:40}}");
-const trendsHtml=today.run('trends()');
+const trendsHtml=today.run('trends(28)');
 assert.match(trendsHtml,/Weight, 2 readings in the last 4 weeks\. Latest on Dec 8: Weight 74\.6 kg/);
 assert.match(trendsHtml,/Blood pressure, 2 readings.*Top 124, Bottom 80 mm Hg/);
 assert.match(trendsHtml,/This week so far: 40 of 150 minutes/);
@@ -284,12 +305,21 @@ assert.match(today.run("lineChart('Waist','cm',[{name:'Waist',cls:'a',points:[]}
 today.run("checkins['2026-10-08']={chest:96,leftArm:31};checkins['2026-12-08'].chest=98.5");
 assert.match(today.run("measurementTile('chest','Chest')"),/\+2\.5 cm since Oct 8/);
 assert.match(today.run("progressDays=28;measurementTile('chest','Chest')"),/Recorded Dec 8/);
-// Grocery count for the Today tile and More page.
+assert.match(today.run('progress()'),/class="measure-grid"/);
+today.run("const kept=checkins;checkins={'2026-12-08':{weight:74.6}}");
+assert.match(today.run('progress()'),/No waist, chest or arm measurements in the last 4 weeks\./);
+assert.doesNotMatch(today.run('progress()'),/measure-grid/);
+assert.match(today.run('progress()'),/Weight, 1 reading in the last 4 weeks/);
+today.run("checkins=kept");
+assert.match(today.run('settings()'),/<details class="fold" id="labels"><summary>Food label values<\/summary>/);
+assert.match(today.run('supplements()'),/<details class="fold" id="supp-creatine"><summary>Creatine monohydrate<\/summary>/);
+// The shopping list counts checked items.
 today.run("week=0;prepDays=3;groceries={}");
 const items=today.run('Object.keys(groceryTotals(0,3)).length');
+assert.match(today.run('prep()'),new RegExp('data-grocery-count>0 of '+items+' checked'));
 today.run("groceries={0:{dahi:true}}");
-assert.equal(today.run('groceriesLeft()'),items-1);
-assert.match(today.run('more()'),/App settings/);
+assert.match(today.run('prep()'),new RegExp('data-grocery-count>1 of '+items+' checked'));
+assert.match(today.run('more()'),/Settings/);
 assert.match(today.run('more()'),/href="#ask"/);
 // Ask Claude: the shared summary covers the chosen days and only the records in them.
 today.run(`today='2026-12-09';addOn='nuts';programStart='2026-11-30';profile={weight:72,height:null};
@@ -364,4 +394,4 @@ resumed.run("today='2026-12-01';selectedDate=today;document.visibilityState='vis
 resumed.listeners.visibilitychange();
 assert.equal(resumed.run('today'),resumed.run('dateKey(new Date())'));
 assert.equal(resumed.run('selectedDate'),resumed.run('today'));
-console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, workout details, offline assets, legacy logs and the Ask Claude summary.');
+console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, workout details, offline assets, legacy logs, the Ask Claude summary and the five-tab layout with folded guidance.');

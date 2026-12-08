@@ -32,7 +32,7 @@ async function load(page,hash='#plan',stored={}){
  }
  assert.deepEqual(errors,[]);
  assert.equal(await page.title(),'Pulse & Plates');
- assert.equal(await page.locator('#nav a').count(),10);
+ assert.equal(await page.locator('#nav a').count(),7);
  assert.equal(await page.locator('#tabbar a').count(),5);
  return errors;
 }
@@ -45,14 +45,14 @@ async function walkThrough(page){
  const daily=page.locator('.daily-meals');
  assert.match(await daily.innerText(),/Almond, walnut & cashew dahi/);
  await page.screenshot({path:path.join(root,'screenshots/meal-plan.png')});
- const energy=async()=>Number((await page.locator('.stat strong').nth(1).innerText()).replace(/\D/g,''));
+ const energy=async()=>Number((await page.locator('[data-energy]').innerText()).replace(/\D/g,''));
  assert.equal(await energy(),1958);
- await page.getByLabel('Daily add-on for steady weight').selectOption('nuts');
+ await page.getByLabel('Daily add-on',{exact:true}).selectOption('nuts');
  assert.equal(await page.locator('.daily-meals .meal').count(),4);
  assert.equal(await energy(),1958+241);
- await page.getByLabel('Daily add-on for steady weight').selectOption('none');
+ await page.getByLabel('Daily add-on',{exact:true}).selectOption('none');
  assert.equal(await page.locator('.daily-meals .meal').count(),3);
- await page.getByLabel('Ready-to-eat breakfast').selectOption('edamamedahi');
+ await page.getByLabel('Breakfast',{exact:true}).selectOption('edamamedahi');
  await daily.getByRole('button',{name:/Roasted edamame & mint dahi/}).click();
  const recipe=page.getByRole('dialog',{name:'Roasted edamame & mint dahi'});
  assert.match(await recipe.innerText(),/28 g Unsalted roasted edamame/);
@@ -61,19 +61,26 @@ async function walkThrough(page){
  await page.keyboard.press('Escape');
  await recipe.waitFor({state:'hidden'});
 
- await page.getByRole('link',{name:'Prep & groceries',exact:true}).click();
- await page.getByRole('heading',{name:'Prep & groceries',exact:true}).waitFor();
+ await page.locator('.segments').getByRole('link',{name:'Groceries',exact:true}).click();
+ await page.getByRole('heading',{name:'Shopping list',exact:true}).waitFor();
+ assert.equal(await page.locator('#nav a[aria-current]').innerText(),'Meals');
  assert.match(await page.locator('main').innerText(),/Unsalted roasted edamame · 28 g/);
  await page.getByRole('combobox').selectOption('7');
  const grocery=page.getByRole('checkbox',{name:/Plain strained dahi/});
+ const counted=async()=>Number((await page.locator('[data-grocery-count]').innerText()).split(' ')[0]);
+ const before=await counted();
  await grocery.check();
  assert.equal(await grocery.isChecked(),true);
+ assert.equal(await counted(),before+1);
+ assert.equal(await page.locator('#prep-guide').getAttribute('open'),null);
 
- await page.getByRole('link',{name:'Gym routine',exact:true}).click();
+ await page.locator('#nav').getByRole('link',{name:'Gym',exact:true}).click();
  await page.locator('.workout-week button').first().waitFor();
  assert.equal(await page.locator('.workout-week button').count(),7);
  await page.locator('[data-gym="0"]').click();
  const press=page.locator('[data-lift="press"]');
+ assert.equal(await press.getByLabel('Rep position').isVisible(),false);
+ await press.locator('.how-to>summary').click();
  const canvas=press.locator('canvas');
  const initial=await canvas.evaluate(element=>element.toDataURL());
  await press.getByLabel('Rep position').press('End');
@@ -110,6 +117,7 @@ async function walkThrough(page){
   await page.locator('[data-gym="'+day+'"]').click();
   const lift=page.locator('[data-lift="'+key+'"]');
   await lift.locator('summary').first().click();
+  await lift.locator('.how-to>summary').click();
   const view=lift.locator('canvas');
   const start=await view.evaluate(element=>element.toDataURL());
   await lift.getByLabel('Rep position').press('End');
@@ -137,21 +145,22 @@ async function walkThrough(page){
 
  await page.getByRole('link',{name:'Supplements',exact:true}).click();
  await page.getByRole('heading',{name:'Supplements',exact:true}).waitFor();
- await page.getByRole('link',{name:'App settings',exact:true}).click();
+ await page.getByRole('link',{name:'Settings',exact:true}).click();
  await page.getByLabel('Weight in kg').fill('72.5');
  await page.getByLabel('Height in cm').fill('170');
  await page.getByRole('button',{name:'Save profile'}).click();
  assert.equal(await page.locator('#profile-summary').innerText(),'72.5 kg · 170 cm');
+ await page.getByText('Food label values',{exact:true}).click();
  const labels=page.locator('#label-form');
  await labels.locator('[name="paneer-1"]').fill('280');
  await labels.locator('[name="paneer-2"]').fill('18');
  await labels.getByRole('button',{name:'Save label values'}).click();
  assert.match(await page.locator('#label-status').innerText(),/saved/);
- await page.getByRole('link',{name:'Meal plan',exact:true}).click();
+ await page.getByRole('link',{name:'Meals',exact:true}).click();
  await page.getByRole('button',{name:'Week 1',exact:true}).click();
  await page.getByRole('button',{name:'Mon',exact:true}).click();
  assert.match(await page.locator('.daily-meals').innerText(),/781 kcal/);
- await page.locator('#nav').getByRole('link',{name:'App settings',exact:true}).click();
+ await page.locator('#nav').getByRole('link',{name:'Settings',exact:true}).click();
  await page.getByRole('button',{name:'Use generic values'}).click();
  assert.equal(await page.locator('[name="paneer-1"]').inputValue(),'');
  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Save a backup'}).click()]);
@@ -181,6 +190,10 @@ async function todayFlow(browser){
  assert.equal(await meals.getAttribute('aria-valuetext'),'1 of 3');
  assert.equal(await page.evaluate(()=>document.activeElement.dataset.todayTask),'0');
  const checkin=page.locator('#checkin');
+ assert.match(await checkin.locator('summary').first().innerText(),/Not logged yet/);
+ assert.equal(await page.locator('.tile').count(),4);
+ assert.equal(await page.locator('.chart').count(),0);
+ await checkin.locator('summary').first().click();
  await checkin.getByLabel('Top (systolic)').fill('118');
  await checkin.getByRole('button',{name:'Save check-in'}).click();
  assert.match(await page.locator('#checkin [role="status"]').innerText(),/Enter both blood pressure numbers/);
@@ -189,10 +202,20 @@ async function todayFlow(browser){
  await checkin.getByLabel('Active minutes').fill('30');
  await checkin.getByRole('button',{name:'Save check-in'}).click();
  assert.match(await page.locator('#checkin [role="status"]').innerText(),/Check-in saved\. Normal range/);
+ assert.match(await checkin.locator('summary').first().innerText(),/70\.2 kg · 118\/76 mm Hg · 30 min active/);
  assert.match(await page.locator('.tile',{hasText:'Blood pressure'}).innerText(),/118\/76/);
  assert.match(await page.locator('.tile',{hasText:'Weight'}).first().innerText(),/70\.2 kg/);
  assert.equal(await page.getByRole('progressbar',{name:'Active this week'}).getAttribute('aria-valuetext'),'30 of 150 min');
- // The weight chart answers both pointer and keyboard, and keeps a table view.
+ // A folded check-in opens when a tile asks for one of its fields.
+ await checkin.locator('summary').first().click();
+ assert.equal(await checkin.getByLabel('Weight (kg)').isVisible(),false);
+ await page.locator('.tile',{hasText:'Weight'}).first().click();
+ assert.equal(await page.evaluate(()=>document.activeElement.name),'weight');
+ await page.locator('.tile',{hasText:'Blood pressure'}).click();
+ assert.equal(await page.evaluate(()=>document.activeElement.name),'systolic');
+ // Charts live on Progress and answer both pointer and keyboard, with a table view.
+ await page.locator('#tabbar').getByRole('link',{name:'Progress',exact:true}).click();
+ await page.locator('.segments [aria-current]').filter({hasText:'Trends'}).waitFor();
  const weight=page.locator('.chart-plot').first();
  await weight.scrollIntoViewIfNeeded();
  await weight.hover();
@@ -202,19 +225,21 @@ async function todayFlow(browser){
  assert.match(await page.locator('.chart-plot').nth(1).locator('.chart-tip').innerText(),/118 mm Hg\s+Top[\s\S]*76 mm Hg\s+Bottom/);
  await page.locator('.chart-data summary').first().click();
  assert.match(await page.locator('.chart-data table').first().innerText(),/70\.2/);
- await page.locator('.tile',{hasText:'Weight'}).first().click();
- assert.equal(await page.evaluate(()=>document.activeElement.name),'weight');
- await page.locator('.tile',{hasText:'Blood pressure'}).click();
- assert.equal(await page.evaluate(()=>document.activeElement.name),'systolic');
+ assert.match(await page.locator('[aria-labelledby="measurement-title"]').innerText(),/No waist, chest or arm measurements/);
+ await page.locator('.segments').getByRole('link',{name:'Calendar',exact:true}).click();
+ await page.locator('.calendar').waitFor();
+ assert.equal(await page.locator('#tabbar [aria-current]').innerText(),'Progress');
+ await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
  const yesterday=await page.evaluate(()=>dateKey(offset(dateFrom(today),-1)));
  await page.locator('.tile',{hasText:'Calories'}).click();
- await page.getByRole('heading',{name:'Calendar tracker',exact:true}).waitFor();
+ await page.locator('.calendar').waitFor();
  assert.equal(await page.locator('[data-date="'+yesterday+'"]').getAttribute('aria-pressed'),'true');
- for(const [tile,heading] of [['Groceries','Prep & groceries'],['Meal streak','Calendar tracker'],['Workout','Gym routine']]){
-  await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
-  await page.locator('.tile',{hasText:tile}).click();
-  await page.getByRole('heading',{name:heading,exact:true}).waitFor();
- }
+ await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
+ await page.locator('.tile',{hasText:'Meal streak'}).click();
+ await page.locator('.calendar').waitFor();
+ await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
+ await page.locator('.task-main[data-open-workout]').click();
+ await page.getByRole('heading',{name:'Gym',exact:true}).waitFor();
  assert.equal(await page.locator('[data-gym][aria-pressed="true"]').getAttribute('data-gym'),await page.evaluate(()=>String(dayOf(dateFrom(today)))));
  await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
  await page.locator('.targets-card').waitFor();
@@ -346,8 +371,8 @@ async function main(){
   await mobile.locator('#tabbar').getByRole('link',{name:'More',exact:true}).click();
   await mobile.getByRole('heading',{name:'More',exact:true}).waitFor();
   assert.equal(await mobile.locator('#tabbar [aria-current]').innerText(),'More');
-  await mobile.getByRole('link',{name:/^App settings/}).click();
-  await mobile.getByRole('heading',{name:'App settings',exact:true}).waitFor();
+  await mobile.getByRole('link',{name:/^Settings/}).click();
+  await mobile.getByRole('heading',{name:'Settings',exact:true}).waitFor();
   assert.equal(await mobile.locator('#tabbar [aria-current]').innerText(),'More');
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await todayFlow(browser);

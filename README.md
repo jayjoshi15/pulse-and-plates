@@ -2,6 +2,8 @@
 
 Pulse & Plates is a vegetarian meal prep and strength training app for people who enjoy Indian food and want a practical weekly routine. Plan your meals, scale recipes, check off groceries, and track what you did each day.
 
+Five tabs keep each screen short: **Today**, **Meals** (Plan, Recipes and Groceries), **Gym**, **Progress** (Trends and Calendar) and **More** (Ask Claude, Supplements and Settings). How-to notes, portion details and longer guides stay folded until you open them.
+
 <p>
   <img src="screenshots/today.png" alt="Today dashboard with meals, protein and activity progress in light mode" width="300">
   <img src="screenshots/today-dark.png" alt="Today view in dark mode" width="300">
@@ -14,12 +16,12 @@ Pulse & Plates is a vegetarian meal prep and strength training app for people wh
 - See a progression hint based on your recent working sets. Add reps first, then use the smallest load step after two sessions with at least two top-of-range sets at the same load. The load field starts with your last weight.
 - Rotate four high-protein vegetarian menus with one ready-to-eat meal and two cooked meals each day. Swap breakfast to update the day's nutrition totals and the grocery list.
 - Add an optional measured top-up of nuts, fruit or milk when you want to hold your weight steady, and replace the generic dahi, paneer, tofu, milk and roasted edamame values with the ones on your own labels.
-- Log calories eaten and your total daily burn in the calendar. Compare completed days and see which meal add-on brings a planned day closest to your recent average burn. Use your weight trend to guide portion changes.
+- Log calories eaten and your total daily burn on the Progress calendar. Compare completed days and see which meal add-on brings a planned day closest to your recent average burn. Use your weight trend to guide portion changes.
 - Cook with ordinary ingredients, make thick dahi in a yogurt strainer, and crisp tofu in an air fryer or stir-fry.
 - Tap **Start today** on Today to begin the 12-week plan on your device’s date. If you start Tuesday and have yet to log Monday’s workout, Upper A lands on that Tuesday. The regular schedule puts cable triceps pushdowns in Monday’s Upper A, dumbbell lateral raises in Friday’s Upper B, and legs and core maintenance on Wednesday.
-- Play, scrub, and rotate a 3D movement preview for each lift. Open the illustrated form references, record reps and load, and time your rest between sets. The rest timer shows a ring, can add 15 seconds and chimes when rest ends.
+- Record reps and load for each lift and time your rest between sets. Open **How to do it** on a lift to play, scrub and rotate a 3D movement preview and see illustrated form references. The rest timer shows a ring, can add 15 seconds and chimes when rest ends.
 - Read about optional creatine and ways to cover nutrients in a vegetarian diet, with links to NIH guidance.
-- Open the matching workout from a date on the calendar. Your profile, meal swaps, grocery checks, set logs, and calendar entries stay in your browser or installed web app. Save a backup file from App settings and restore it on another device or browser.
+- Open the matching workout from a date on the calendar. Your profile, meal swaps, grocery checks, set logs, and calendar entries stay in your browser or installed web app. Save a backup file from Settings and restore it on another device or browser.
 - Open **Ask Claude** from More to share a summary of your recent records with the Claude app you already use. Preview the summary first, choose 7, 14 or 28 days, then share it or copy it. You can also write a change request for Claude Code to make in this repository. Nothing leaves your device until you tap **Share** or **Copy**, and the app uses no API key.
 - Use it like an iPhone app: a floating tab bar, light and dark appearance that follows your device, and system fonts instead of downloaded ones, so every screen works offline.
 

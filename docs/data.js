@@ -7,7 +7,7 @@ const foods = {
  peanut:['Unsalted roasted peanuts',587,24,6], pumpkin:['Unsalted pumpkin seeds',559,30,7], oil:['Neutral oil',884,0,0], lemon:['Lemon or lime juice',25,.4,1], ginger:['Fresh ginger',80,1.8,13], garlic:['Garlic',149,6.4,17], chilli:['Fresh green chilli',40,2,7], cumin:['Ground cumin',375,18,168], turmeric:['Ground turmeric',312,10,27], paprika:['Kashmiri chilli powder',282,14,68], coriander:['Ground coriander',298,12,35], garam:['Salt-free garam masala',350,12,50], mint:['Fresh mint',44,3.3,30], cilantro:['Fresh coriander leaves',23,2.1,46], tamarind:['Unsalted tamarind pulp',239,2.8,28], cinnamon:['Ground cinnamon',247,4,10], cardamom:['Ground cardamom',311,11,18], cocoa:['Unsweetened cocoa',228,20,21], sesame:['Unsalted sesame seeds',573,18,11], mustard:['Mustard seeds',508,26,13]
 };
 // Generic values per 100 g: [name, kcal, protein g, sodium mg]. Packaged and homemade foods vary, so
-// labelFoods can be replaced with the values on your own labels from App settings.
+// labelFoods can be replaced with the values on your own labels in Settings.
 const defaultFoods=JSON.parse(JSON.stringify(foods));
 const labelFoods=['dahi','paneer','tofu','milk','dryedamame'];
 const recipes={};

@@ -22,9 +22,11 @@ const icons={
  streak:'<circle cx="12" cy="12" r="9"/><path d="m8 12.4 2.7 2.7L16 9.6"/>',
  ask:'<path d="M5 4.5h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-7.5L7 20.5V17H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="m12 7.2.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z"/>'
 };
-const nav={today:'Today',plan:'Meal plan',recipes:'Recipes',prep:'Prep & groceries',gym:'Gym routine',progress:'Progress',supplements:'Supplements',tracker:'Calendar tracker',ask:'Ask Claude',settings:'App settings'};
-const tabs={today:'Today',plan:'Meals',gym:'Gym',tracker:'Calendar',more:'More'};
-const moreRoutes=['ask','progress','recipes','prep','supplements','settings'];
+// Five tabs. Meals and Progress hold their related views behind a segmented control; the rest live under More.
+const tabs={today:'Today',plan:'Meals',gym:'Gym',progress:'Progress',more:'More'};
+const sections={plan:[['plan','Plan'],['recipes','Recipes'],['prep','Groceries']],progress:[['progress','Trends'],['tracker','Calendar']]};
+const extras={ask:'Ask Claude',supplements:'Supplements',settings:'Settings'};
+const parentOf=page=>Object.keys(sections).find(key=>sections[key].some(([sub])=>sub===page))??(Object.hasOwn(extras,page)?'more':page);
 const svg=key=>'<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24">'+icons[key]+'</svg></span>';
 const main=document.querySelector('#main');
 const dialog=document.querySelector('#recipe');
@@ -245,7 +247,6 @@ function groceryTotals(w,count){
  for(let d=0;d<count;d++)for(const id of idsFor(w,d).concat(addOnIds()))for(const [key,g] of recipes[id].items)totals[key]=(totals[key]||0)+g;
  return totals;
 }
-const groceriesLeft=()=>Object.keys(groceryTotals(week,prepDays)).filter(key=>!groceries[week]?.[key]).length;
 function completedCalories(){
  const date=dateFrom(today);
  return Array.from({length:7},(_,i)=>calorieLog[dateKey(offset(date,-i-1))]).filter(Boolean);
@@ -278,8 +279,16 @@ function planCalories(ids,kcal){
  return trend+'<p data-plan-calories>Average daily burn over '+days.length+' of the last 7 completed days is '+kcalText(burn)+'. This plan has '+kcalText(kcal)+'. '+balanceText(kcal,burn)+suggestion+' '+link+
   ' Wrist devices can misjudge daily burn by 20% or more, so let your weight trend decide portion changes. <a href="https://pubmed.ncbi.nlm.nih.gov/28538708/">Wearable accuracy study</a></p>';
 }
-const pageBanner=label=>'<div class="top"><span class="kicker">'+label+'</span><span class="pill">Vegetarian · Whole foods</span></div>';
-const intro=(label,title,desc)=>pageBanner(label)+'<header class="intro"><h1>'+title+'</h1><p class="secondary">'+desc+'</p></header>';
+// Page title with an optional action or segmented control.
+const head=(title,after='')=>'<header class="page-head"><h1>'+title+'</h1>'+after+'</header>';
+function segments(group){
+ const page=route();
+ return '<nav class="segments" aria-label="'+tabs[group]+' views">'+sections[group].map(([key,label])=>'<a href="#'+key+'"'+(key===page?' aria-current="page"':'')+'>'+label+'</a>').join('')+'</nav>';
+}
+// Collapsed sections remember whether they were open across re-renders.
+const opened=new Map();
+const openAttr=(id,fallback=false)=>(opened.get(id)??fallback)?' open':'';
+const fold=(id,title,body,extra='')=>'<details class="fold" id="'+id+'"'+openAttr(id)+'><summary>'+title+extra+'</summary><div class="fold-body">'+body+'</div></details>';
 const weekButtons=()=>'<div class="weeks" aria-label="Menu week">'+menus.map((m,i)=>'<button class="week" data-week="'+i+'" aria-pressed="'+(week===i)+'">Week '+(i+1)+'</button>').join('')+'</div>';
 const dayButtons=(attribute,current)=>'<div class="days" aria-label="Day of week">'+days.map((d,i)=>'<button class="day" data-'+attribute+'="'+i+'" aria-pressed="'+(i===current)+'">'+d+'</button>').join('')+'</div>';
 function card(id,slot){
@@ -289,20 +298,19 @@ function card(id,slot){
 }
 function plan(){
  const ids=idsFor(week,day), extras=addOnIds(), [kcal,protein,sodium]=sums(ids.concat(extras));
- const note=days[day]+(extras.length?' · with add-on':' · estimated');
  const weight=bodyWeight();
  const proteinReference=weight?'about '+Math.round(weight*1.6)+' g per day (1.6 g/kg)':'about 1.6 g per kg of body weight per day';
- return pageBanner('YOUR MEAL & TRAINING PLAN')+
- '<section class="hero"><div class="hero-text"><div class="kicker">High-protein vegetarian meals</div><h1>Eat well.<br><em>Lift steadily.</em></h1><p>One ready-to-eat breakfast and two cooked meals each day. Batch quinoa and dal to make workdays easier.</p><button class="button" data-jump>See this week’s meals</button></div></section>'+
- '<div class="stats"><div class="stat"><small>Planned protein</small><strong>'+protein+' g</strong><small>'+note+'</small></div><div class="stat"><small>Planned energy</small><strong>'+kcal.toLocaleString()+' kcal</strong><small>'+note+'</small></div><div class="stat"><small>Estimated sodium</small><strong>'+sodium+' mg</strong><small>Before added salt</small></div></div>'+
- '<section id="weekly"><div class="section-title"><div><div class="kicker">Weekly meal plan</div><h2>'+menus[week].name+'</h2><p class="secondary">'+menus[week].note+'</p></div>'+weekButtons()+'</div>'+dayButtons('day',day)+
- '<div class="meal-swap"><label for="breakfast-swap">Ready-to-eat breakfast</label><select id="breakfast-swap">'+readyRecipes.map(r=>'<option value="'+r.id+'" '+(ids[0]===r.id?'selected':'')+'>'+r.name+'</option>').join('')+'</select></div>'+
- '<div class="meal-swap"><label for="addon-select">Daily add-on for steady weight</label><select id="addon-select">'+Object.keys(addOnPlans).map(key=>'<option value="'+key+'" '+(addOn===key?'selected':'')+'>'+addOnLabels[key]+(key==='none'?'':' · +'+sums(addOnPlans[key])[0]+' kcal')+'</option>').join('')+'</select></div>'+
- '<div class="meal-grid daily-meals">'+ids.map((id,i)=>card(id,slots[plannedSlots[i]])).join('')+extras.map(id=>card(id,'Daily add-on')).join('')+'</div></section>'+
- '<section class="panel notice"><h3>Portions for steady weight and training</h3>'+planCalories(ids,kcal)+'<p>Food labels, recipes and wearables give estimates. Average three morning weigh-ins each week in the <a href="#today">Today</a> check-in and compare two-week trends. If your weight is dropping and you want to hold it steady, use an add-on or increase grain portions. If it rises beyond your intended trend, step back down.</p><p>For resistance training, '+proteinReference+' is a practical reference. Gains tend to level off around that intake. If you have kidney disease, ask your clinician what protein intake suits you. Replace the generic dahi, paneer, tofu, milk and roasted edamame values with your own labels in <a href="#settings">App settings</a>.</p><p>Sodium excludes added salt. A quarter teaspoon of salt adds about 580 mg of sodium. <a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">Protein and resistance training review</a> · <a href="https://www.heart.org/en/healthy-living/healthy-eating/eat-smart/sodium/how-much-sodium-should-i-eat-per-day">AHA sodium guidance</a></p></section>';
+ return head('Meals',segments('plan'))+
+ '<section id="weekly"><div class="picker">'+weekButtons()+dayButtons('day',day)+'</div>'+
+ '<p class="secondary menu-line">'+menus[week].name+(extras.length?' · with add-on':'')+'</p>'+
+ '<div class="stats"><div class="stat"><strong data-energy>'+kcal.toLocaleString()+'</strong><small>kcal</small></div><div class="stat"><strong>'+protein+' g</strong><small>protein</small></div><div class="stat"><strong>'+sodium+' mg</strong><small>sodium</small></div></div>'+
+ '<div class="meal-grid daily-meals">'+ids.map((id,i)=>card(id,slots[plannedSlots[i]])).join('')+extras.map(id=>card(id,'Daily add-on')).join('')+'</div>'+
+ '<div class="meal-options"><div><label for="breakfast-swap">Breakfast</label><select id="breakfast-swap">'+readyRecipes.map(r=>'<option value="'+r.id+'" '+(ids[0]===r.id?'selected':'')+'>'+r.name+'</option>').join('')+'</select></div>'+
+ '<div><label for="addon-select">Daily add-on</label><select id="addon-select">'+Object.keys(addOnPlans).map(key=>'<option value="'+key+'" '+(addOn===key?'selected':'')+'>'+addOnLabels[key]+(key==='none'?'':' · +'+sums(addOnPlans[key])[0]+' kcal')+'</option>').join('')+'</select></div></div></section>'+
+ fold('portions','Portions and calories',planCalories(ids,kcal)+'<p>Food labels, recipes and wearables give estimates. Average three morning weigh-ins each week and compare two-week trends. If your weight is dropping and you want to hold it steady, use an add-on or increase grain portions. If it rises beyond your intended trend, step back down.</p><p>For resistance training, '+proteinReference+' is a practical reference. Gains tend to level off around that intake. If you have kidney disease, ask your clinician what protein intake suits you. Replace the generic dahi, paneer, tofu, milk and roasted edamame values with your own labels in <a href="#settings">Settings</a>.</p><p>Sodium excludes added salt. A quarter teaspoon of salt adds about 580 mg of sodium. <a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">Protein and resistance training review</a> · <a href="https://www.heart.org/en/healthy-living/healthy-eating/eat-smart/sodium/how-much-sodium-should-i-eat-per-day">AHA sodium guidance</a></p>');
 }
 function library(){
- return intro('Recipe library','Recipes','Find ready-to-eat meals and cooked dishes with weighed ingredients and per-serving estimates.')+'<label for="search" class="secondary">Find a recipe or ingredient</label><br><input id="search" class="filter" type="search" placeholder="Try quinoa, edamame or dahi"><div id="recipe-results" class="meal-grid" aria-live="polite"></div>';
+ return head('Meals',segments('plan'))+'<input id="search" class="filter" type="search" aria-label="Find a recipe or ingredient" placeholder="Search recipes or ingredients"><div id="recipe-results" class="meal-grid" aria-live="polite"></div>';
 }
 function results(){
  const found=Object.values(recipes).filter(r=>(r.name+' '+r.items.map(([id])=>foods[id][0]).join(' ')).toLowerCase().includes(query.trim().toLowerCase()));
@@ -313,12 +321,15 @@ function prep(){
  const checked=groceries[week]||{};
  let weeklyDahi=0, breakfastDahi=0;
  for(let d=0;d<7;d++)idsFor(week,d).forEach((id,i)=>{const grams=recipes[id].items.find(([key])=>key==='dahi')?.[1]||0;weeklyDahi+=grams;if(!i)breakfastDahi+=grams});
- return intro('Batch cooking','Prep & groceries','Pick your menu week and build a grocery list from its exact portions.')+
- '<div class="actions">'+weekButtons()+'<label>List for <select id="prep-days"><option value="3" '+(count===3?'selected':'')+'>Mon–Wed</option><option value="7" '+(count===7?'selected':'')+'>Full week</option></select></label></div>'+
- '<section class="panel"><h2>Shopping checklist</h2><p class="secondary">'+menus[week].name+' · '+count+' days · one person. Grains and beans specified as cooked are weighed after cooking. The list shows strained dahi yield and includes your daily add-on.</p><div class="checklist">'+Object.entries(totals).sort((a,b)=>foods[a[0]][0].localeCompare(foods[b[0]][0])).map(([key,g])=>'<label><input type="checkbox" data-grocery="'+key+'" '+(checked[key]?'checked':'')+'> '+foods[key][0]+' · '+g+' g'+(key==='dahi'?' (start with about '+(Math.round(g*2/100)*100).toLocaleString()+' g curd)':'')+'</label>').join('')+'</div></section>'+
- '<div class="panels"><section class="panel"><h2>Two short prep sessions</h2><ol><li><strong>Sunday.</strong> Rinse quinoa and cook it using the packet directions. Weigh it cooked and portion it for the first few lunches and dinners. Batch the dal or rajma and use no-salt-added canned beans when time is tight. Measure any salt you add.</li><li><strong>Pack breakfast as you go.</strong> Portion plain dahi and fruit. Pack the almonds, walnuts and cashews together, or measure the roasted edamame into a separate dry container. Add the topping just before eating. If you carry dahi, milk or chana to work, use an insulated bag with an ice pack.</li><li><strong>Chill cooked meals promptly.</strong> Refrigerate in shallow containers within two hours at 4°C or colder, or within one hour when the room is above 32°C. Cool rice promptly and freeze portions you won’t eat within a day. Freeze other cooked portions you won’t use within 3–4 days.</li><li><strong>Wednesday.</strong> Batch grains or beans for the rest of the week. Reheat cooked leftovers to 74°C. Air-fry or stir-fry your tofu when you want crisp edges.</li></ol><a href="https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/leftovers-and-food-safety">USDA leftovers guidance</a></section>'+
- '<section class="panel"><h2>Homemade strained dahi</h2><p>This menu week uses about '+(Math.round(weeklyDahi/100)/10).toLocaleString()+' kg of strained dahi, or roughly '+(Math.round(weeklyDahi*2/1000*2)/2).toLocaleString()+' kg of curd before straining. To cut prep, use plain Greek yogurt or skyr for the breakfasts (about '+(Math.round(breakfastDahi/100)/10).toLocaleString()+' kg) and keep homemade dahi for the cooked meals.</p><ol><li>To set curd, warm pasteurized or boiled milk until lukewarm, stir in a spoonful of plain curd with active cultures and leave it covered at room temperature for 6–10 hours until set. This step is meant to happen at room temperature. Refrigerate the curd as soon as it sets. Discard a batch that smells off or shows pink, orange or fuzzy growth.</li><li>For thick dahi, start with about 750 g of fully chilled curd. Use clean equipment.</li><li>Set the clean strainer over a bowl with room for the liquid. Add the curd, cover it and refrigerate at 4°C or below.</li><li>Drain 4–8 hours for thick dahi. Weigh the yield and repeat as needed. For a realistic estimate, use your milk label and record your batch yield. Straining also removes some protein in the whey.</li><li>Store covered in the fridge, use within 3–4 days of making the curd and scoop with a clean spoon. Stir in mint, roasted cumin or lemon when serving.</li></ol></section></div>';
+ const items=Object.entries(totals).sort((a,b)=>foods[a[0]][0].localeCompare(foods[b[0]][0]));
+ return head('Meals',segments('plan'))+
+ '<div class="picker">'+weekButtons()+'<div class="inline-select"><label for="prep-days">List for</label><select id="prep-days"><option value="3" '+(count===3?'selected':'')+'>Mon–Wed</option><option value="7" '+(count===7?'selected':'')+'>Full week</option></select></div></div>'+
+ '<section class="panel"><div class="card-head"><h2>Shopping list</h2><span class="fine" data-grocery-count>'+groceryCount(items.filter(([key])=>checked[key]).length,items.length)+'</span></div>'+
+ '<p class="secondary">'+menus[week].name+' · '+(count===7?'full week':'Mon–Wed')+' · one person</p><div class="checklist">'+items.map(([key,g])=>'<label><input type="checkbox" data-grocery="'+key+'" '+(checked[key]?'checked':'')+'> '+foods[key][0]+' · '+g+' g'+(key==='dahi'?' (start with about '+(Math.round(g*2/100)*100).toLocaleString()+' g curd)':'')+'</label>').join('')+'</div></section>'+
+ fold('prep-guide','Batch-cooking plan','<p>Grains and beans listed as cooked are weighed after cooking. The list shows strained dahi yield and includes your daily add-on.</p><ol><li><strong>Sunday.</strong> Rinse quinoa and cook it using the packet directions. Weigh it cooked and portion it for the first few lunches and dinners. Batch the dal or rajma and use no-salt-added canned beans when time is tight. Measure any salt you add.</li><li><strong>Pack breakfast as you go.</strong> Portion plain dahi and fruit. Pack the almonds, walnuts and cashews together, or measure the roasted edamame into a separate dry container. Add the topping just before eating. If you carry dahi, milk or chana to work, use an insulated bag with an ice pack.</li><li><strong>Chill cooked meals promptly.</strong> Refrigerate in shallow containers within two hours at 4°C or colder, or within one hour when the room is above 32°C. Cool rice promptly and freeze portions you won’t eat within a day. Freeze other cooked portions you won’t use within 3–4 days.</li><li><strong>Wednesday.</strong> Batch grains or beans for the rest of the week. Reheat cooked leftovers to 74°C. Air-fry or stir-fry your tofu when you want crisp edges.</li></ol><a href="https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/leftovers-and-food-safety">USDA leftovers guidance</a>')+
+ fold('dahi-guide','Homemade strained dahi','<p>This menu week uses about '+(Math.round(weeklyDahi/100)/10).toLocaleString()+' kg of strained dahi, or roughly '+(Math.round(weeklyDahi*2/1000*2)/2).toLocaleString()+' kg of curd before straining. To cut prep, use plain Greek yogurt or skyr for the breakfasts (about '+(Math.round(breakfastDahi/100)/10).toLocaleString()+' kg) and keep homemade dahi for the cooked meals.</p><ol><li>To set curd, warm pasteurized or boiled milk until lukewarm, stir in a spoonful of plain curd with active cultures and leave it covered at room temperature for 6–10 hours until set. This step is meant to happen at room temperature. Refrigerate the curd as soon as it sets. Discard a batch that smells off or shows pink, orange or fuzzy growth.</li><li>For thick dahi, start with about 750 g of fully chilled curd. Use clean equipment.</li><li>Set the clean strainer over a bowl with room for the liquid. Add the curd, cover it and refrigerate at 4°C or below.</li><li>Drain 4–8 hours for thick dahi. Weigh the yield and repeat as needed. For a realistic estimate, use your milk label and record your batch yield. Straining also removes some protein in the whey.</li><li>Store covered in the fridge, use within 3–4 days of making the curd and scoop with a clean spoon. Stir in mint, roasted cumin or lemon when serving.</li></ol>');
 }
+const groceryCount=(done,total)=>done+' of '+total+' checked';
 function setCount(date){
  return Object.values(workoutSets[date]||{}).reduce((sum,sets)=>sum+sets.length,0);
 }
@@ -378,7 +389,12 @@ function liftCard(key,date,open,twoSets){
  const lift=lifts[key], media=exerciseImages[key], previous=lastSetFor(key,date);
  const target=twoSets?lift.reps.replace('2–3','2'):lift.reps;
  return '<details class="lift" data-lift="'+key+'"'+(open?' open':'')+'><summary>'+lift.name+' <span>'+target+'</span></summary>'+
- '<div class="lift-content"><div class="lift-instructions"><p class="secondary">'+lift.focus+' · Rest '+lift.rest+'</p><ol>'+
+ '<div class="lift-content"><div class="set-record">'+progressHint(key,date)+'<form class="set-form" data-set-lift="'+key+'" data-workout-date="'+date+'">'+
+ '<label>Reps<input name="reps" type="number" inputmode="numeric" min="1" max="100" step="1" required placeholder="'+(previous?.reps??'')+'"></label>'+
+ '<label>Load in kg<input name="load" type="number" inputmode="decimal" min="0" max="500" step="any" value="'+(previous?.kg??'')+'"></label>'+
+ '<button class="button primary" type="submit">Save set</button><button class="button" type="button" data-start-rest="'+key+'">Start rest</button></form>'+
+ '<div class="set-history" aria-live="polite">'+setHistory(date,key)+'</div></div>'+
+ '<details class="how-to"><summary>How to do it</summary><div class="how-to-body"><div class="lift-instructions"><p class="secondary">'+lift.focus+' · Rest '+lift.rest+'</p><ol>'+
  lift.steps.map(step=>'<li>'+step+'</li>').join('')+'</ol><a href="'+lift.guide+'" target="_blank" rel="noopener">Exercise reference</a></div>'+
  '<section class="rep-viewer" aria-label="'+lift.name+' demonstration"><canvas width="720" height="390" role="img" aria-label="Rotatable movement model for '+lift.name+'"></canvas>'+
  '<div class="rep-controls"><button type="button" class="button primary" data-rep-play aria-pressed="false">Play rep</button>'+
@@ -386,12 +402,7 @@ function liftCard(key,date,open,twoSets){
  '<label>Camera angle<input type="range" min="-180" max="180" value="0" data-rep-angle></label></div></section>'+
  '<details class="reference-photos"><summary>Form images and credits</summary><figure><div class="exercise-frames">'+
  media.frames.map(frame=>'<a href="'+frame.source+'" target="_blank" rel="noopener"><img src="'+frame.src+'" width="'+frame.width+'" height="'+frame.height+'" alt="'+frame.alt+'" loading="lazy"></a>').join('')+
- '</div><figcaption class="fine">Images by '+media.author+' · <a href="'+media.licenseUrl+'" target="_blank" rel="noopener">'+media.license+'</a></figcaption></figure></details>'+
- '<div class="set-record"><h3>Log a set</h3>'+progressHint(key,date)+'<form class="set-form" data-set-lift="'+key+'" data-workout-date="'+date+'">'+
- '<label>Reps<input name="reps" type="number" inputmode="numeric" min="1" max="100" step="1" required placeholder="'+(previous?.reps??'')+'"></label>'+
- '<label>Load in kg<input name="load" type="number" inputmode="decimal" min="0" max="500" step="any" value="'+(previous?.kg??'')+'"></label>'+
- '<button class="button primary" type="submit">Save set</button><button class="button" type="button" data-start-rest="'+key+'">Start rest</button></form>'+
- '<div class="set-history" aria-live="polite">'+setHistory(date,key)+'</div></div></div></details>';
+ '</div><figcaption class="fine">Images by '+media.author+' · <a href="'+media.licenseUrl+'" target="_blank" rel="noopener">'+media.license+'</a></figcaption></figure></details></div></details></div></details>';
 }
 function gym(){
  const date=offset(gymMonday,gymDay), dateId=dateKey(date), workout=workoutForDate(date);
@@ -406,17 +417,18 @@ function gym(){
  if(week12!==null){
   if(week12<1)phase='Your program starts on '+shortDate.format(dateFrom(programStart))+'.';
   else if(week12<=12)phase='Program week '+week12+' of 12 · '+(week12<=2?'Leave 3–4 clean reps in reserve.':'Add reps first, then a third set where listed.');
-  else phase='Program complete. Use the 12-week check below, then start a new block in App settings.';
+  else phase='Program complete. Use the 12-week check in the training guide, then start a new block in Settings.';
  }
- return intro('Strength & conditioning','Gym routine','Train chest, back and biceps twice a week, with cable pushdowns in Upper A and lateral raises in Upper B. Keep Wednesday for legs and core maintenance. Move the suggested walks to any days that suit you.')+
- '<div class="section-title"><div><h2>Week of '+shortDate.format(gymMonday)+'</h2><p class="secondary" data-program-week>'+phase+'</p></div><button class="button" data-workout-today>Today</button></div><div class="workout-week" aria-label="Weekly workouts">'+weekCards+'</div>'+
- '<div class="section-title workout-heading"><div><h2>'+workout.name+'</h2><p class="secondary">'+longDate.format(date)+' · '+workout.duration+(workout.lifts.length?' · <span data-set-count>'+setCount(dateId)+' sets logged</span>':'')+'</p></div>'+
+ return head('Gym','<button class="button" data-workout-today>Today</button>')+
+ '<p class="secondary page-lead" data-program-week>Week of '+shortDate.format(gymMonday)+' · '+phase+'</p><div class="workout-week" aria-label="Weekly workouts">'+weekCards+'</div>'+
+ '<div class="section-title workout-heading"><div><h2>'+workout.name+'</h2><p class="secondary">'+dayDate.format(date)+' · '+workout.duration+(workout.lifts.length?' · <span data-set-count>'+setCount(dateId)+' sets logged</span>':'')+'</p></div>'+
  '<div class="actions"><button class="button" data-log-workout="'+dateId+'">Open in calendar</button><button class="button primary" data-finish-workout="'+dateId+'" '+(done?'disabled':'')+'>'+(done?'Workout done':'Mark workout done')+'</button></div></div>'+
  (tuesdayStarts.includes(dateId)?'<p class="hint">Upper A is scheduled for this Tuesday to start your program.</p>':'')+
- gateBanner(dateId,workout.lifts.length>0)+(workout.lifts.length?'<p class="secondary">Open a lift to play and rotate the 3D demo. Enter load per dumbbell or as shown on the machine. Leave it blank for a body-weight set.</p>'+(workout.note?'<p class="secondary">'+workout.note+'</p>':'')+workout.lifts.map((key,i)=>liftCard(key,dateId,i===0,week12===null||week12<=2)).join(''):'<section class="panel"><p>'+workout.detail+'</p></section>')+
- '<div class="panels"><section class="panel"><h3>12-week progression</h3><p>Warm up with 5–10 minutes of easy walking and a light set for your first press and pull. Cool down gradually.</p><p><strong>Weeks 1–2.</strong> Do two working sets per exercise on each upper-body day. Start at the low end of the range with 3–4 clean reps left.</p><p><strong>Weeks 3–12.</strong> Add reps first. Add a third set where listed if you’re recovering well. When every set reaches the top of the range twice with 2–3 reps left, make the smallest weight increase and start at the low end again.</p><p><strong>Wednesday maintenance.</strong> Keep two comfortable sets at a steady load. Leave at least four reps in reserve. Build toward 150 minutes of moderate activity weekly. Walks can move to any day or be split into 10–15 minute blocks.</p></section>'+
- '<section class="panel"><h3>Track progress</h3><p>Average three morning weigh-ins a week. Measure your waist at the navel once a week after breathing out. Log loads and reps for each lift. Every four weeks, measure your relaxed upper arm and chest and take photos in the same light.</p><p><strong>12-week check.</strong> If your goal is a steady weight, aim for an average within about 1 kg of your start, a steady or smaller waist, and more reps or load on presses, rows, pulldowns and curls. Visible upper-body changes usually take several months.</p></section>'+
- '<section class="panel notice"><h3>Train safely</h3><p>If you have high blood pressure, heart or kidney disease, or take blood pressure medicine, ask your clinician about a suitable effort and resting blood pressure limits before you start. Exhale during the effort and inhale as you return. Finish each set with reps in reserve. If you take a beta-blocker, use reps in reserve for lifting and the talk test for walking.</p><p><strong>Skip lifting and contact your clinician</strong> if your resting top number is above 160 or your bottom number is above 100 mm Hg. Skip exercise if your top number is above 180 or your bottom number is above 110. Stop if you feel dizzy or notice a racing or irregular heartbeat. <strong>Call emergency services</strong> for chest pain or pressure, severe shortness of breath, fainting, or stroke symptoms such as sudden weakness or trouble speaking.</p><a href="https://www.heart.org/en/health-topics/high-blood-pressure/changes-you-can-make-to-manage-high-blood-pressure/getting-active-to-control-high-blood-pressure">AHA exercise guidance</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/17638929/">AHA resistance exercise statement</a></section></div>';
+ gateBanner(dateId,workout.lifts.length>0)+(workout.lifts.length?(workout.note?'<p class="secondary">'+workout.note+'</p>':'')+workout.lifts.map((key,i)=>liftCard(key,dateId,i===0,week12===null||week12<=2)).join(''):'<section class="panel"><p>'+workout.detail+'</p></section>')+
+ '<p class="safety-line"><strong>Train safely.</strong> Skip lifting if your resting reading is above 160/100 mm Hg and skip exercise above 180/110. Stop if you feel dizzy. Call emergency services for chest pain or stroke symptoms.</p>'+
+ fold('gym-guide','Training guide','<h3>12-week progression</h3><p>Warm up with 5–10 minutes of easy walking and a light set for your first press and pull. Cool down gradually. Enter load per dumbbell or as shown on the machine, and leave it blank for a body-weight set.</p><p><strong>Weeks 1–2.</strong> Do two working sets per exercise on each upper-body day. Start at the low end of the range with 3–4 clean reps left.</p><p><strong>Weeks 3–12.</strong> Add reps first. Add a third set where listed if you’re recovering well. When every set reaches the top of the range twice with 2–3 reps left, make the smallest weight increase and start at the low end again.</p><p><strong>Wednesday maintenance.</strong> Keep two comfortable sets at a steady load. Leave at least four reps in reserve. Build toward 150 minutes of moderate activity weekly. Walks can move to any day or be split into 10–15 minute blocks.</p>'+
+ '<h3>Track progress</h3><p>Average three morning weigh-ins a week. Measure your waist at the navel once a week after breathing out. Log loads and reps for each lift. Every four weeks, measure your relaxed upper arm and chest and take photos in the same light.</p><p><strong>12-week check.</strong> If your goal is a steady weight, aim for an average within about 1 kg of your start, a steady or smaller waist, and more reps or load on presses, rows, pulldowns and curls. Visible upper-body changes usually take several months.</p>'+
+ '<h3>Train safely</h3><p>If you have high blood pressure, heart or kidney disease, or take blood pressure medicine, ask your clinician about a suitable effort and resting blood pressure limits before you start. Exhale during the effort and inhale as you return. Finish each set with reps in reserve. If you take a beta-blocker, use reps in reserve for lifting and the talk test for walking.</p><p><strong>Skip lifting and contact your clinician</strong> if your resting top number is above 160 or your bottom number is above 100 mm Hg. Skip exercise if your top number is above 180 or your bottom number is above 110. Stop if you feel dizzy or notice a racing or irregular heartbeat. <strong>Call emergency services</strong> for chest pain or pressure, severe shortness of breath, fainting, or stroke symptoms such as sudden weakness or trouble speaking.</p><a href="https://www.heart.org/en/health-topics/high-blood-pressure/changes-you-can-make-to-manage-high-blood-pressure/getting-active-to-control-high-blood-pressure">AHA exercise guidance</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/17638929/">AHA resistance exercise statement</a>');
 }
 function supplements(){
  const nutrients = [
@@ -431,18 +443,16 @@ function supplements(){
   ['Omega-3 fats', 'Ground flaxseed, chia and walnuts provide omega-3 fats. Algae-based EPA and DHA are vegetarian options if you and your clinician decide a supplement is useful.',
    'https://ods.od.nih.gov/factsheets/Omega3FattyAcids-Consumer/']
  ];
- return intro('Nutrition for lifting','Supplements','Start with regular meals. Consider creatine for lifting performance and use vitamins or minerals for specific dietary gaps.')+
- '<section class="panel"><h2>Creatine monohydrate</h2>'+
+ return head('Supplements')+
+ '<section class="panel notice"><h2>Check your medications first</h2>'+
+ '<p>Bring the supplement label to your clinician or pharmacist before starting if you take medication or have blood pressure or kidney concerns. Ask about creatine, stimulant pre-workouts, and potassium in electrolyte powders or salt substitutes. Some medications can raise blood potassium.</p>'+
+ '<a href="https://ods.od.nih.gov/factsheets/Potassium-Consumer/">NIH guidance on potassium and medicines</a></section>'+
+ '<div class="fold-list">'+fold('supp-creatine','Creatine monohydrate',
  '<p><strong>Optional for lifting.</strong> Creatine can help with repeated short, hard efforts such as lifting sets. It can raise scale weight through water retention.</p>'+
  '<p><strong>Typical adult amount if cleared.</strong> Take the agreed amount daily, including rest days. A common amount is 3–5 g a day. Mix plain creatine monohydrate into water or dahi. Choose a single-ingredient, third-party-tested product and check the label for added protein or stimulants.</p>'+
  '<p><strong>Kidney tests.</strong> Creatine can raise blood creatinine, a marker used to estimate kidney function. Tell whoever orders your blood tests that you take it.</p>'+
- '<a href="https://ods.od.nih.gov/factsheets/ExerciseAndAthleticPerformance-HealthProfessional/">NIH exercise supplement guide</a></section>'+
- '<section class="panel notice"><h2>Check your medications first</h2>'+
- '<p>Bring the supplement label to your clinician or pharmacist before starting if you take medication or have blood pressure or kidney concerns. Ask specifically about creatine, stimulant pre-workouts, and potassium in electrolyte powders or salt substitutes. Some medications can raise blood potassium.</p>'+
- '<a href="https://ods.od.nih.gov/factsheets/Potassium-Consumer/">NIH guidance on potassium and medicines</a></section>'+
- '<section><h2>Nutrients to review</h2><div class="panels">'+nutrients.map(([name,detail,source])=>
-  '<section class="panel"><h3>'+name+'</h3><p>'+detail+'</p><a href="'+source+'">NIH guide to '+name+'</a></section>'
- ).join('')+'</div></section>';
+ '<a href="https://ods.od.nih.gov/factsheets/ExerciseAndAthleticPerformance-HealthProfessional/">NIH exercise supplement guide</a>')+
+ nutrients.map(([name,detail,source],i)=>fold('supp-'+i,name,'<p>'+detail+'</p><a href="'+source+'">NIH guide to '+name+'</a>')).join('')+'</div>';
 }
 function calorieResult(entry){
  return entry.intake!==null&&entry.burn!==null&&validCalories(entry)?balanceText(entry.intake,entry.burn):'Enter both totals to compare.';
@@ -463,14 +473,14 @@ function calorieWeek(){
 }
 function caloriePanel(planned){
  const entry=calorieLog[selectedDate]??{intake:null,burn:null};
- return '<section id="calorie-panel" class="panel" tabindex="-1" aria-labelledby="calorie-title"><h2 id="calorie-title">Calorie balance</h2><p class="secondary">'+longDate.format(dateFrom(selectedDate))+'</p>'+
- '<p>In Apple Fitness, find <strong>Total</strong> below the Move chart for a completed day. It includes resting and active calories. Count all meals, snacks and drinks in the amount you ate.</p>'+
+ return '<section id="calorie-panel" class="panel" tabindex="-1" aria-labelledby="calorie-title"><div class="card-head"><h2 id="calorie-title">Calories</h2><span class="fine">'+shortDate.format(dateFrom(selectedDate))+'</span></div>'+
  '<form id="calorie-form"><div class="set-form calorie-fields">'+
  '<label>Calories eaten (kcal)<input name="intake" type="number" min="0" step="1" inputmode="numeric" value="'+(entry.intake??'')+'"></label>'+
  '<label>Total calories burned (kcal)<input name="burn" type="number" min="1" step="1" inputmode="numeric" value="'+(entry.burn??'')+'"></label></div>'+
  '<output class="calorie-result" id="calorie-result">'+calorieResult(entry)+'</output>'+
  '<div class="actions"><button class="button primary" type="submit">Save calories</button><button class="button" type="button" data-use-plan="'+planned+'">Use plan estimate · '+kcalText(planned)+'</button></div>'+
  '<p class="fine" id="calorie-status" role="status"></p></form>'+
+ '<details class="tips"><summary>Where to find these numbers</summary><p class="fine">In Apple Fitness, find <strong>Total</strong> below the Move chart for a completed day. It includes resting and active calories. Count all meals, snacks and drinks in the amount you ate.</p></details>'+
  '<div class="calorie-week"><h3>Last 7 completed days</h3>'+calorieWeek()+'</div></section>';
 }
 function tracker(){
@@ -493,10 +503,13 @@ function tracker(){
  }
  const tasks=[...ids.map((id,i)=>[mealSlots[i],slots[mealSlots[i]],recipes[id].name]),[workoutSlot,'Workout',workoutForDate(date).name],
   ...addOns.map(id=>[addOnSlots[id],addOnLabels[id==='nutstopup'?'nuts':'milk']+' add-on',recipes[id].name])];
- return intro('Schedule & progress','Calendar tracker','Mark meals and workouts as done or missed, and log calories for any day. Records stay on this device.')+
- '<div class="tracker-layout"><section class="panel"><div class="section-title"><h2>'+fmt.format(month)+'</h2><div class="actions"><button class="button" data-month="-1" aria-label="Previous month">‹</button><button class="button" data-today>Today</button><button class="button" data-month="1" aria-label="Next month">›</button></div></div><div class="calendar">'+cells+'</div><p class="fine month-summary">'+monthLogs.filter(s=>s==='done').length+' done · '+monthLogs.filter(s=>s==='missed').length+' missed this month</p><p class="fine cal-legend" aria-hidden="true"><span><i class="legend-ring"></i>Done</span><span><i class="red"></i>Missed</span><span><i class="calorie-mark"></i>Calories</span><span><i class="checkin-mark"></i>Check-in</span></p></section>'+
- '<section class="panel"><div class="kicker">Week '+(w+1)+' · '+menus[w].name+'</div><h2>'+longDate.format(date)+'</h2><div class="actions"><button class="button" data-open-workout="'+selectedDate+'">View workout</button><button class="button" data-calorie-panel>Log calories</button></div><div class="tracker-items">'+tasks.map(([i,slot,title])=>'<div class="tracker-item"><div><small class="secondary">'+slot+'</small><strong>'+title+'</strong></div><div class="actions"><button class="status" data-task="'+i+'" data-status="done" aria-label="Mark '+slot.toLowerCase()+' done" aria-pressed="'+(current[i]==='done')+'">Done</button><button class="status" data-task="'+i+'" data-status="missed" aria-label="Mark '+slot.toLowerCase()+' missed" aria-pressed="'+(current[i]==='missed')+'">Missed</button></div></div>').join('')+'</div></section></div>'+caloriePanel(planned)+
- '<section class="panel" aria-labelledby="checkin-title"><h2 id="checkin-title">Check-in</h2><p class="secondary">'+longDate.format(date)+'</p>'+checkinForm(selectedDate)+'</section>';
+ const monthDone=monthLogs.filter(s=>s==='done').length, monthMissed=monthLogs.filter(s=>s==='missed').length;
+ return head('Progress',segments('progress'))+
+ '<div class="tracker-layout"><section class="panel"><div class="section-title"><h2>'+fmt.format(month)+'</h2><div class="actions"><button class="button" data-month="-1" aria-label="Previous month">‹</button><button class="button" data-today>Today</button><button class="button" data-month="1" aria-label="Next month">›</button></div></div><div class="calendar">'+cells+'</div>'+
+ '<p class="fine cal-legend"><span class="month-summary">'+monthDone+' done · '+monthMissed+' missed</span><span aria-hidden="true"><i class="red"></i>Missed</span><span aria-hidden="true"><i class="calorie-mark"></i>Calories</span><span aria-hidden="true"><i class="checkin-mark"></i>Check-in</span></p></section>'+
+ '<section class="panel"><h2>'+dayDate.format(date)+'</h2><p class="secondary">Week '+(w+1)+' · '+menus[w].name+'</p><div class="tracker-items">'+tasks.map(([i,slot,title])=>'<div class="tracker-item"><div><small class="secondary">'+slot+'</small><strong>'+title+'</strong></div><div class="actions"><button class="status" data-task="'+i+'" data-status="done" aria-label="Mark '+slot.toLowerCase()+' done" aria-pressed="'+(current[i]==='done')+'">Done</button><button class="status" data-task="'+i+'" data-status="missed" aria-label="Mark '+slot.toLowerCase()+' missed" aria-pressed="'+(current[i]==='missed')+'">Missed</button></div></div>').join('')+'</div>'+
+ '<div class="actions day-actions"><button class="button" data-open-workout="'+selectedDate+'">View workout</button><button class="button" data-calorie-panel>Log calories</button></div></section></div>'+caloriePanel(planned)+
+ fold('day-checkin','Check-in','<div>'+checkinForm(selectedDate)+'</div>','<small>'+checkinSummary(selectedDate)+'</small>');
 }
 function checkinForm(key){
  const entry=checkins[key]||{};
@@ -512,7 +525,13 @@ function checkinForm(key){
   ['chest','leftArm','rightArm'].map(key=>field(key,measurements[key]+' (cm)','inputmode="decimal" min="'+checkinFields[key][0]+'" max="'+checkinFields[key][1]+'" step="0.1"')).join('')+
   '</div><p class="fine">Measure chest across the fullest part and each upper arm at its midpoint while relaxed. Use the same tape placement and time of day each time.</p></details>'+
   '<div class="actions"><button class="button primary" type="submit">Save check-in</button></div><p class="checkin-status" role="status"></p>'+
-  '<p class="fine">Log moderate activity you actually did, such as brisk walking. Weigh yourself in the morning after using the toilet. For blood pressure, sit with your back supported, feet flat and arm at heart height. Rest for 5 minutes, take two readings a minute apart and enter the average. <a href="https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings/monitoring-your-blood-pressure-at-home">AHA home monitoring guide</a></p></form>';
+  '<details class="tips"><summary>How to measure</summary><p class="fine">Log moderate activity you actually did, such as brisk walking. Weigh yourself in the morning after using the toilet. For blood pressure, sit with your back supported, feet flat and arm at heart height. Rest for 5 minutes, take two readings a minute apart and enter the average. <a href="https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings/monitoring-your-blood-pressure-at-home">AHA home monitoring guide</a></p></details></form>';
+}
+function checkinSummary(key){
+ const entry=checkins[key];
+ if(!entry)return 'Not logged yet';
+ const parts=[Number.isFinite(entry.weight)&&kgText(entry.weight),Number.isFinite(entry.systolic)&&entry.systolic+'/'+entry.diastolic+' mm Hg',Number.isFinite(entry.minutes)&&entry.minutes+' min active'].filter(Boolean);
+ return parts.length?parts.join(' · '):'Measurements logged';
 }
 function checkinMessage(entry){
  if(!Number.isFinite(entry.systolic))return 'Check-in saved.';
@@ -554,10 +573,10 @@ function tile(icon,tone,title,value,caption,action){
   '<span class="tile-icon">'+svg(icon)+'</span><span class="tile-title">'+title+'</span><strong class="tile-value">'+value+'</strong><span class="tile-caption">'+caption+'</span>'+(link?'</a>':'</button>');
 }
 function summary(){
- const date=dateFrom(today), part=partOfDay(new Date().getHours()), week12=programWeek(date), weight=bodyWeight();
+ const date=dateFrom(today), part=partOfDay(new Date().getHours()), week12=programWeek(date);
  const {ids,mealSlots,previousPlan}=dayPlan(today), entry=log[today]||{}, workout=workoutForDate(date);
  const sub=[menus[weekOf(date)].name,week12>=1&&week12<=12?'Program week '+week12+' of 12':null].filter(Boolean).join(' · ');
- const trend=weightTrend(), bp=latest('systolic'), days=streak(), left=groceriesLeft();
+ const trend=weightTrend(), bp=latest('systolic'), days=streak();
  const yesterday=dateKey(offset(date,-1));
  const relative=key=>key===today?'today':key===yesterday?'yesterday':shortDate.format(dateFrom(key));
  const pairs=completedCalories().filter(item=>item.intake!==null&&item.burn!==null);
@@ -567,25 +586,22 @@ function summary(){
  if(trend)weightCaption=trend.change===null?'7-day average of '+trend.count+' weigh-in'+(trend.count===1?'':'s')
   :Math.abs(trend.change)<0.25?'Steady vs last week':(trend.change<0?'↓ ':'↑ ')+Math.abs(trend.change).toFixed(1)+' kg vs last week';
  const tiles=[
-  tile('gym','move','Workout',workout.label,entry[workoutSlot]==='done'?'Done today':workout.duration,'data-open-workout="'+today+'"'),
   tile('scale','neutral','Weight',trend?kgText(trend.now):'—',weightCaption,'data-focus-checkin="weight"'),
   tile('heart',category?category[0]:'neutral','Blood pressure',bp?bp.entry.systolic+'/'+bp.entry.diastolic:'—',bp?category[1]+' · '+relative(bp.date):'Log a resting reading','data-focus-checkin="systolic"'),
   tile('flame','meals','Calories',balance===null?'—':(balance>0?'+':balance<0?'−':'')+kcalText(Math.abs(balance)),balance===null?'Log yesterday’s totals':'Average vs estimated burn','data-open-date="'+yesterday+'"'),
-  tile('streak','protein','Meal streak',days+' day'+(days===1?'':'s'),'Every meal marked done','#tracker'),
-  tile('prep','neutral','Groceries',left?left+' left':'All checked',menus[week].name+' · '+(prepDays===7?'full week':'Mon–Wed'),'#prep')
+  tile('streak','protein','Meal streak',days+' day'+(days===1?'':'s'),'Every meal marked done','#tracker')
  ];
  return '<header class="today-head sky-'+part+'"><div><p class="eyebrow">'+dayDate.format(date)+'</p><h1>'+greetings[part]+'</h1><p class="today-sub">'+sub+'</p>'+
   (programStart?'':'<button type="button" class="button start-program" data-restart-program>Start today</button><p id="program-status" role="status"></p>')+'</div>'+
   '<a class="avatar-link" href="#settings" aria-label="Profile and settings">'+svg('settings')+'</a></header>'+
   '<div class="dash-pair"><section class="card targets-card" aria-labelledby="targets-title"><div class="card-head"><h2 id="targets-title">Today’s progress</h2><a class="card-link" href="#progress">View progress</a></div>'+
-  targetMeters(todayTargets())+'<p class="fine">Protein estimates use meals and add-ons marked done'+(weight?', with a reference of 1.6 g/kg':' and a target based on the plan')+'. Log your actual active minutes in the check-in.</p></section>'+
-  '<section class="card" aria-labelledby="today-plan-title"><div class="card-head"><h2 id="today-plan-title">Today’s plan</h2><a class="card-link" href="#plan">Meal plan</a></div><ul class="task-list">'+
+  targetMeters(todayTargets())+'</section>'+
+  '<section class="card" aria-labelledby="today-plan-title"><div class="card-head"><h2 id="today-plan-title">Today’s plan</h2><a class="card-link" href="#plan">All meals</a></div><ul class="task-list">'+
   ids.map((id,i)=>{const slot=mealSlots[i], r=recipes[id];return taskRow(slot,slots[slot],r.name,r.nutrition[0]+' kcal · '+r.nutrition[1]+' g protein','data-recipe="'+id+'"',entry[slot]==='done')}).join('')+
   taskRow(workoutSlot,'Workout',workout.name,workout.duration,'data-open-workout="'+today+'"',entry[workoutSlot]==='done')+
   datedAddOns(today,previousPlan).map(id=>{const r=recipes[id];return taskRow(addOnSlots[id],'Add-on',r.name,r.nutrition[0]+' kcal · '+r.nutrition[1]+' g protein','data-recipe="'+id+'"',entry[addOnSlots[id]]==='done')}).join('')+'</ul></section></div>'+
   '<div class="tile-grid">'+tiles.join('')+'</div>'+
-  '<section class="card" id="checkin" aria-labelledby="today-checkin-title"><div class="card-head"><h2 id="today-checkin-title">Daily check-in</h2><span class="fine">'+dayDate.format(date)+'</span></div>'+checkinForm(today)+'</section>'+
-  trends();
+  '<details class="fold checkin-card" id="checkin"'+openAttr('checkin')+'><summary>Daily check-in<small>'+checkinSummary(today)+'</small></summary><div class="fold-body">'+checkinForm(today)+'</div></details>';
 }
 const numberText=(value,decimals)=>value.toLocaleString(undefined,{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
 function niceStep(span){
@@ -650,13 +666,13 @@ function minutesChart(weeks){
   '<svg viewBox="0 0 '+W+' '+H+'" aria-hidden="true">'+plot+'</svg><div class="chart-tip" aria-live="polite"></div></div>'+
   chartTable(['Week','Active minutes'],weeks.map(([key,minutes])=>['Week of '+shortDate.format(dateFrom(key)),String(minutes)]))+'</figure>';
 }
-function trends(){
+function trends(days=progressDays){
  const monday=mondayOf(dateFrom(today));
  const weeks=Array.from({length:6},(_,i)=>{const start=offset(monday,(i-5)*7);return [dateKey(start),weekMinutes(start)]});
- return '<section class="card" aria-labelledby="trends-title"><div class="card-head"><h2 id="trends-title">Trends</h2><span class="fine">From your check-ins</span></div><div class="chart-grid">'+
-  lineChart('Weight','kg',[{name:'Weight',cls:'a',points:readings('weight',28)}],[],1)+
-  lineChart('Blood pressure','mm Hg',[{name:'Top',cls:'a',points:readings('systolic',28)},{name:'Bottom',cls:'b',points:readings('diastolic',28)}],[[130,'130'],[80,'80']],0,
-   'Dashed lines mark 130/80, a common treatment target. Follow the target your clinician sets.')+
+ return '<section class="card" aria-labelledby="trends-title"><div class="card-head"><h2 id="trends-title">Weight and health</h2><button type="button" class="card-link" data-focus-checkin="weight">Log check-in</button></div><div class="chart-grid">'+
+  lineChart('Weight','kg',[{name:'Weight',cls:'a',points:readings('weight',days)}],[],1,'',days)+
+  lineChart('Blood pressure','mm Hg',[{name:'Top',cls:'a',points:readings('systolic',days)},{name:'Bottom',cls:'b',points:readings('diastolic',days)}],[[130,'130'],[80,'80']],0,
+   'Dashed lines mark 130/80, a common treatment target. Follow the target your clinician sets.',days)+
   minutesChart(weeks)+'</div></section>';
 }
 function measurementTile(key,label){
@@ -689,15 +705,18 @@ function progress(){
  const history=sessions.length?chartTable(['Date','Sets','Reps','Best set','kg × reps'],sessions.map(({date,sets,reps,best,volume})=>[
   shortDate.format(dateFrom(date)),String(sets),String(reps),formatSet(best),best.kg>0?numberText(volume,1):'—'
  ]),'Show session details'):'<p class="fine">Log sets in the gym to see your lift history.</p>';
- return '<header class="intro"><h1>Progress</h1></header>'+
+ return head('Progress',segments('progress'))+
   '<div class="progress-filters"><label for="progress-days">Time range</label><select id="progress-days"><option value="28" '+(progressDays===28?'selected':'')+'>4 weeks</option><option value="84" '+(progressDays===84?'selected':'')+'>12 weeks</option></select></div>'+
-  '<section class="card" aria-labelledby="measurement-title"><div class="card-head"><h2 id="measurement-title">Body measurements</h2><button type="button" class="button" data-focus-checkin="chest">Log measurements</button></div>'+
-  '<div class="measure-grid">'+Object.entries(measurements).map(([key,name])=>measurementTile(key,name)).join('')+'</div>'+
-  lineChart(label,'cm',[{name:label,cls:'a',points:readings(bodyMetric,progressDays)}],[],1,'',progressDays)+'</section>'+
-  '<section class="card" aria-labelledby="lift-history-title"><div class="card-head"><h2 id="lift-history-title">Lift history</h2><a class="card-link" href="#gym">Gym routine</a></div>'+
+  trends()+
+  '<section class="card" aria-labelledby="measurement-title"><div class="card-head"><h2 id="measurement-title">Body measurements</h2><button type="button" class="card-link" data-focus-checkin="chest">Log measurements</button></div>'+
+  (Object.keys(measurements).some(key=>readings(key,progressDays).length)
+   ?'<div class="measure-grid">'+Object.entries(measurements).map(([key,name])=>measurementTile(key,name)).join('')+'</div>'+
+    lineChart(label,'cm',[{name:label,cls:'a',points:readings(bodyMetric,progressDays)}],[],1,'',progressDays)
+   :'<p class="secondary">No waist, chest or arm measurements in the last '+progressDays/7+' weeks.</p>')+'</section>'+
+  '<section class="card" aria-labelledby="lift-history-title"><div class="card-head"><h2 id="lift-history-title">Lift history</h2><a class="card-link" href="#gym">Gym</a></div>'+
   '<div class="progress-filters"><label for="progress-lift">Exercise</label><select id="progress-lift">'+Object.entries(lifts).map(([key,lift])=>'<option value="'+key+'" '+(key===progressLift?'selected':'')+'>'+lift.name+'</option>').join('')+'</select></div>'+
   (points.length?lineChart('Top logged load','kg',[{name:'Load',cls:'a',points}],[],1,'',progressDays):'')+
-  history+(sessions.length?'<p class="fine">Volume is the sum of load × reps using the weight you entered. Compare the same exercise and equipment setup. Body-weight sets count toward reps.</p>':'')+'</section>';
+  history+'</section>';
 }
 function showChartPoint(plot,index){
  const data=JSON.parse(plot.dataset.chart), rows=data.rows;
@@ -750,17 +769,8 @@ function bindChart(plot){
 }
 function more(){
  const profileText=[profile.weight&&profile.weight+' kg',profile.height&&profile.height+' cm'].filter(Boolean).join(' · ');
- const left=groceriesLeft();
- const items=[
-  ['ask','Ask Claude','Share your progress or request a change','meals'],
-  ['progress','Progress','Measurements and lift history','protein'],
-  ['recipes','Recipes',Object.keys(recipes).length+' recipes with weighed ingredients','meals'],
-  ['prep','Prep & groceries',(left?left+' items':'No items')+' left · '+menus[week].name,'move'],
-  ['supplements','Supplements','Creatine and nutrients to review','protein'],
-  ['settings','App settings',profileText||'Profile, food labels and backups','neutral']
- ];
- return '<header class="intro"><h1>More</h1></header>'+
-  '<div class="tile-grid more-grid">'+items.map(([key,title,caption,tone])=>'<a class="tile tone-'+tone+'" href="#'+key+'"><span class="tile-icon">'+svg(key)+'</span><strong class="tile-value">'+title+'</strong><span class="tile-caption">'+caption+'</span></a>').join('')+'</div>';
+ const items=[['ask','Ask Claude','Share progress or request a change'],['supplements','Supplements','Creatine and nutrients to review'],['settings','Settings',profileText||'Profile, food labels and backups']];
+ return head('More')+'<nav class="list" aria-label="More">'+items.map(([key,title,caption])=>'<a class="list-row" href="#'+key+'"><span class="list-icon">'+svg(key)+'</span><span class="list-text"><strong>'+title+'</strong><small>'+caption+'</small></span></a>').join('')+'</nav>';
 }
 // Ask Claude: plain-text summaries for the person's own Claude app. Built on demand; shared only when they tap.
 const claudeLinks={chat:'https://claude.ai/new',code:'https://claude.ai/code'};
@@ -837,20 +847,20 @@ function claudeSummary(count){
 const changeText=request=>'Please update the Pulse & Plates app in my pulse-and-plates GitHub repository.\n\nChange: '+request+
  '\n\nRun the checks in qa/, bump the offline cache version if an app file changes, and keep personal health details out of the public repository.';
 function ask(){
- return intro('Your Claude account','Ask Claude','Chat with Claude about your progress, or ask for a change to this app, in the Claude app you already sign in to. Nothing leaves this device until you tap Share or Copy.')+
+ return head('Ask Claude')+'<p class="secondary page-lead">Uses the Claude app you already sign in to. Nothing leaves this device until you tap Share or Copy.</p>'+
  '<div class="panels"><section class="panel" aria-labelledby="ask-progress-title"><h2 id="ask-progress-title">Talk about your progress</h2>'+
- '<p>Share a summary of your recent records, then ask Claude what to adjust in your meals or training.</p>'+
+ '<p>Share a summary of your recent records, then ask what to adjust.</p>'+
  '<div class="share-range"><label for="share-days">Summary covers</label><select id="share-days">'+shareRanges.map(n=>'<option value="'+n+'"'+(n===shareDays?' selected':'')+'>Last '+n+' days</option>').join('')+'</select></div>'+
  '<div class="actions"><button class="button primary" type="button" data-share-summary>Share with Claude</button><button class="button" type="button" data-copy-summary>Copy summary</button>'+
  '<a class="button" href="'+claudeLinks.chat+'" target="_blank" rel="noopener">Open Claude</a></div><p id="summary-status" class="fine" role="status"></p>'+
  '<details class="share-preview"><summary>Preview what you’ll share</summary><pre id="summary-text" tabindex="0">'+escapeHtml(claudeSummary(shareDays))+'</pre></details>'+
- '<p class="fine">The summary includes your weight, measurements, blood pressure, meals, workouts, calories and lift sets. On iPhone, choose Claude in the share sheet. If Claude isn’t listed, tap Copy summary, open Claude and paste it into a new chat.</p></section>'+
+ '<p class="fine">Includes weight, measurements, blood pressure, meals, workouts, calories and lift sets. If Claude isn’t in the share sheet, copy and paste instead.</p></section>'+
  '<section class="panel" aria-labelledby="ask-change-title"><h2 id="ask-change-title">Change the app</h2>'+
- '<p>Describe what you’d like changed. Claude Code edits the app in your GitHub repository, runs its checks and pushes a branch for you to review and merge.</p>'+
+ '<p>Claude Code edits your GitHub repository and pushes a branch for you to merge.</p>'+
  '<form id="change-form" class="change-form"><label for="change-text">What should change?</label><textarea id="change-text" name="change" rows="4" maxlength="2000" placeholder="For example: remind me to log blood pressure on gym days">'+escapeHtml(changeRequest)+'</textarea>'+
  '<div class="actions"><button class="button primary" type="submit">Share request</button><button class="button" type="button" data-copy-request>Copy request</button>'+
  '<a class="button" href="'+claudeLinks.code+'" target="_blank" rel="noopener">Open Claude Code</a></div><p id="change-status" class="fine" role="status"></p></form>'+
- '<p class="fine">In Claude Code, pick the pulse-and-plates repository and paste the request. Keep personal health details out of change requests, because the repository is public. Once you merge a change, this app updates the next time you open it online.</p></section></div>';
+ '<p class="fine">Pick the pulse-and-plates repository in Claude Code. Keep health details out of requests, because the repository is public. Merged changes appear the next time you open the app online.</p></section></div>';
 }
 async function copyText(text,status,done){
  try{
@@ -871,18 +881,17 @@ function labelField(key,index,unit){
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
 function settings(){
- return intro('Your device','App settings','Profile, label values, grocery checks, set logs and calendar entries are stored in this browser or installed web app.')+
- '<div class="panels"><section class="panel"><h2>My profile</h2><p>Add your weight to see a protein reference based on your body weight. Both fields are optional.</p>'+
- '<form id="profile-form"><label for="weight">Weight in kg</label><input id="weight" name="weight" type="number" inputmode="decimal" min="0.1" step="0.1" value="'+(profile.weight??'')+'">'+
- '<label for="height">Height in cm</label><input id="height" name="height" type="number" inputmode="decimal" min="0.1" step="0.1" value="'+(profile.height??'')+'">'+
+ return head('Settings')+
+ '<div class="panels"><section class="panel"><h2>Profile</h2>'+
+ '<form id="profile-form"><div class="field-grid"><label>Weight in kg<input id="weight" name="weight" type="number" inputmode="decimal" min="0.1" step="0.1" value="'+(profile.weight??'')+'"></label>'+
+ '<label>Height in cm<input id="height" name="height" type="number" inputmode="decimal" min="0.1" step="0.1" value="'+(profile.height??'')+'"></label></div>'+
  '<button class="button primary" type="submit">Save profile</button><p id="profile-status" class="fine" role="status"></p></form></section>'+
- '<section class="panel"><h2>Your food labels</h2><p>Enter values per 100 g from your own labels. Leave a box blank to keep the generic value shown. Totals, recipes and groceries update everywhere. For homemade dahi, use your milk label and batch yield.</p>'+
+ '<section class="panel"><h2>12-week program</h2><p class="secondary">'+(programStart?'Started '+longDate.format(dateFrom(programStart))+'.':'Start on the day you begin lifting.')+'</p><button class="button" type="button" data-restart-program>'+(programStart?'Restart week 1 today':'Start week 1 today')+'</button><p id="program-status" class="fine" role="status"></p></section>'+
+ '<section class="panel"><h2>Backup</h2><p class="secondary">Records stay on this device. Safari and the Home Screen app keep separate data, so save a backup now and then.</p><div class="actions"><button class="button primary" type="button" data-export>Save a backup</button><input id="import-file" class="visually-hidden" type="file" accept="application/json,.json"><label class="button" for="import-file">Restore a backup</label></div><p id="backup-status" class="fine" role="status"></p></section></div>'+
+ '<div class="fold-list">'+fold('labels','Food label values','<p class="fine">Enter values per 100 g from your own labels. Leave a box blank to keep the generic value shown. Totals, recipes and groceries update everywhere. For homemade dahi, use your milk label and batch yield.</p>'+
  '<form id="label-form" class="label-form">'+labelFoods.map(key=>'<fieldset><legend>'+defaultFoods[key][0]+'</legend>'+labelField(key,1,'kcal')+labelField(key,2,'Protein g')+labelField(key,3,'Sodium mg')+'</fieldset>').join('')+
- '<div class="actions"><button class="button primary" type="submit">Save label values</button><button class="button" type="button" data-reset-labels>Use generic values</button></div><p id="label-status" class="fine" role="status"></p></form></section>'+
- '<section class="panel"><h2>12-week program</h2><p>'+(programStart?'Your program started on '+longDate.format(dateFrom(programStart))+'.':'Start the program on the day you begin lifting.')+'</p><button class="button" type="button" data-restart-program>'+(programStart?'Restart week 1 today':'Start week 1 today')+'</button><p id="program-status" class="fine" role="status"></p></section>'+
- '<section class="panel"><h2>Back up your data</h2><p>Your records live only on this device. Safari and the Home Screen app can keep separate data, so use one of them and save a backup now and then.</p><div class="actions"><button class="button primary" type="button" data-export>Save a backup</button><input id="import-file" class="visually-hidden" type="file" accept="application/json,.json"><label class="button" for="import-file">Restore a backup</label></div><p id="backup-status" class="fine" role="status"></p></section>'+
- '<section class="panel"><h2>Install on iPhone</h2><ol><li>Open Pulse &amp; Plates in Safari.</li><li>Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</li><li>Turn on <strong>Open as Web App</strong> if it appears, then tap <strong>Add</strong>.</li></ol>'+
- '<p>Open Pulse &amp; Plates from your Home Screen to use it like an app.</p></section></div>';
+ '<div class="actions"><button class="button primary" type="submit">Save label values</button><button class="button" type="button" data-reset-labels>Use generic values</button></div><p id="label-status" class="fine" role="status"></p></form>')+
+ fold('install','Install on iPhone','<ol><li>Open Pulse &amp; Plates in Safari.</li><li>Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</li><li>Turn on <strong>Open as Web App</strong> if it appears, then tap <strong>Add</strong>.</li></ol><p>Open Pulse &amp; Plates from your Home Screen to use it like an app.</p>')+'</div>';
 }
 function backupData(){
  const restored=restoredRecords(localStorage.getItem(restoreKey));
@@ -948,10 +957,15 @@ function render(scroll=false,focus){
  const page=route(), entering=page!==lastPage;
  if(entering)targetsShown=null;
  lastPage=page;
- document.querySelector('#nav').innerHTML=Object.entries(nav).map(([key,label])=>'<a href="#'+key+'" '+(page===key?'aria-current="page"':'')+'>'+svg(key)+label+'</a>').join('');
- document.querySelector('#tabbar').innerHTML=Object.entries(tabs).map(([key,label])=>'<a href="#'+key+'"'+(page===key||(key==='more'&&moreRoutes.includes(page))?' aria-current="page"':'')+'>'+svg(key)+'<span>'+label+'</span></a>').join('');
+ const parent=parentOf(page);
+ const link=(key,label,current)=>'<a href="#'+key+'"'+(current?' aria-current="page"':'')+'>'+svg(key)+label+'</a>';
+ document.querySelector('#nav').innerHTML=Object.entries(tabs).filter(([key])=>key!=='more').map(([key,label])=>link(key,label,parent===key)).join('')+
+  '<span class="nav-gap" aria-hidden="true"></span>'+Object.entries(extras).map(([key,label])=>link(key,label,page===key)).join('');
+ document.querySelector('#tabbar').innerHTML=Object.entries(tabs).map(([key,label])=>'<a href="#'+key+'"'+(parent===key?' aria-current="page"':'')+'>'+svg(key)+'<span>'+label+'</span></a>').join('');
  // New pages ease in; re-renders on the same page (a tap or a save) stay still.
  main.setAttribute('data-enter',String(entering));
+ // Keep open sections open: the toggle event can arrive after a quick re-render.
+ for(const fold of main.querySelectorAll('details[id]'))opened.set(fold.id,fold.open);
  main.innerHTML=pages[page]();
  updateProfile();
  if(page==='recipes'){document.querySelector('#search').value=query;results()}
@@ -1067,10 +1081,11 @@ dialog.addEventListener('close',()=>opener?.focus());
 function focusCheckin(field){
  const input=main.querySelector('#checkin [name="'+field+'"]');
  if(!input)return;
- input.closest('details')?.setAttribute('open','');
+ for(let fold=input.closest('details');fold;fold=fold.parentElement?.closest('details'))fold.open=true;
  input.scrollIntoView({block:'center',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
  input.focus({preventScroll:true});
 }
+document.addEventListener('toggle',e=>{if(e.target.tagName==='DETAILS'&&e.target.id)opened.set(e.target.id,e.target.open)},true);
 window.addEventListener('hashchange',()=>{
  render(true);
  if(pendingCheckin){focusCheckin(pendingCheckin);pendingCheckin=null}
@@ -1098,8 +1113,11 @@ document.addEventListener('change',e=>{
  if(e.target.id==='import-file'&&e.target.files?.[0])importBackup(e.target);
  if(grocery){
   const next={...groceries,[week]:{...groceries[week],[grocery]:e.target.checked}};
-  if(save('ff-groceries',next))groceries=next;
-  else{
+  if(save('ff-groceries',next)){
+   groceries=next;
+   const boxes=[...main.querySelectorAll('[data-grocery]')], count=main.querySelector('[data-grocery-count]');
+   if(count)count.textContent=groceryCount(boxes.filter(box=>box.checked).length,boxes.length);
+  }else{
    e.target.checked=Boolean(groceries[week]?.[grocery]);
    warn('Your browser could not save this checklist.');
   }
@@ -1207,7 +1225,6 @@ document.addEventListener('click',e=>{
  const ds=button.dataset;
  if(ds.recipe){activeRecipe=ds.recipe;portions=1;opener=button;recipeContent();dialog.showModal();return}
  if(ds.portion){portions+=Number(ds.portion);recipeContent();(dialog.querySelector('[data-portion="'+ds.portion+'"]:enabled')||dialog.querySelector('.close')).focus();return}
- if('jump'in ds){document.querySelector('#weekly').scrollIntoView();return}
  if('caloriePanel'in ds){
   const panel=document.querySelector('#calorie-panel');
   panel.scrollIntoView();
