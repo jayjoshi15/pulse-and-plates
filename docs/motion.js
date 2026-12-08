@@ -226,13 +226,50 @@ function rearFly() {
  return {from,to,view:18,anchor:[-.86,1.40,.40],anchorHand:1,gear:[[[-.92,.04,.42],[-.92,1.90,.42],.07]]};
 }
 
+// The body stays in one straight line from shoulders to feet as the chest lowers.
+function pushUp() {
+ const plank=(chest,elbows)=>{
+  const feet=[0,.13,.82];
+  const pose=athlete(mixPoint(chest,feet,.5),chest);
+  pose.knees=sides.map(s=>[s*.12,...mixPoint(chest,feet,.75).slice(1)]);
+  pose.feet=sides.map(s=>[s*.12,feet[1],feet[2]]);
+  pose.toes=sides.map(s=>[s*.12,.03,.88]);
+  pose.elbows=elbows;
+  pose.hands=sides.map(s=>[s*.30,.05,-.47]);
+  return pose;
+ };
+ const from=plank([0,.60,-.47],sides.map(s=>[s*.27,.33,-.47]));
+ const to=plank([0,.22,-.43],sides.map(s=>[s*.42,.32,-.33]));
+ return {from,to,view:70,gear:[]};
+}
+
+// Hands stay on the bar while the body rises; knees stay bent with the feet crossed behind.
+function pullUp() {
+ const hang=(lift,elbows)=>{
+  const pose=athlete([0,.94+lift,0],[0,1.42+lift,0]);
+  pose.knees=sides.map(s=>[s*.12,.55+lift,.06]);
+  pose.feet=sides.map(s=>[s*.05,.30+lift,-.22]);
+  pose.toes=sides.map(s=>[s*.05,.22+lift,-.31]);
+  pose.elbows=elbows;
+  pose.hands=sides.map(s=>[s*.36,1.95,.04]);
+  return pose;
+ };
+ const from=hang(0,sides.map(s=>[s*.30,1.69,.02]));
+ const to=hang(.33,sides.map(s=>[s*.46,1.70,.06]));
+ return {from,to,view:20,gear:[
+  [[-.62,1.96,.04],[.62,1.96,.04],.04],
+  [[-.62,.04,.04],[-.62,1.96,.04],.06],
+  [[.62,.04,.04],[.62,1.96,.04],.06]
+ ]};
+}
+
 const motionViews = {
  press:()=>benchPress(false,false), row:supportedRow, pulldown:()=>seated('pulldown'),
  fly:()=>benchPress(false,true), curl:()=>curl(false), squat, hinge, calf, birdDog,
  incline:()=>benchPress(true,false), cable:()=>seated('row'),
  machinePress:()=>seated('press'), hammer:()=>curl(true),
  lateral:lateralRaise, pushdown,
- overhead:overheadExtension, cableCurl, crunch, legRaise, rearFly
+ overhead:overheadExtension, cableCurl, crunch, legRaise, rearFly, pushUp, pullUp
 };
 
 function renderMotion(ctx,model,position,angle) {

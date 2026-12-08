@@ -75,8 +75,8 @@ app.run(`
  if(!maintenanceLifts.every(key=>lifts[key].reps.startsWith('2 ×')))throw Error('Maintenance sets');
  if(Object.values(lifts).some(lift=>!/^[23] × \\d+–\\d+/.test(lift.reps)))throw Error('Set counts');
 `);
-const weeklySets=JSON.parse(app.run(`const sets={};for(const day of training)for(const key of day.lifts){const group={press:'chest',fly:'chest',incline:'chest',machinePress:'chest',row:'back',pulldown:'back',cable:'back',curl:'biceps',cableCurl:'biceps',hammer:'biceps',pushdown:'triceps',overhead:'triceps',lateral:'side delts',rearFly:'rear delts',crunch:'abs',legRaise:'abs',squat:'legs',hinge:'legs'}[key];sets[group]=(sets[group]||0)+Number(lifts[key].reps[0])}JSON.stringify(sets)`));
-assert.deepEqual(weeklySets,{chest:10,back:12,biceps:9,triceps:6,'side delts':6,'rear delts':3,abs:6,legs:4});
+const weeklySets=JSON.parse(app.run(`const sets={};for(const day of training)for(const key of day.lifts){const group={press:'chest',fly:'chest',incline:'chest',machinePress:'chest',row:'back',pulldown:'back',cable:'back',curl:'biceps',cableCurl:'biceps',hammer:'biceps',pushUp:'chest',pullUp:'back',pushdown:'triceps',overhead:'triceps',lateral:'side delts',rearFly:'rear delts',crunch:'abs',legRaise:'abs',squat:'legs',hinge:'legs'}[key];sets[group]=(sets[group]||0)+Number(lifts[key].reps[0])}JSON.stringify(sets)`));
+assert.deepEqual(weeklySets,{chest:13,back:12,biceps:9,triceps:6,'side delts':6,'rear delts':3,abs:6,legs:4});
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-02'))===previousTraining[2]"),true);
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-09'))===training[2]"),true);
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-07')).lifts.includes('legRaise')"),false);
@@ -214,7 +214,12 @@ assert.match(gym.node('#main').innerHTML,/Play rep/);
 assert.match(gym.node('#main').innerHTML,/Save set/);
 // Logging comes first in each lift; the how-to, guide and full safety text are folded, with a short safety line visible.
 const gymHtml=gym.node('#main').innerHTML;
-assert.ok(gymHtml.indexOf('data-set-lift="pulldown"')<gymHtml.indexOf('Rotatable movement model for Lat pulldown'));
+assert.ok(gymHtml.indexOf('data-set-lift="pullUp"')<gymHtml.indexOf('Rotatable movement model for Assisted pull-up'));
+// Upper B opens with assisted pull-ups at 3–4 reps, logged as assistance.
+assert.match(gymHtml,/Assisted pull-up <span>2 × 3–4/);
+assert.match(gymHtml,/Assistance in kg/);
+assert.match(gymHtml,/Choose assistance that lets you do 3–4 clean reps/);
+assert.doesNotMatch(gymHtml,/data-lift="pulldown"/);
 assert.match(gymHtml,/<details class="how-to"><summary>How to do it<\/summary>/);
 assert.match(gymHtml,/<p class="safety-line"><strong>Train safely\.<\/strong> Skip lifting if your resting reading is above 160\/100 mm Hg and skip exercise above 180\/110/);
 assert.match(gymHtml,/<details class="fold" id="gym-guide"><summary>Training guide<\/summary>/);
@@ -234,6 +239,53 @@ gym.run("gymMonday=dateFrom('2027-03-01')");
 gym.click({gym:'0'});
 assert.match(gym.node('#main').innerHTML,/Program week 13 · /);
 assert.doesNotMatch(gym.node('#main').innerHTML,/complete|of 12/);
+// Upper A adds push-ups before the arm work.
+gym.run("gymMonday=dateFrom('2026-12-14')");
+gym.click({gym:'0'});
+assert.match(gym.node('#main').innerHTML,/Push-up <span>2 × 6–15/);
+assert.match(gym.node('#main').innerHTML,/Choose a bench, a racked bar or the floor/);
+assert.ok(gym.node('#main').innerHTML.indexOf('data-lift="fly"')<gym.node('#main').innerHTML.indexOf('data-lift="pushUp"'));
+assert.ok(gym.node('#main').innerHTML.indexOf('data-lift="pushUp"')<gym.node('#main').innerHTML.indexOf('data-lift="curl"'));
+// Full sets can start in week 2 after an easy first week; week 3 stays the default.
+gym.run("gymMonday=dateFrom('2026-12-14')");
+gym.click({gym:'0'});
+assert.match(gym.node('#main').innerHTML,/Program week 2 · Two sets per lift/);
+const threeSets=setup('#settings');
+assert.match(threeSets.node('#main').innerHTML,/<label for="three-sets-select">Full sets start<\/label>/);
+assert.match(threeSets.node('#main').innerHTML,/<option value="3" selected>Week 3/);
+threeSets.listeners.change({target:{id:'three-sets-select',value:'4',dataset:{}}});
+assert.equal(storage.has('ff-three-sets'),false);
+threeSets.listeners.change({target:{id:'three-sets-select',value:'2',dataset:{}}});
+assert.equal(storage.get('ff-three-sets'),'2');
+assert.match(threeSets.node('#main').innerHTML,/<option value="2" selected>Week 2/);
+const weekTwo=setup('#gym');
+weekTwo.run("gymMonday=dateFrom('2026-12-14')");
+weekTwo.click({gym:'0'});
+assert.match(weekTwo.node('#main').innerHTML,/Program week 2 · Do the sets listed/);
+assert.match(weekTwo.node('#main').innerHTML,/Push-up <span>3 × 6–15/);
+weekTwo.run("gymMonday=dateFrom('2026-12-07')");
+weekTwo.click({gym:'4'});
+assert.match(weekTwo.node('#main').innerHTML,/Program week 1 · Two sets per lift/);
+assert.match(weekTwo.node('#main').innerHTML,/Assisted pull-up <span>2 × 3–4/);
+assert.equal(weekTwo.run("parseRecord('ff-three-sets','5')"),undefined);
+storage.delete('ff-three-sets');
+// Assisted pull-ups add 1–2 reps a week from the fewest reps last time, and reset to 3–4 with less assistance at 10.
+const basics=setup('#gym');
+basics.run("workoutSets={'2026-12-11':{pullUp:[{reps:4,kg:25},{reps:3,kg:25}],pushUp:[{reps:15,kg:null},{reps:15,kg:null}]}}");
+assert.equal(basics.run("pullUpGoal('2026-12-18').join('-')"),'4-5');
+assert.equal(basics.run("liftTarget('pullUp','2026-12-18',false)"),'3 × 4–5');
+assert.match(basics.run("progressHint('pullUp','2026-12-18')"),/4 reps with 25 kg assistance, 3 reps with 25 kg assistance\. Keep the same assistance and aim for 4–5 reps per set this week/);
+assert.match(basics.run("progressHint('pushUp','2026-12-18')"),/Every set reached 15 reps\. Use a lower support/);
+basics.run("workoutSets['2026-12-11'].pullUp=[{reps:9,kg:25},{reps:9,kg:25}]");
+assert.equal(basics.run("pullUpGoal('2026-12-18').join('-')"),'10-10');
+basics.run("workoutSets['2026-12-11'].pullUp=[{reps:10,kg:25},{reps:11,kg:25},{reps:10,kg:25}]");
+assert.equal(basics.run("pullUpGoal('2026-12-18').join('-')"),'3-4');
+assert.match(basics.run("progressHint('pullUp','2026-12-18')"),/Use the next lower assistance step and start again at 3–4 reps/);
+basics.run("workoutSets['2026-12-11'].pullUp=[{reps:5,kg:20},{reps:6,kg:15},{reps:4,kg:null}]");
+assert.deepEqual(JSON.parse(basics.run("JSON.stringify(liftSummary('pullUp','2026-12-11').best)")),{reps:4,kg:null});
+assert.match(basics.run("setsText('pullUp',workoutSets['2026-12-11'].pullUp)"),/5 reps with 20 kg assistance, 6 reps with 15 kg assistance, 4 reps with no assistance/);
+assert.match(basics.run("setHistory('2026-12-11','pullUp')"),/4 reps · no assistance/);
+assert.match(basics.run("setHistory('2026-12-11','pushUp')"),/15 reps · Body weight/);
 // Dates before the schedule change keep the workout they were logged against.
 gym.run("gymMonday=dateFrom('2026-11-30')");
 gym.click({gym:'2'});
@@ -467,4 +519,4 @@ resumed.run("today='2026-12-01';selectedDate=today;document.visibilityState='vis
 resumed.listeners.visibilitychange();
 assert.equal(resumed.run('today'),resumed.run('dateKey(new Date())'));
 assert.equal(resumed.run('selectedDate'),resumed.run('today'));
-console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, the lean-out goal, the weekly set volume and schedule change, ongoing program weeks, workout details, offline assets, legacy logs, the Ask Claude summary and the five-tab layout with folded guidance.');
+console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, the lean-out goal, the weekly set volume and schedule change, push-ups and assisted pull-ups, the full-sets start week, ongoing program weeks, workout details, offline assets, legacy logs, the Ask Claude summary and the five-tab layout with folded guidance.');

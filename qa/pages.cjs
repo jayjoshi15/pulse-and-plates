@@ -156,9 +156,9 @@ async function main() {
   await page.locator('[data-gym="4"]').click();
   for (const lift of await page.locator('[data-lift]').all()) await lift.evaluate(element => { element.open = true; element.querySelector('.how-to').open = true; element.querySelector('.reference-photos').open = true; element.querySelectorAll('img').forEach(img => { img.loading = 'eager'; }); });
   await page.waitForFunction(() => Array.from(document.querySelectorAll('.exercise-frames img')).every(img => img.complete && img.naturalWidth > 0));
-  assert.equal(await page.locator('.exercise-frames img').count(), 12);
+  assert.equal(await page.locator('.exercise-frames img').count(), 13);
   // Every new exercise image is served from the offline cache.
-  const offlineImages = await page.evaluate(async () => Promise.all(['overhead-1','cableCurl-1','cableCurl-2','crunch-1','crunch-2','legRaise-1','legRaise-2','rearFly-1','rearFly-2']
+  const offlineImages = await page.evaluate(async () => Promise.all(['overhead-1','cableCurl-1','cableCurl-2','crunch-1','crunch-2','legRaise-1','legRaise-2','rearFly-1','rearFly-2','pushUp-1','pushUp-2','pullUp-1','pullUp-2']
    .map(name => fetch('assets/exercises/' + name + '.webp').then(response => response.ok, () => false))));
   assert.ok(offlineImages.every(Boolean), JSON.stringify(offlineImages));
   await context.setOffline(false);
@@ -241,7 +241,8 @@ async function main() {
   await starter.getByRole('button', {name:'Start today',exact:true}).tap();
   assert.match(await starter.locator('[data-program-week]').innerText(), /Program week 1 · Two sets per lift/);
   assert.match(await starter.locator('.workout-heading').innerText(), /Upper A.*Tuesday, December 8 ·/s);
-  assert.equal(await starter.locator('[data-lift]').count(), 7);
+  assert.equal(await starter.locator('[data-lift]').count(), 8);
+  assert.match(await starter.locator('[data-lift="pushUp"] summary').first().innerText(), /Push-up\s+2 × 6–15/);
   assert.match(await starter.locator('[data-lift="legRaise"] summary').first().innerText(), /Lying leg raise\s+2 × 8–15/);
   assert.match(await starter.locator('[data-gym="0"]').innerText(), /Moved to Tue/);
   const firstLift = starter.locator('[data-lift="press"]');

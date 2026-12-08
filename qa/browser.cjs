@@ -113,10 +113,11 @@ async function walkThrough(page){
  await page.getByRole('button',{name:'Dismiss',exact:true}).click();
  assert.equal(await page.locator('#rest-timer').isVisible(),false);
 
- for(const [day,key] of [[0,'pushdown'],[2,'overhead'],[2,'crunch'],[4,'rearFly'],[4,'lateral']]){
+ for(const [day,key] of [[0,'pushdown'],[2,'overhead'],[2,'crunch'],[4,'rearFly'],[4,'lateral'],[4,'pullUp']]){
   await page.locator('[data-gym="'+day+'"]').click();
   const lift=page.locator('[data-lift="'+key+'"]');
-  await lift.locator('summary').first().click();
+  // The first lift of a day opens on its own.
+  if(!await lift.evaluate(element=>element.open))await lift.locator('summary').first().click();
   await lift.locator('.how-to>summary').click();
   const view=lift.locator('canvas');
   const start=await view.evaluate(element=>element.toDataURL());
@@ -126,6 +127,14 @@ async function walkThrough(page){
   await page.waitForFunction(selector=>Array.from(document.querySelectorAll(selector+' img')).every(img=>img.complete&&img.naturalWidth>0),'[data-lift="'+key+'"]');
  }
  assert.equal(await page.locator('[data-lift]').count(),7);
+ const pullUp=page.locator('[data-lift="pullUp"]');
+ assert.match(await pullUp.locator('summary').first().innerText(),/Assisted pull-up\s+2 × 3–4/);
+ await pullUp.getByLabel('Reps',{exact:true}).fill('4');
+ await pullUp.getByLabel('Assistance in kg').fill('25');
+ await pullUp.getByRole('button',{name:'Save set'}).click();
+ assert.match(await pullUp.locator('.set-history').innerText(),/4 reps · 25 kg assistance/);
+ await pullUp.getByRole('button',{name:'Undo last set'}).click();
+ await page.getByRole('button',{name:'Dismiss',exact:true}).click();
  await page.locator('[data-gym="2"]').click();
  assert.equal(await page.locator('.workout-heading h2').innerText(),'Legs, arms & abs');
  assert.equal(await page.locator('[data-lift]').count(),6);

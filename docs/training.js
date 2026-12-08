@@ -170,6 +170,24 @@ const lifts = {
   ],
   guide:'https://www.strengthlog.com/lying-leg-raise/'
  },
+ pushUp: {
+  name:'Push-up', focus:'Chest, shoulders & triceps', reps:'3 × 6–15', rest:'60–90 sec',
+  steps:[
+   'Place your hands a little wider than your shoulders. If floor push-ups are hard, put your hands on a bench or a racked bar so your body is on an incline.',
+   'Brace your abs and keep a straight line from head to heels. Inhale as you lower your chest toward your hands, with your elbows about 45 degrees from your sides.',
+   'Exhale as you push back up. When every set reaches 15 clean reps, use a lower support or move to the floor.'
+  ],
+  guide:'https://wger.de/en/exercise/1551/view/'
+ },
+ pullUp: {
+  name:'Assisted pull-up', focus:'Back & biceps', reps:'3 × 3–4', rest:'90–120 sec',
+  steps:[
+   'Use an assisted pull-up machine, or loop a resistance band over the bar and under one knee or foot. With neither, step up to the top position and lower yourself slowly over 3–5 seconds.',
+   'Grip the bar a little wider than your shoulders. Exhale as you pull your elbows down toward your ribs until your chin clears the bar.',
+   'Inhale as you lower all the way to straight arms. Enter the assistance as the load: less assistance means you are getting stronger.'
+  ],
+  guide:'https://wger.de/en/exercise/475/view/'
+ },
  rearFly: {
   name:'Cable rear delt fly', focus:'Rear shoulders & upper back', reps:'3 × 12–20 per side', rest:'60–90 sec after both sides',
   steps:[
@@ -198,11 +216,11 @@ const previousTraining = [
  {name:'Recovery', label:'Recovery', duration:'15–20 min', lifts:[], detail:'Take an easy walk and spend a few minutes moving your shoulders, hips and ankles. Keep the effort comfortable. This is a good day to batch-cook and to take your weekly waist measurement.'}
 ];
 const training = [
- {name:'Upper A · Chest & arms focus', label:'Chest & arms', duration:'45–55 min', lifts:['press','row','pulldown','fly','curl','pushdown','legRaise'], note:'Rest after both sides on rows. Pair curls with pushdowns: one set of each, then rest. Finish with leg raises.'},
+ {name:'Upper A · Chest & arms focus', label:'Chest & arms', duration:'50–60 min', lifts:['press','row','pulldown','fly','pushUp','curl','pushdown','legRaise'], note:'Rest after both sides on rows. Do push-ups on a bench if the floor is too hard. Pair curls with pushdowns: one set of each, then rest. Finish with leg raises.'},
  walk,
  {name:'Legs, arms & abs', label:'Legs, arms & abs', duration:'40–50 min', lifts:['squat','hinge','overhead','cableCurl','lateral','crunch'], note:'Keep squats and Romanian deadlifts at two steady sets. Pair triceps extensions with cable curls: one set of each, then rest.'},
  walk,
- {name:'Upper B · Back & shoulders focus', label:'Back & shoulders', duration:'45–55 min', lifts:['pulldown','incline','cable','machinePress','lateral','rearFly','hammer'], note:'Pair lateral raises with rear delt flies: one set of each, then rest. Let your breathing settle before hammer curls.'},
+ {name:'Upper B · Back & shoulders focus', label:'Back & shoulders', duration:'45–55 min', lifts:['pullUp','incline','cable','machinePress','lateral','rearFly','hammer'], note:'Start with assisted pull-ups while you are fresh. Pair lateral raises with rear delt flies: one set of each, then rest. Let your breathing settle before hammer curls.'},
  walk,
  {name:'Recovery', label:'Recovery', duration:'15–20 min', lifts:[], detail:'Take an easy walk and spend a few minutes moving your shoulders, hips and ankles. Keep the effort comfortable. This is a good day to batch-cook and to take your weekly waist measurement.'}
 ];
@@ -379,6 +397,24 @@ const exerciseImages = {
   frames:[
    {"src": "assets/exercises/rearFly-1.webp", "alt": "Cable handle held across the chest", "source": "https://wger.de/media/exercise-images/822/74affc0d-03b6-4f33-b5f4-a822a2615f68.png", "width": 437, "height": 550},
    {"src": "assets/exercises/rearFly-2.webp", "alt": "Arm swept out to the side at shoulder height", "source": "https://wger.de/media/exercise-images/822/6a770e5d-cd62-4754-a18c-eebe2103d7c5.png", "width": 437, "height": 550},
+  ]
+ },
+ pushUp: {
+  author: "Everkinetic",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  frames:[
+   {"src": "assets/exercises/pushUp-1.webp", "alt": "Push-up top position with straight arms and a straight body", "source": "https://github.com/everkinetic/data/blob/446bb9a3d0c3beb6b84f7c9d77dfc8af707a2ab6/src/images-web/push-ups-1.png", "width": 720, "height": 401},
+   {"src": "assets/exercises/pushUp-2.webp", "alt": "Chest lowered toward the hands with the body kept straight", "source": "https://github.com/everkinetic/data/blob/446bb9a3d0c3beb6b84f7c9d77dfc8af707a2ab6/src/images-web/push-ups-2.png", "width": 720, "height": 401},
+  ]
+ },
+ pullUp: {
+  author: "Everkinetic",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  frames:[
+   {"src": "assets/exercises/pullUp-1.webp", "alt": "Hanging from a bar with straight arms", "source": "https://github.com/everkinetic/data/blob/446bb9a3d0c3beb6b84f7c9d77dfc8af707a2ab6/src/images-web/pull-ups-1.png", "width": 364, "height": 550},
+   {"src": "assets/exercises/pullUp-2.webp", "alt": "Chin pulled above the bar with elbows bent", "source": "https://github.com/everkinetic/data/blob/446bb9a3d0c3beb6b84f7c9d77dfc8af707a2ab6/src/images-web/pull-ups-2.png", "width": 364, "height": 550},
   ]
  },
 };
