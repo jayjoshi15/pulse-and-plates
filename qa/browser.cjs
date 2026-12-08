@@ -3,75 +3,140 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PULSE_PLATES_PLAYWRIGHT || 'playwright-core');
 
+const http = require('node:http');
+
 const root = path.resolve(__dirname,'..');
-const asset = (file,encoding='utf8')=>fs.readFileSync(path.join(root,'docs',file),encoding);
-const embedded = (file,mime)=>'data:'+mime+';base64,'+asset(file,'base64');
+const docs = path.join(root,'docs');
+const types = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.webmanifest':'application/manifest+json','.json':'application/json'};
+let site = '';
+
+// Serves docs/ on a local port. Service workers are blocked here; qa/pages.cjs covers them.
+function serve(){
+ const server = http.createServer((request,response)=>{
+  const relative = decodeURIComponent(new URL(request.url,'http://localhost').pathname.slice(1)) || 'index.html';
+  const file = path.resolve(docs,relative);
+  if(!file.startsWith(docs+path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()){response.writeHead(404).end();return}
+  response.writeHead(200,{'content-type':types[path.extname(file)]||'application/octet-stream'});
+  fs.createReadStream(file).pipe(response);
+ });
+ return new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolve(server)));
+}
+
+async function open(browser,options){
+ return browser.newPage({locale:'en-US',serviceWorkers:'block',...options});
+}
 
 async function load(page,hash='#plan',stored={}){
  const errors=[];
  page.on('pageerror',error=>errors.push(error.message));
- await page.evaluate(({hash,stored})=>{
-  location.hash=hash;
-  Object.defineProperty(window,'localStorage',{value:{
-   getItem:key=>stored[key]??null,
-   setItem:(key,value)=>{stored[key]=String(value)},
-   removeItem:key=>{delete stored[key]},
-   key:index=>Object.keys(stored)[index]??null,
-   get length(){return Object.keys(stored).length}
-  }});
- },{hash,stored});
- const index=asset('index.html');
- const scripts=Array.from(index.matchAll(/<script[^>]+src="([^"]+)"/g),match=>match[1].split('?')[0]);
- await page.setContent(index.replace(/<script\b[^>]*><\/script>/g,'')
-  .replace(/<link\b[^>]*>/g,'').replace('src="icon-192.png"','src="'+embedded('icon-192.png','image/png')+'"'));
- await page.addStyleTag({content:asset('styles.css').replace(/^@import .*\n/,'')
-  .replaceAll('url(hero.webp)','url('+embedded('hero.webp','image/webp')+')')});
- for(const file of scripts){
-  const source=asset(file).replace(/assets\/exercises\/[A-Za-z0-9-]+\.webp/g,src=>embedded(src,'image/webp'));
-  await page.addScriptTag({content:source});
- }
+ // Seed the records once per tab, before the app reads them.
+ await page.addInitScript(stored=>{
+  if(sessionStorage.getItem('qa-seeded'))return;
+  localStorage.clear();
+  for(const [key,value] of Object.entries(stored))localStorage.setItem(key,value);
+  sessionStorage.setItem('qa-seeded','1');
+ },stored);
+ await page.goto(site+hash);
+ await page.locator('h1').waitFor();
  assert.deepEqual(errors,[]);
  assert.equal(await page.title(),'Pulse & Plates');
  assert.equal(await page.locator('#nav a').count(),7);
- assert.equal(await page.locator('#tabbar a').count(),5);
+ assert.equal(await page.locator('#tabbar a').count(),4);
  return errors;
 }
+// Waits until every matching image has loaded and decoded, so screenshots never catch a blank frame.
+async function loaded(page,selector){
+ await page.waitForFunction(selector=>Array.from(document.querySelectorAll(selector)).every(img=>img.complete&&img.naturalWidth>0),selector);
+ await page.evaluate(selector=>Promise.all(Array.from(document.querySelectorAll(selector),img=>img.decode())),selector);
+}
+const fits=page=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
 
 async function walkThrough(page){
  const errors=await load(page);
- assert.equal(await page.locator('.daily-meals .meal').count(),3);
+ // Meals open as swipeable photo cards, one per meal.
+ const carousel=page.locator('.carousel');
+ assert.equal(await carousel.locator('.meal-card').count(),3);
  await page.getByRole('button',{name:'Week 1',exact:true}).click();
  await page.getByRole('button',{name:'Mon',exact:true}).click();
- const daily=page.locator('.daily-meals');
- assert.match(await daily.innerText(),/Almond, walnut & cashew dahi/);
+ assert.match(await carousel.innerText(),/Almond, walnut & cashew dahi/);
+ await loaded(page,'.carousel img.meal-photo');
  await page.screenshot({path:path.join(root,'screenshots/meal-plan.png')});
  const energy=async()=>Number((await page.locator('[data-energy]').innerText()).replace(/\D/g,''));
  assert.equal(await energy(),1958);
  await page.getByLabel('Daily add-on',{exact:true}).selectOption('nuts');
- assert.equal(await page.locator('.daily-meals .meal').count(),4);
+ assert.equal(await carousel.locator('.meal-card').count(),4);
  assert.equal(await energy(),1958+241);
  await page.getByLabel('Daily add-on',{exact:true}).selectOption('none');
- assert.equal(await page.locator('.daily-meals .meal').count(),3);
- await page.getByLabel('Breakfast',{exact:true}).selectOption('edamamedahi');
- await daily.getByRole('button',{name:/Roasted edamame & mint dahi/}).click();
+ assert.equal(await carousel.locator('.meal-card').count(),3);
+
+ // Swap breakfast from a sheet of ready-to-eat options.
+ await carousel.locator('[data-swap-breakfast]').click();
+ const sheet=page.getByRole('dialog',{name:'Swap breakfast'});
+ await sheet.waitFor();
+ assert.equal(await sheet.locator('[data-choose-breakfast][aria-pressed="true"]').getAttribute('data-choose-breakfast'),'nutsdahi');
+ await sheet.locator('[data-choose-breakfast="edamamedahi"]').click();
+ await sheet.waitFor({state:'hidden'});
+ const breakfast=carousel.locator('.meal-card').first();
+ assert.match(await breakfast.locator('h3').first().innerText(),/Roasted edamame & mint dahi/);
+ const withEdamame=await energy();
+
+ // Flip a card for ingredients and method, then flip it back.
+ await breakfast.locator('.face-hit').click();
+ assert.match(await breakfast.getAttribute('class'),/flipped/);
+ assert.match(await breakfast.locator('.back').innerText(),/Unsalted roasted edamame\s+28 g/);
+ await breakfast.getByRole('button',{name:'Back to the front of the card'}).click();
+ assert.doesNotMatch(await breakfast.getAttribute('class'),/flipped/);
+
+ // Swap lunch for another main, then back to the planned one.
+ const lunch=carousel.locator('.meal-card').nth(1);
+ const planned=await lunch.locator('h3').first().innerText();
+ await lunch.locator('[data-swap-meal="1"]').click();
+ const lunchSheet=page.getByRole('dialog',{name:'Swap lunch'});
+ await lunchSheet.waitFor();
+ const other=lunchSheet.locator('[data-choose-meal][aria-pressed="false"]').first();
+ const otherName=await other.locator('strong').innerText();
+ await other.click();
+ await lunchSheet.waitFor({state:'hidden'});
+ assert.equal(await lunch.locator('h3').first().innerText(),otherName);
+ await lunch.locator('[data-swap-meal="1"]').click();
+ await lunchSheet.getByRole('button',{name:/On the menu/}).click();
+ assert.equal(await lunch.locator('h3').first().innerText(),planned);
+ assert.equal(await energy(),withEdamame);
+
+ // Cook opens the recipe in cook mode; the list view opens the full recipe.
+ await breakfast.locator('[data-cook]').click();
  const recipe=page.getByRole('dialog',{name:'Roasted edamame & mint dahi'});
+ await recipe.locator('.tick-list').waitFor();
+ await page.keyboard.press('Escape');
+ await recipe.waitFor({state:'hidden'});
+ await page.getByRole('button',{name:'List',exact:true}).click();
+ const daily=page.locator('.daily-meals');
+ assert.equal(await daily.locator('.meal').count(),3);
+ await daily.getByRole('button',{name:/Roasted edamame & mint dahi/}).click();
  assert.match(await recipe.innerText(),/28 g Unsalted roasted edamame/);
  await recipe.getByRole('button',{name:'More servings'}).click();
  assert.match(await recipe.innerText(),/56 g Unsalted roasted edamame/);
  await page.keyboard.press('Escape');
  await recipe.waitFor({state:'hidden'});
+ await page.getByRole('button',{name:'Cards',exact:true}).click();
 
  await page.locator('.segments').getByRole('link',{name:'Groceries',exact:true}).click();
  await page.getByRole('heading',{name:'Shopping list',exact:true}).waitFor();
  assert.equal(await page.locator('#nav a[aria-current]').innerText(),'Meals');
  assert.match(await page.locator('main').innerText(),/Unsalted roasted edamame · 28 g/);
- await page.getByRole('combobox').selectOption('7');
+ await page.getByLabel('List for').selectOption('7');
  const grocery=page.getByRole('checkbox',{name:/Plain strained dahi/});
  const counted=async()=>Number((await page.locator('[data-grocery-count]').innerText()).split(' ')[0]);
  const before=await counted();
  await grocery.check();
  assert.equal(await grocery.isChecked(),true);
  assert.equal(await counted(),before+1);
+ // Items already at home move out of the list.
+ await page.locator('[data-pantry="cumin"]').click();
+ assert.match(await page.locator('.at-home-list summary').innerText(),/At home · 1 item/);
+ await page.locator('.at-home-list summary').click();
+ await page.locator('[data-pantry="cumin"]').click();
+ assert.equal(await page.locator('.at-home-list').count(),0);
  assert.equal(await page.locator('#prep-guide').getAttribute('open'),null);
 
  await page.locator('#nav').getByRole('link',{name:'Gym',exact:true}).click();
@@ -79,25 +144,29 @@ async function walkThrough(page){
  assert.equal(await page.locator('.workout-week button').count(),7);
  await page.locator('[data-gym="0"]').click();
  const press=page.locator('[data-lift="press"]');
- assert.equal(await press.getByLabel('Rep position').isVisible(),false);
+ assert.equal(await press.locator('.figure-viewer').isVisible(),false);
  await press.locator('.how-to>summary').click();
- const canvas=press.locator('canvas');
- const initial=await canvas.evaluate(element=>element.toDataURL());
- await press.getByLabel('Rep position').press('End');
- assert.notEqual(await canvas.evaluate(element=>element.toDataURL()),initial);
- const finish=await canvas.evaluate(element=>element.toDataURL());
- await press.getByLabel('Camera angle').press('End');
- assert.notEqual(await canvas.evaluate(element=>element.toDataURL()),finish);
+ await loaded(page,'[data-lift="press"] .figure-stage img');
+ // Play and Turn swap the poster for the live figure, which moves and rotates.
+ const canvas=press.locator('.figure-stage canvas');
  await press.getByRole('button',{name:'Play rep'}).click();
- await page.waitForFunction(()=>Number(document.querySelector('[data-lift="press"] [data-rep-position]').value)<25);
- await press.getByRole('button',{name:'Pause rep'}).click();
- await press.getByLabel('Camera angle').press('Home');
- await press.getByLabel('Camera angle').press('ArrowRight');
- await press.locator('.reference-photos summary').click();
- const images=press.locator('.exercise-frames img');
- assert.equal(await images.count(),2);
- await page.waitForFunction(()=>Array.from(document.querySelectorAll('[data-lift="press"] img')).every(img=>img.complete&&img.naturalWidth>0));
- await press.locator('.reference-photos summary').click();
+ await canvas.waitFor();
+ assert.equal(await press.locator('.figure-stage img').isVisible(),false);
+ // A clipped page screenshot of the canvas: element screenshots wait for a still frame, which a playing figure never gives.
+ await canvas.scrollIntoViewIfNeeded();
+ const box=await canvas.boundingBox();
+ const frame=()=>page.screenshot({clip:box});
+ await page.waitForTimeout(400);
+ const moving=await frame();
+ await page.waitForTimeout(400);
+ assert.equal(moving.equals(await frame()),false);
+ await press.getByRole('button',{name:'Pause'}).click();
+ assert.equal(await press.locator('[data-figure-play]').getAttribute('aria-pressed'),'false');
+ const paused=await frame();
+ await press.getByRole('button',{name:'Turn'}).click();
+ await page.waitForTimeout(100);
+ assert.equal(paused.equals(await frame()),false);
+ assert.ok(await press.locator('.muscle-legend li').count()>0);
 
  await press.getByLabel('Reps',{exact:true}).fill('10');
  await press.getByLabel('Load in kg').fill('12.5');
@@ -119,12 +188,8 @@ async function walkThrough(page){
   // The first lift of a day opens on its own.
   if(!await lift.evaluate(element=>element.open))await lift.locator('summary').first().click();
   await lift.locator('.how-to>summary').click();
-  const view=lift.locator('canvas');
-  const start=await view.evaluate(element=>element.toDataURL());
-  await lift.getByLabel('Rep position').press('End');
-  assert.notEqual(await view.evaluate(element=>element.toDataURL()),start);
-  await lift.locator('.reference-photos summary').click();
-  await page.waitForFunction(selector=>Array.from(document.querySelectorAll(selector+' img')).every(img=>img.complete&&img.naturalWidth>0),'[data-lift="'+key+'"]');
+  await loaded(page,'[data-lift="'+key+'"] .figure-stage img');
+  assert.match(await lift.locator('.figure-stage img').getAttribute('alt'),/start and end positions/);
  }
  assert.equal(await page.locator('[data-lift]').count(),7);
  const pullUp=page.locator('[data-lift="pullUp"]');
@@ -136,25 +201,26 @@ async function walkThrough(page){
  await pullUp.getByRole('button',{name:'Undo last set'}).click();
  await page.getByRole('button',{name:'Dismiss',exact:true}).click();
  await page.locator('[data-gym="2"]').click();
- assert.equal(await page.locator('.workout-heading h2').innerText(),'Legs, arms & abs');
+ assert.equal(await page.locator('#workout-title').innerText(),'Legs, arms & abs');
  assert.equal(await page.locator('[data-lift]').count(),6);
  await page.locator('[data-gym="4"]').click();
- assert.match(await page.locator('.workout-heading h2').innerText(),/Back & shoulders/);
+ assert.match(await page.locator('#workout-title').innerText(),/Back & shoulders/);
+ await loaded(page,'.lift-thumb');
  await page.screenshot({path:path.join(root,'screenshots/gym-routine.png')});
  const calendar=page.getByRole('button',{name:'Open in calendar'});
  const workoutDate=await calendar.getAttribute('data-log-workout');
  await page.getByRole('button',{name:'Mark workout done',exact:true}).click();
  await calendar.click();
- assert.equal(await page.locator('[data-date="'+workoutDate+'"]').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('.cal-day[data-date="'+workoutDate+'"]').getAttribute('aria-pressed'),'true');
  assert.equal(await page.getByRole('button',{name:'Mark workout done',exact:true}).getAttribute('aria-pressed'),'true');
  assert.equal(await page.locator('.tracker-item').count(),4);
  await page.getByRole('button',{name:'Mark breakfast missed',exact:true}).click();
  await page.getByRole('button',{name:'View workout',exact:true}).click();
- assert.match(await page.locator('.workout-heading h2').innerText(),/Back & shoulders/);
+ assert.match(await page.locator('#workout-title').innerText(),/Back & shoulders/);
 
- await page.getByRole('link',{name:'Supplements',exact:true}).click();
+ await page.locator('#nav').getByRole('link',{name:'Supplements',exact:true}).click();
  await page.getByRole('heading',{name:'Supplements',exact:true}).waitFor();
- await page.getByRole('link',{name:'Settings',exact:true}).click();
+ await page.locator('#nav').getByRole('link',{name:'Settings',exact:true}).click();
  await page.getByLabel('Weight in kg').fill('72.5');
  await page.getByLabel('Height in cm').fill('170');
  await page.getByRole('button',{name:'Save profile'}).click();
@@ -165,10 +231,10 @@ async function walkThrough(page){
  await labels.locator('[name="paneer-2"]').fill('18');
  await labels.getByRole('button',{name:'Save label values'}).click();
  assert.match(await page.locator('#label-status').innerText(),/saved/);
- await page.getByRole('link',{name:'Meals',exact:true}).click();
+ await page.locator('#nav').getByRole('link',{name:'Meals',exact:true}).click();
  await page.getByRole('button',{name:'Week 1',exact:true}).click();
  await page.getByRole('button',{name:'Mon',exact:true}).click();
- assert.match(await page.locator('.daily-meals').innerText(),/781 kcal/);
+ assert.match(await page.locator('.carousel').innerText(),/781 kcal/);
  await page.locator('#nav').getByRole('link',{name:'Settings',exact:true}).click();
  await page.getByRole('button',{name:'Use generic values'}).click();
  assert.equal(await page.locator('[name="paneer-1"]').inputValue(),'');
@@ -176,31 +242,37 @@ async function walkThrough(page){
  const backup=JSON.parse(fs.readFileSync(await download.path(),'utf8'));
  assert.equal(backup.app,'pulse-and-plates');
  assert.equal(JSON.parse(backup.data['ff-profile']).weight,72.5);
+ assert.deepEqual(JSON.parse(backup.data['ff-ready-breakfasts']),{'0:0':'edamamedahi'});
  await page.locator('#import-file').setInputFiles({name:'notes.json',mimeType:'application/json',buffer:Buffer.from('{"hello":1}')});
  await page.waitForFunction(()=>/Choose a valid Pulse/.test(document.querySelector('#backup-status').textContent));
  assert.deepEqual(errors,[]);
  const stored=await page.evaluate(()=>Object.fromEntries(
-  ['ff-anchor','ff-log','ff-groceries','ff-profile','ff-ready-breakfasts','ff-workout-sets'].map(key=>[key,localStorage.getItem(key)])
+  ['ff-anchor','ff-log','ff-groceries','ff-profile','ff-ready-breakfasts','ff-workout-sets'].map(key=>[key,localStorage.getItem(key)]).filter(([,value])=>value!==null)
  ));
  return {workoutDate,stored};
 }
 
-// Today: progress meters, task toggles, the check-in, tiles and chart tooltips on a 390 px screen.
+// Today: rings, task toggles, the check-in, tiles and chart tooltips on a 390 px screen.
 async function todayFlow(browser){
- const page=await browser.newPage({viewport:{width:390,height:844},locale:'en-US'});
+ const page=await open(browser,{viewport:{width:390,height:844}});
  page.setDefaultTimeout(7000);
  const errors=await load(page,'#today');
- const meals=page.getByRole('progressbar',{name:'Meals',exact:true});
- assert.equal(await meals.getAttribute('aria-valuetext'),'0 of 3');
+ const ring=key=>page.locator('.ring-legend .ring-'+key+' strong');
+ assert.equal(await page.locator('.ring-legend li').count(),3);
+ assert.match(await ring('calories').innerText(),/^0 of [\d,]+ kcal$/);
+ assert.match(await ring('protein').innerText(),/^0 of \d+ g$/);
  const breakfast=page.getByRole('button',{name:'Breakfast done',exact:true});
  assert.equal(await breakfast.getAttribute('aria-pressed'),'false');
  await breakfast.click();
  assert.equal(await page.getByRole('button',{name:'Breakfast done',exact:true}).getAttribute('aria-pressed'),'true');
- assert.equal(await meals.getAttribute('aria-valuetext'),'1 of 3');
+ assert.match(await ring('calories').innerText(),/^[1-9][\d,]* of [\d,]+ kcal$/);
+ assert.match(await ring('protein').innerText(),/^[1-9]\d* of \d+ g$/);
  assert.equal(await page.evaluate(()=>document.activeElement.dataset.todayTask),'0');
+ assert.equal(await page.locator('.week-strip .strip-day').count(),7);
+ assert.equal(await page.locator('.week-strip [aria-current="date"]').count(),1);
  const checkin=page.locator('#checkin');
  assert.match(await checkin.locator('summary').first().innerText(),/Not logged yet/);
- assert.equal(await page.locator('.tile').count(),4);
+ assert.equal(await page.locator('.tile').count(),6);
  assert.equal(await page.locator('.chart').count(),0);
  await checkin.locator('summary').first().click();
  await checkin.getByLabel('Top (systolic)').fill('118');
@@ -214,7 +286,6 @@ async function todayFlow(browser){
  assert.match(await checkin.locator('summary').first().innerText(),/70\.2 kg · 118\/76 mm Hg · 30 min active/);
  assert.match(await page.locator('.tile',{hasText:'Blood pressure'}).innerText(),/118\/76/);
  assert.match(await page.locator('.tile',{hasText:'Weight'}).first().innerText(),/70\.2 kg/);
- assert.equal(await page.getByRole('progressbar',{name:'Active this week'}).getAttribute('aria-valuetext'),'30 of 150 min');
  // A folded check-in opens when a tile asks for one of its fields.
  await checkin.locator('summary').first().click();
  assert.equal(await checkin.getByLabel('Weight (kg)').isVisible(),false);
@@ -222,18 +293,27 @@ async function todayFlow(browser){
  assert.equal(await page.evaluate(()=>document.activeElement.name),'weight');
  await page.locator('.tile',{hasText:'Blood pressure'}).click();
  assert.equal(await page.evaluate(()=>document.activeElement.name),'systolic');
+ // Pasted Health text fills the steps and heart tiles.
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{readText:async()=>'Steps: 9,412\nExercise minutes: 34\nResting heart rate: 61'}}));
+ await page.locator('.tile',{hasText:'Steps'}).click();
+ await page.waitForFunction(()=>/9,412/.test(document.querySelector('main').textContent));
+ assert.match(await page.locator('.tile',{hasText:'Resting heart rate'}).innerText(),/61 bpm/);
  // Charts live on Progress and answer both pointer and keyboard, with a table view.
  await page.locator('#tabbar').getByRole('link',{name:'Progress',exact:true}).click();
  await page.locator('.segments [aria-current]').filter({hasText:'Trends'}).waitFor();
- const weight=page.locator('.chart-plot').first();
+ const weight=page.locator('.chart-plot[aria-label^="Weight"]');
  await weight.scrollIntoViewIfNeeded();
  await weight.hover();
  await page.locator('.chart-plot.active .chart-tip').waitFor({state:'visible'});
  assert.match(await weight.locator('.chart-tip').innerText(),/70\.2 kg/);
- await page.locator('.chart-plot').nth(1).focus();
- assert.match(await page.locator('.chart-plot').nth(1).locator('.chart-tip').innerText(),/118 mm Hg\s+Top[\s\S]*76 mm Hg\s+Bottom/);
- await page.locator('.chart-data summary').first().click();
- assert.match(await page.locator('.chart-data table').first().innerText(),/70\.2/);
+ const pressure=page.locator('.chart-plot[aria-label^="Blood pressure"]');
+ await pressure.focus();
+ assert.match(await pressure.locator('.chart-tip').innerText(),/118 mm Hg\s+Top[\s\S]*76 mm Hg\s+Bottom/);
+ const weightFigure=page.locator('figure.chart',{has:weight});
+ await weightFigure.locator('.chart-data summary').click();
+ assert.match(await weightFigure.locator('.chart-data table').innerText(),/70\.2/);
+ assert.match(await page.locator('.chart-plot[aria-label^="Active minutes"]').getAttribute('aria-label'),/This week so far: 34 of 150 minutes/);
+ assert.equal(await page.locator('.heatmap').count(),1);
  assert.match(await page.locator('[aria-labelledby="measurement-title"]').innerText(),/No waist, chest or arm measurements/);
  await page.locator('.segments').getByRole('link',{name:'Calendar',exact:true}).click();
  await page.locator('.calendar').waitFor();
@@ -242,7 +322,7 @@ async function todayFlow(browser){
  const yesterday=await page.evaluate(()=>dateKey(offset(dateFrom(today),-1)));
  await page.locator('.tile',{hasText:'Calories'}).click();
  await page.locator('.calendar').waitFor();
- assert.equal(await page.locator('[data-date="'+yesterday+'"]').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('.cal-day[data-date="'+yesterday+'"]').getAttribute('aria-pressed'),'true');
  await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
  await page.locator('.tile',{hasText:'Meal streak'}).click();
  await page.locator('.calendar').waitFor();
@@ -251,8 +331,8 @@ async function todayFlow(browser){
  await page.getByRole('heading',{name:'Gym',exact:true}).waitFor();
  assert.equal(await page.locator('[data-gym][aria-pressed="true"]').getAttribute('data-gym'),await page.evaluate(()=>String(dayOf(dateFrom(today)))));
  await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
- await page.locator('.targets-card').waitFor();
- assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await page.locator('.rings-card').waitFor();
+ assert.equal(await fits(page),true);
  await page.locator('#tabbar').getByRole('link',{name:'Gym',exact:true}).click();
  await page.locator('[data-bp-check]').waitFor();
  assert.match(await page.locator('[data-bp-check]').innerText(),/118\/76 mm Hg/);
@@ -277,14 +357,14 @@ function sampleRecords(){
 }
 // Ask Claude: Share and Copy hand plain text to the share sheet or clipboard and make no network requests.
 async function askFlow(browser){
- const page=await browser.newPage({viewport:{width:320,height:700},locale:'en-US'});
+ const page=await open(browser,{viewport:{width:320,height:700}});
  page.setDefaultTimeout(7000);
  await page.clock.setFixedTime(new Date(2026,11,7,8,30));
  const requests=[];
- page.on('request',request=>{if(!/^(data|about|blob):/.test(request.url()))requests.push(request.url())});
+ page.on('request',request=>{if(!/^(data|about|blob):/.test(request.url())&&!request.url().startsWith(site))requests.push(request.url())});
  const errors=await load(page,'#ask',sampleRecords());
  await page.getByRole('heading',{name:'Ask Claude',exact:true}).waitFor();
- assert.equal(await page.locator('#tabbar [aria-current]').innerText(),'More');
+ assert.equal(await page.locator('#tabbar [aria-current]').count(),0);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.equal(await page.getByRole('link',{name:'Open Claude',exact:true}).getAttribute('href'),'https://claude.ai/new');
  assert.equal(await page.getByRole('link',{name:'Open Claude Code',exact:true}).getAttribute('href'),'https://claude.ai/code');
@@ -336,60 +416,84 @@ async function askFlow(browser){
  await page.getByRole('button',{name:'Share request'}).click();
  await status('#change-status','Request shared.');
  assert.match(await page.evaluate(()=>window.shared.at(-1).text),/^Please update the Pulse & Plates app/);
- // The More page links here.
- await page.locator('#tabbar').getByRole('link',{name:'More',exact:true}).click();
- await page.getByRole('link',{name:/^Ask Claude/}).click();
+ // The profile menu links here.
+ await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
+ await page.getByRole('button',{name:/^Profile, supplements/}).click();
+ const menu=page.getByRole('dialog',{name:'My profile'});
+ await menu.getByRole('link',{name:/^Ask Claude/}).click();
  await page.getByRole('heading',{name:'Ask Claude',exact:true}).waitFor();
+ await menu.waitFor({state:'hidden'});
  assert.deepEqual(requests,[]);
  assert.deepEqual(errors,[]);
  await page.close();
 }
 async function screenshots(browser){
  for(const colorScheme of ['light','dark']){
-  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,locale:'en-US',colorScheme});
+  const page=await open(browser,{viewport:{width:390,height:844},deviceScaleFactor:2,colorScheme});
   await page.clock.setFixedTime(new Date(2026,11,7,8,30));
   const errors=await load(page,'#today',sampleRecords());
   await page.screenshot({path:path.join(root,'screenshots/today'+(colorScheme==='dark'?'-dark':'')+'.png'),animations:'disabled'});
+  if(colorScheme==='dark'){
+   await page.locator('#tabbar').getByRole('link',{name:'Meals',exact:true}).click();
+   await loaded(page,'.carousel img.meal-photo');
+   await page.locator('.view-head').evaluate(element=>scrollTo(0,element.getBoundingClientRect().top+scrollY-16));
+   await page.screenshot({path:path.join(root,'screenshots/meal-cards.png'),animations:'disabled'});
+   await page.locator('#tabbar').getByRole('link',{name:'Gym',exact:true}).click();
+   await page.getByRole('button',{name:'Start Focus Mode'}).click();
+   await loaded(page,'#focus img');
+   await page.screenshot({path:path.join(root,'screenshots/focus-mode.png'),animations:'disabled'});
+  }
   assert.deepEqual(errors,[]);
   await page.close();
  }
 }
 
 async function main(){
+ const server=await serve();
+ site='http://127.0.0.1:'+server.address().port+'/';
  const browser=await chromium.launch({
   executablePath:process.env.PULSE_PLATES_CHROMIUM||'/usr/bin/chromium',
-  headless:true,args:['--disable-crashpad-for-testing']
+  headless:true
  });
  try{
-  const desktop=await browser.newPage({viewport:{width:1280,height:1050},locale:'en-US'});
+  const desktop=await open(browser,{viewport:{width:1280,height:1050}});
   desktop.setDefaultTimeout(7000);
   const {workoutDate,stored}=await walkThrough(desktop);
 
-  const mobile=await browser.newPage({viewport:{width:390,height:844},locale:'en-US'});
+  const mobile=await open(browser,{viewport:{width:390,height:844}});
   mobile.setDefaultTimeout(7000);
   const errors=await load(mobile,'#tracker',stored);
-  await mobile.locator('[data-date="'+workoutDate+'"]').click();
+  await mobile.locator('.cal-day[data-date="'+workoutDate+'"]').click();
   assert.equal(await mobile.getByRole('button',{name:'Mark breakfast missed'}).getAttribute('aria-pressed'),'true');
   assert.equal(await mobile.getByRole('button',{name:'Mark workout done'}).getAttribute('aria-pressed'),'true');
-  assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.equal(await fits(mobile),true);
   await mobile.getByRole('button',{name:'View workout',exact:true}).click();
   await mobile.locator('[data-gym="0"]').click();
   assert.match(await mobile.locator('[data-lift="press"] .set-history').innerText(),/10 reps · 12.5 kg/);
-  assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.equal(await fits(mobile),true);
+  // The breakfast swap carried over in the records.
+  await mobile.locator('#tabbar').getByRole('link',{name:'Meals',exact:true}).click();
+  await mobile.getByRole('button',{name:'Week 1',exact:true}).click();
+  await mobile.getByRole('button',{name:'Mon',exact:true}).click();
+  assert.match(await mobile.locator('.carousel .meal-card').first().innerText(),/Roasted edamame & mint dahi/);
+  assert.equal(await fits(mobile),true);
   assert.deepEqual(errors,[]);
-  await mobile.locator('#tabbar').getByRole('link',{name:'More',exact:true}).click();
-  await mobile.getByRole('heading',{name:'More',exact:true}).waitFor();
-  assert.equal(await mobile.locator('#tabbar [aria-current]').innerText(),'More');
-  await mobile.getByRole('link',{name:/^Settings/}).click();
+  // Supplements, Ask Claude and Settings sit in the profile menu on phones.
+  await mobile.getByRole('button',{name:/^Profile, supplements/}).click();
+  const menu=mobile.getByRole('dialog',{name:'My profile'});
+  assert.match(await menu.innerText(),/72\.5 kg · 170 cm/);
+  await menu.getByRole('link',{name:/^Settings/}).click();
   await mobile.getByRole('heading',{name:'Settings',exact:true}).waitFor();
-  assert.equal(await mobile.locator('#tabbar [aria-current]').innerText(),'More');
-  assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await menu.waitFor({state:'hidden'});
+  assert.equal(await mobile.locator('#tabbar [aria-current]').count(),0);
+  assert.equal(await fits(mobile),true);
   await todayFlow(browser);
   await askFlow(browser);
   await screenshots(browser);
-  console.log('PASS: Chromium Today progress meters, task toggles, check-in, chart readouts, tab bar navigation, meal swaps and add-ons, recipes, groceries, schedule, interactive 3D models, exercise images, set logging, rest timer, calendar navigation, profile, label values, backup export, Ask Claude share and copy, and 320–390 px layouts.');
+  console.log('PASS: Chromium Today rings, week strip, task toggles, check-in, Health paste, chart readouts, heatmap, four-tab bar and profile menu, meal cards with photos, flip, breakfast and lunch swap sheets, cook mode, list view, add-ons, recipes, groceries with pantry, schedule, live 3D figures and posters, set logging, rest timer, calendar navigation, profile, label values, backup export, Ask Claude share and copy, and 320–1280 px layouts.');
  }finally{
   await browser.close();
+  server.close();
  }
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

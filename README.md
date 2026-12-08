@@ -2,35 +2,84 @@
 
 Pulse & Plates is a vegetarian meal prep and strength training app for people who enjoy Indian food and want a practical weekly routine. Plan your meals, scale recipes, check off groceries, and track what you did each day.
 
-Five tabs keep each screen short: **Today**, **Meals** (Plan, Recipes and Groceries), **Gym**, **Progress** (Trends and Calendar) and **More** (Ask Claude, Supplements and Settings). How-to notes, portion details and longer guides stay folded until you open them.
+Four tabs keep each screen short: **Today**, **Meals** (Plan, Recipes and Groceries), **Gym** and **Progress** (Trends and Calendar). Supplements, Ask Claude and Settings open from the profile button at the top of every page. The app is dark first, follows your device's light or dark setting, and uses system fonts, so every screen works offline. How-to notes, portion details and longer guides stay folded until you open them.
 
 <p>
-  <img src="screenshots/today.png" alt="Today dashboard with meals, protein and activity progress in light mode" width="300">
-  <img src="screenshots/today-dark.png" alt="Today view in dark mode" width="300">
+  <img src="screenshots/today-dark.png" alt="Today in dark mode with calorie, workout and protein rings, the week strip and today's plan" width="250">
+  <img src="screenshots/meal-cards.png" alt="Meal plan cards with a photo, swap and cook buttons" width="250">
+  <img src="screenshots/focus-mode.png" alt="Focus Mode with the exercise figure, warm-up, steppers and a large save button" width="250">
 </p>
 
 ## What you can do
 
-- Open **Today** to check off meals, add-ons and workouts. See estimated protein from checked items and count active minutes from your check-ins.
-- Log weight, waist, chest and both upper arms in a check-in. **Progress** compares measurements over 4 or 12 weeks and shows each lift's working sets, reps, best logged set and load × reps.
-- See a progression hint based on your recent working sets. Add reps first, then use the smallest load step after two sessions with at least two top-of-range sets at the same load. The load field starts with your last weight.
-- Rotate four high-protein vegetarian menus with one ready-to-eat meal and two cooked meals each day. Swap breakfast to update the day's nutrition totals and the grocery list.
-- Choose a goal in **Settings**. **Hold weight steady** keeps the full portions and lets you add a measured top-up of nuts, fruit or milk. **Lean out** trims the cooked quinoa, rice and oil, adds a jeera dahi protein bowl, raises the protein target to about 1.9 g per kg, and aims for about 500 kcal below your recent daily burn, which is roughly 0.5 kg a week.
+### Today
+
+- See three rings: calories eaten against your target, today's workout sets (or 30 minutes of movement on a rest day), and protein against your goal.
+- Check off meals, add-ons and the workout. A week strip marks days with every meal done or a workout logged.
+- Get a protein tip when the meals left today won't reach your goal.
+- Read tiles for weight, blood pressure, calories, meal streak, steps and resting heart rate. A weekly check-in sums up last week and suggests one thing to change.
+- Get a reminder to save a backup when you haven't for a week.
+
+### Meals
+
+- Swipe through photo cards for each meal. Tap a card to flip it for the ingredients and method. **Swap** opens a sheet of alternatives and **Cook** opens cook mode. Switch to **List** for a compact view.
+- Compare the day's plan with your calorie target. With **Auto trim** on, a day more than 150 kcal over target halves the quinoa, rice and oil at lunch and dinner. If the day is still over, the almond, walnut & cashew dahi becomes roasted edamame dahi. Each change is listed with the calories it saves.
+- Cook mode keeps the screen on, ticks off ingredients, runs a timer for any step that names minutes, and says when to eat batch-cooked portions by.
+- Rotate four high-protein vegetarian menus with one ready-to-eat meal and two cooked meals each day. Swaps update the totals and the grocery list.
+- Groceries follow your swaps, add-ons and trimmed days. Items are grouped by aisle, **Have at home** moves an item out of the list, and **Share list** sends it as plain text.
 - Replace the generic dahi, paneer, tofu, milk and roasted edamame values with the ones on your own labels.
-- Log calories eaten and your total daily burn on the Progress calendar. Compare completed days and see which add-on brings a planned day closest to your goal's calorie target. Use your weight trend to guide portion changes.
-- Cook with ordinary ingredients, make thick dahi in a yogurt strainer, and crisp tofu in an air fryer or stir-fry.
-- Tap **Start today** on Today, or **Start week 1 today** in Settings, to begin the program on your device’s date. The program is ongoing: the week count keeps going and prompts a progress review every 12 weeks. If you start on a Tuesday and haven’t logged Monday’s workout, Upper A moves to that Tuesday and Wednesday keeps its arm sets light.
-- Train three days a week. Monday’s Upper A focuses on chest and arms, adds push-ups and ends with lying leg raises. Wednesday covers legs, arms and abs: two steady leg sets, overhead triceps extensions, cable curls, lateral raises and weighted crunches. Friday’s Upper B starts with assisted pull-ups, focuses on back and shoulders and adds rear delt flies. Weeks 1 and 2 use two sets per lift; from week 3 most upper-body lifts use three. If week 1 felt easy, choose **Full sets start: Week 2** in Settings.
-- Build up to pull-ups with an assisted machine or a band. The goal starts at 3–4 reps per set and rises by 1–2 reps each week from your last session. At 10 reps on every set, use less assistance and start again at 3–4. Log the assistance in the load field; Progress shows less assistance as the stronger set. Do push-ups on a bench until 15 clean reps feel steady, then lower the support.
-- Record reps and load for each lift and time your rest between sets. Open **How to do it** on a lift to play, scrub and rotate a 3D movement preview and see illustrated form references. The rest timer shows a ring, can add 15 seconds and chimes when rest ends.
+
+### Calorie target
+
+- Log calories eaten and total daily burn on the Progress calendar.
+- With 14 or more days of logged intake and weigh-ins spread over at least 14 days in the last 3 weeks, your burn is estimated from your weight trend. Before that, it uses the average burn from your wrist device.
+- **Hold weight steady** aims for about your estimated burn. **Lean out** aims 500 kcal below it, eases to 250 kcal below if you lose more than 1% of your weight a week, and never suggests less than 1,500 kcal. Lean out also trims grain and oil, adds a jeera dahi protein bowl and raises protein to about 1.9 g per kg.
+
+### Gym
+
+- Train three days a week: Upper A (chest and arms), Legs, arms & abs, and Upper B (back and shoulders), with walks on the other days. Weeks 1 and 2 use two sets per lift; from week 3 most upper-body lifts use three. Every sixth week is a light week with two sets at your working weight.
+- Legs move to three sets from week 5, unless a blood pressure reading in the last two weeks was 140/90 or higher or a week-4 leg set fell below 8 reps.
+- Tap the play button to start **Focus Mode**: one exercise per screen, large steppers, and a big save button. Supersets alternate without rest. The rest timer starts after each save, and a summary lists your sets and new bests.
+- Follow double progression. When every set reaches the top of the rep range in two sessions in a row, the app suggests the smallest load step for your equipment. Two sessions with a set below the range suggest dropping about 10%. Set your dumbbell, machine and cable steps in Settings.
+- See warm-up sets for the first push and pull lift of the day, a **New best** badge from your estimated one-rep max, and a list of personal bests on Progress.
+- Swap an exercise for one that trains the same muscles with other equipment.
+- Choose machine, band or slow-lowering pull-ups. Only machine sets count toward your assistance records. Push-ups start on a bench until 15 clean reps feel steady.
+- Open **How to do it** to see a start and end figure with the worked muscles in colour. Tap **Play rep** or **Turn**, or drag, to move the live 3D figure. The app draws the figures itself.
+- Skip lifting when your logged blood pressure is above 160/100, and skip all exercise above 180/110. Above 180/120 the app shows the recheck and emergency guidance.
+
+### Progress and Health
+
+- Compare weight, blood pressure, active minutes and measurements over 4 or 12 weeks. A heatmap shows the last 12 weeks of meals and workouts. Charts answer pointer and keyboard and include a table view.
+- Paste steps, exercise minutes and resting heart rate from an iPhone Shortcut. See [Health shortcut](#health-shortcut).
 - Read about optional creatine and ways to cover nutrients in a vegetarian diet, with links to NIH guidance.
-- Open the matching workout from a date on the calendar. Your profile, meal swaps, grocery checks, set logs, and calendar entries stay in your browser or installed web app. Save a backup file from Settings and restore it on another device or browser.
-- Open **Ask Claude** from More to share a summary of your recent records with the Claude app you already use. Preview the summary first, choose 7, 14 or 28 days, then share it or copy it. You can also write a change request for Claude Code to make in this repository. Nothing leaves your device until you tap **Share** or **Copy**, and the app uses no API key.
-- Use it like an iPhone app: a floating tab bar, light and dark appearance that follows your device, and system fonts instead of downloaded ones, so every screen works offline.
+
+### Your records
+
+- Your profile, swaps, groceries, sets, check-ins and calendar stay in your browser or installed web app. Save a backup file from Settings and restore it on another device.
+- Open **Ask Claude** from the profile menu to share a summary of your recent records with the Claude app you already use, or write a change request for Claude Code. Nothing leaves your device until you tap **Share** or **Copy**, and the app uses no API key.
+- Tap **Start week 1 today** on Today or in Settings to begin the program on your device's date. If you start on a Tuesday and haven't logged Monday's workout, Upper A moves to that Tuesday.
 
 ![Pulse & Plates meal plan on desktop](screenshots/meal-plan.png)
 
-![Upper-body gym routine with sets and exercise form](screenshots/gym-routine.png)
+![Upper-body gym routine with sets and exercise figures](screenshots/gym-routine.png)
+
+<p>
+  <img src="screenshots/today.png" alt="Today in light mode" width="300">
+</p>
+
+## Health shortcut
+
+The app can't read Apple Health directly. A shortcut copies today's numbers, and you paste them on Today.
+
+1. Open the **Shortcuts** app and tap **+**. Name it **Pulse Health**.
+2. Add **Find Health Samples**. Set Type to **Steps** and Start Date to **is today**. Add **Calculate Statistics** and choose **Sum**.
+3. Add another **Find Health Samples** for **Exercise Minutes** (Apple Exercise Time) today, then **Calculate Statistics** with **Sum**.
+4. Add **Find Health Samples** for **Resting Heart Rate**, sorted by Start Date, latest first, limit 1.
+5. Add a **Text** action with three lines: `Steps: [first Statistics]`, `Exercise: [second Statistics]` and `Resting HR: [Health Samples]`.
+6. Add **Copy to Clipboard**. Run the shortcut once and allow Health access.
+7. Run it each evening, then tap **Paste** on the Health card or the Steps tile. If Safari blocks the clipboard, paste the text into the box under **Set up the iPhone Health shortcut**.
+
+Exercise minutes replace that day's active minutes in your check-in. Nothing leaves your iPhone.
 
 ## Install on iPhone
 
@@ -45,9 +94,16 @@ Recipe contributions, exercise descriptions, accessibility fixes, and iPhone tes
 The static app lives in `docs/`. Run `python3 -m http.server 3000 --directory docs` from the repository root and open `http://localhost:3000` for local development. GitHub Pages can publish `main` from `/docs` directly.
 
 - Add recipes and update weekly rotations in `docs/data.js`. Include ingredient quantities, cooking steps, and serving information.
-- Add exercise methods and weekly schedules in `docs/training.js`. Keep 3D movement previews in `docs/motion.js` and check the exercise cards and dated calendar entry together.
-- When you change an offline asset, bump `version` in `docs/sw.js` and the matching `?v=` query strings in `docs/index.html`. `node qa/check.cjs` fails if they differ.
+- Add exercise methods and weekly schedules in `docs/training.js`. The 3D figures, their muscle colours and the poster renderer live in `docs/figure.js`. Check the lift card, Focus Mode and the dated calendar entry together.
+- When you change an offline asset, bump `version` in `docs/sw.js` and the matching `?v=` query strings in `docs/index.html`, and list any new file in the service worker. `node qa/check.cjs` fails if they differ.
+- Keep sample data generic. Never put personal measurements, health details, photos or names in code, tests or screenshots.
 
-The 3D previews illustrate each movement path. The exercise cards link to form guides and include separate credited reference images. [Exercise image credits](docs/assets/exercises/CREDITS.md)
+## Credits
 
-Run `node qa/check.cjs` for the content and app-flow checks. `node qa/browser.cjs` repeats the interactions in Chromium, and `node qa/pages.cjs` serves `docs/` at the GitHub Pages path to check the service worker, offline use and backup restore. `node qa/upgrade.cjs` installs the build from `origin/main`, saves records with it, then deploys your working tree at the same address and checks that every record survives. See [QA notes](qa/results.md) for browser coverage and the iPhone acceptance steps.
+The exercise figures and their two-frame posters are drawn by the app's own renderer in `docs/figure.js`. No third-party exercise images are used.
+
+Meal photos show similar dishes from Wikimedia Commons, not the exact recipes. Each card's back and each recipe credit the author and licence. [Meal photo credits](docs/assets/meals/CREDITS.md)
+
+## Tests
+
+Run `node qa/check.cjs` for the content and app-flow checks. `node qa/browser.cjs` repeats the interactions in Chromium and refreshes the screenshots, and `node qa/pages.cjs` serves `docs/` at the GitHub Pages path to check the service worker, offline use and backup restore. `node qa/upgrade.cjs` installs the build from `origin/main`, saves records with it, then deploys your working tree at the same address and checks that every record survives. See [QA notes](qa/results.md) for browser coverage and the iPhone acceptance steps.

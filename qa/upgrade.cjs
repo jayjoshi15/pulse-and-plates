@@ -96,14 +96,18 @@ async function main() {
   assert.match(await press.locator('.set-history').innerText(), /11 reps · 15 kg/);
   assert.match(await page.locator('[data-program-week]').innerText(), /Program week 2 · /);
   await page.goto(root);
-  await page.locator('.targets-card').waitFor();
-  await page.getByRole('link',{name:'View progress',exact:true}).click();
+  await page.locator('.rings-card').waitFor();
+  await page.getByRole('link',{name:'Progress',exact:true}).first().click();
+  await page.locator('[data-measure="waist"]').waitFor();
   assert.match(await page.locator('[data-measure="waist"]').innerText(),/81\.5 cm/);
   await page.goto(root);
 
   await context.setOffline(true);
   await page.reload();
-  await page.locator('.targets-card').waitFor();
+  await page.locator('.rings-card').waitFor();
+  await page.goto(root + '#plan');
+  await page.locator('.meal-card img.meal-photo').first().waitFor();
+  assert.ok(await page.locator('.meal-card img.meal-photo').first().evaluate(img => img.complete && img.naturalWidth > 0), 'Meal photos open offline');
   await context.setOffline(false);
   assert.deepEqual(errors, []);
   console.log('PASS: upgraded from ' + base + ' (' + oldCaches.map(name => name.split(':').pop()).join(', ') + ') to cache ' + version + ' with every record unchanged, legacy calendar marks, label values, add-on, set history and program week intact, and an offline reopen.');

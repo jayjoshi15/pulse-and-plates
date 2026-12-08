@@ -39,13 +39,15 @@ async function main() {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
 
-  // Fresh load opens Today with three base meals, the workout, three meters and the tab bar.
+  // Fresh load opens Today with three base meals, the workout, three rings and the four-tab bar.
   await page.goto(root);
   await page.locator('h1').waitFor();
   assert.match(await page.locator('h1').innerText(), /Good afternoon/);
   assert.equal(await page.locator('.task').count(), 4);
-  assert.equal(await page.getByRole('progressbar').count(), 3);
-  assert.equal(await page.locator('#tabbar a').count(), 5);
+  assert.equal(await page.locator('.rings-card .ring-legend li').count(), 3);
+  assert.equal(await page.locator('.week-strip .strip-day').count(), 7);
+  assert.equal(await page.locator('.week-strip [aria-current="date"]').getAttribute('data-open-date'), '2026-12-07');
+  assert.equal(await page.locator('#tabbar a').count(), 4);
   assert.equal(await page.locator('#tabbar a[aria-current]').innerText(), 'Today');
 
   // Service worker: registered under the project path, controls the page after a reload, and caches this version.
@@ -74,7 +76,7 @@ async function main() {
   await page.getByRole('button', {name: 'Mark lunch missed', exact: true}).click();
 
   // Record a completed day, then keep the partial current day out of the average.
-  await page.locator('[data-date="2026-12-06"]').click();
+  await page.locator('.cal-day[data-date="2026-12-06"]').click();
   const eaten = page.getByLabel('Calories eaten (kcal)', {exact: true});
   const burned = page.getByLabel('Total calories burned (kcal)', {exact: true});
   const saveCalories = page.getByRole('button', {name: 'Save calories', exact: true});
@@ -85,7 +87,7 @@ async function main() {
   assert.match(await page.locator('#calorie-result').innerText(), /100 kcal below/);
   await saveCalories.click();
   assert.match(await page.locator('.calorie-week').innerText(), /1 of the last 7 completed days/);
-  await page.locator('[data-date="2026-12-07"]').click();
+  await page.locator('.cal-day[data-date="2026-12-07"]').click();
   await burned.fill('1000');
   await saveCalories.click();
   assert.match(await page.locator('#calorie-result').innerText(), /Enter both totals/);
@@ -94,10 +96,10 @@ async function main() {
   await page.getByRole('button', {name: 'Week 1', exact: true}).click();
   await page.getByRole('button', {name: 'Mon', exact: true}).click();
   await page.getByText('Portions and calories', {exact: true}).click();
-  assert.match(await page.locator('[data-plan-calories]').innerText(), /242 kcal below estimated burn/);
+  assert.match(await page.locator('[data-plan-calories]').innerText(), /This plan has 1,958 kcal\. That is 242 kcal below the target\./);
   await page.getByLabel('Daily add-on', {exact: true}).selectOption('nuts');
   assert.equal(await page.locator('#portions').getAttribute('open'), '');
-  assert.match(await page.locator('[data-plan-calories]').innerText(), /This plan has 2,199 kcal\. 1 kcal below/);
+  assert.match(await page.locator('[data-plan-calories]').innerText(), /This plan has 2,199 kcal\. That matches the target\./);
   await page.getByLabel('Daily add-on', {exact: true}).selectOption('none');
 
   // A check-in saved on Today persists, appears on the calendar date and in the trends.
@@ -118,24 +120,27 @@ async function main() {
   await page.reload();
   assert.equal(await page.locator('#checkin').getByLabel('Weight (kg)').inputValue(), '70.4');
   assert.match(await page.locator('#checkin summary').first().innerText(), /70\.4 kg · 121\/79 mm Hg/);
-  await page.getByRole('link', {name:'View progress', exact:true}).click();
+  await page.locator('#tabbar a[href="#progress"]').click();
   assert.match(await page.locator('.chart-plot[aria-label^="Blood pressure"]').getAttribute('aria-label'), /Top 121, Bottom 79 mm Hg/);
   await page.locator('[data-measure="chest"]').click();
   assert.match(await page.locator('[data-measure="chest"]').innerText(), /94\.5 cm/);
   assert.match(await page.locator('.chart-plot[aria-label^="Chest"]').getAttribute('aria-label'), /Chest 94\.5 cm/);
   await page.getByLabel('Time range').selectOption('28');
-  assert.match(await page.locator('.chart-plot').first().getAttribute('aria-label'), /last 4 weeks/);
+  assert.match(await page.locator('.chart-plot[aria-label^="Blood pressure"]').getAttribute('aria-label'), /in the last 4 weeks/);
   const history=page.locator('[aria-labelledby="lift-history-title"]');
   await page.setViewportSize({width:320,height:760});
-  await history.locator('.chart-data summary').last().click();
-  assert.match(await history.locator('table').last().innerText(), /14\.0 kg × 9\s+126\.0/);
+  const liftData = history.locator('.chart-data').filter({has: page.locator('th', {hasText: 'kg × reps'})}).last();
+  await liftData.locator('summary').click();
+  assert.match(await liftData.locator('table').innerText(), /14\.0 kg × 9\s+126\.0/);
+  await history.locator('#bests summary').click();
+  assert.match(await history.locator('#bests table').innerText(), /Flat dumbbell chest press\s+9 reps · 14 kg\s+Dec 7/);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('button', {name:'Log measurements', exact:true}).click();
   await page.waitForFunction(() => document.activeElement.name==='chest');
   await page.goto(root + '#tracker');
-  await page.locator('[data-date="2026-12-07"]').click();
-  assert.match(await page.locator('[data-date="2026-12-07"]').getAttribute('aria-label'), /check-in logged/);
+  await page.locator('.cal-day[data-date="2026-12-07"]').click();
+  assert.match(await page.locator('.cal-day[data-date="2026-12-07"]').getAttribute('aria-label'), /check-in logged/);
   assert.equal(await page.locator('[data-checkin="2026-12-07"]').getByLabel('Top (systolic)').inputValue(), '121');
 
   await page.goto(root + '#settings');
@@ -148,18 +153,18 @@ async function main() {
   assert.deepEqual(JSON.parse(backup.data['ff-calories'])['2026-12-06'], {intake:2100,burn:2200});
   assert.deepEqual(JSON.parse(backup.data['ff-checkin'])['2026-12-07'], {weight:70.4,chest:94.5,leftArm:31,rightArm:31.5,systolic:121,diastolic:79});
 
-  // Offline: the app shell, scripts and exercise images load from the cache.
+  // Offline: the app shell, scripts, figure posters and meal photos load from the cache.
   await context.setOffline(true);
   await page.goto(root + '#gym');
   await page.reload();
   await page.locator('h1').waitFor();
   await page.locator('[data-gym="4"]').click();
-  for (const lift of await page.locator('[data-lift]').all()) await lift.evaluate(element => { element.open = true; element.querySelector('.how-to').open = true; element.querySelector('.reference-photos').open = true; element.querySelectorAll('img').forEach(img => { img.loading = 'eager'; }); });
-  await page.waitForFunction(() => Array.from(document.querySelectorAll('.exercise-frames img')).every(img => img.complete && img.naturalWidth > 0));
-  assert.equal(await page.locator('.exercise-frames img').count(), 13);
-  // Every new exercise image is served from the offline cache.
-  const offlineImages = await page.evaluate(async () => Promise.all(['overhead-1','cableCurl-1','cableCurl-2','crunch-1','crunch-2','legRaise-1','legRaise-2','rearFly-1','rearFly-2','pushUp-1','pushUp-2','pullUp-1','pullUp-2']
-   .map(name => fetch('assets/exercises/' + name + '.webp').then(response => response.ok, () => false))));
+  for (const lift of await page.locator('[data-lift]').all()) await lift.evaluate(element => { element.open = true; element.querySelector('.how-to').open = true; element.querySelectorAll('img').forEach(img => { img.loading = 'eager'; }); });
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('.figure-stage img')).every(img => img.complete && img.naturalWidth > 0));
+  assert.equal(await page.locator('.figure-stage img').count(), await page.locator('[data-lift]').count());
+  const offlineFiles = ['figures', 'meals'].flatMap(folder => fs.readdirSync(path.join(docs, 'assets', folder)).filter(name => name.endsWith('.webp')).map(name => 'assets/' + folder + '/' + name));
+  const offlineImages = await page.evaluate(async files => Promise.all(files.map(file => fetch(file).then(response => response.ok, () => false))), offlineFiles);
+  assert.equal(offlineFiles.length, 41);
   assert.ok(offlineImages.every(Boolean), JSON.stringify(offlineImages));
   await context.setOffline(false);
 
@@ -224,11 +229,11 @@ async function main() {
   await page.getByRole('button', {name: 'Open in calendar'}).click();
   assert.equal(await page.getByRole('button', {name: 'Mark lunch missed', exact: true}).getAttribute('aria-pressed'), 'true');
   assert.equal(await burned.inputValue(), '1000');
-  await page.locator('[data-date="2026-12-06"]').click();
+  await page.locator('.cal-day[data-date="2026-12-06"]').click();
   assert.equal(await eaten.inputValue(), '2100');
   assert.match(await page.locator('#calorie-result').innerText(), /100 kcal below/);
 
-  await page.locator('[data-date="2026-12-07"]').click();
+  await page.locator('.cal-day[data-date="2026-12-07"]').click();
   assert.equal(await page.locator('[data-checkin="2026-12-07"]').getByLabel('Weight (kg)').inputValue(), '70.4');
   assert.equal(await page.getByLabel('Right upper arm (cm)', {exact:true}).inputValue(), '31.5');
 
@@ -238,9 +243,9 @@ async function main() {
   starter.on('pageerror', error => starterErrors.push(error.message));
   await starter.clock.setFixedTime(new Date('2026-12-08T12:00:00Z'));
   await starter.goto(root);
-  await starter.getByRole('button', {name:'Start today',exact:true}).tap();
+  await starter.getByRole('button', {name:'Start week 1 today',exact:true}).tap();
   assert.match(await starter.locator('[data-program-week]').innerText(), /Program week 1 · Two sets per lift/);
-  assert.match(await starter.locator('.workout-heading').innerText(), /Upper A.*Tuesday, December 8 ·/s);
+  assert.match(await starter.locator('.workout-hero').innerText(), /Tuesday, December 8\s+Upper A · Chest & arms focus\s+50–60 min · 8 exercises/i);
   assert.equal(await starter.locator('[data-lift]').count(), 8);
   assert.match(await starter.locator('[data-lift="pushUp"] summary').first().innerText(), /Push-up\s+2 × 6–15/);
   assert.match(await starter.locator('[data-lift="legRaise"] summary').first().innerText(), /Lying leg raise\s+2 × 8–15/);
@@ -250,7 +255,7 @@ async function main() {
   await firstLift.getByLabel('Load in kg').fill('12');
   await firstLift.getByRole('button', {name:'Save set',exact:true}).click();
   await starter.getByRole('button', {name:'Open in calendar',exact:true}).tap();
-  assert.equal(await starter.locator('[data-date="2026-12-08"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await starter.locator('.cal-day[data-date="2026-12-08"]').getAttribute('aria-pressed'), 'true');
   assert.match(await starter.locator('.tracker-items').innerText(), /Upper A/);
   await starter.getByRole('button', {name:'Mark workout done',exact:true}).click();
   await starter.reload();
@@ -266,7 +271,7 @@ async function main() {
   assert.equal(await starter.getByLabel('Goal', {exact:true}).inputValue(), 'lean');
   await starter.goto(root + '#plan');
   assert.match(await starter.locator('.menu-line').innerText(), /lean-out portions · with add-on/);
-  assert.match(await starter.locator('.daily-meals').innerText(), /Jeera dahi protein bowl/);
+  assert.match(await starter.locator('.carousel').innerText(), /Jeera dahi protein bowl/);
   assert.equal(await starter.getByLabel('Daily add-on', {exact:true}).inputValue(), 'bowl');
   await starter.goto(root);
   assert.match(await starter.locator('.today-sub').innerText(), /Program week 1 · Lean out/);

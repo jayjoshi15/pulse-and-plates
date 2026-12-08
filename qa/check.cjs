@@ -5,13 +5,13 @@ const assert = require('node:assert/strict');
 
 const docs = path.join(__dirname,'../docs');
 const storage = new Map([['ff-anchor',JSON.stringify('2026-12-07')]]);
-const source = ['data.js','training.js','motion.js','app.js'].map(file=>fs.readFileSync(path.join(docs,file),'utf8')).join('\n');
+const source = ['data.js','training.js','figure.js','app.js'].map(file=>fs.readFileSync(path.join(docs,file),'utf8')).join('\n');
 function setup(hash) {
  const listeners = {};
  const nodes = new Map();
  const node = key => {
   if(!nodes.has(key))nodes.set(key,{
-   innerHTML:'',focus(){},setAttribute(){},addEventListener(){},
+   innerHTML:'',dataset:{},classList:{add(){},remove(){},toggle(){}},focus(){},setAttribute(){},addEventListener(){},close(){this.open=false},
    showModal(){this.open=true},querySelector:node,querySelectorAll(){return []}
   });
   return nodes.get(key);
@@ -21,7 +21,8 @@ function setup(hash) {
   document:{documentElement:{dataset:{}},querySelector:node,addEventListener:(k,v)=>listeners[k]=v},
   localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
   FormData:class{constructor(form){this.form=form}get(key){return this.form.values[key]??null}},
-  alert:message=>{throw Error(message)}
+  alert:message=>{throw Error(message)},
+  setInterval:()=>0,clearInterval(){},setTimeout:()=>0,clearTimeout(){}
  });
  const run = code => vm.runInContext(code,context);
  run(source);
@@ -32,14 +33,20 @@ const home=setup('');
 assert.equal(home.run('route()'),'today');
 assert.match(home.node('#main').innerHTML,/Today’s progress/);
 assert.match(home.node('#main').innerHTML,/data-checkin="/);
-assert.equal((home.node('#tabbar').innerHTML.match(/<a /g)||[]).length,5);
+assert.equal((home.node('#tabbar').innerHTML.match(/<a /g)||[]).length,4);
 assert.equal((home.node('#nav').innerHTML.match(/<a /g)||[]).length,7);
 assert.match(home.node('#tabbar').innerHTML,/href="#today" aria-current="page"/);
-for(const label of ['Today','Meals','Gym','Progress','More'])assert.match(home.node('#tabbar').innerHTML,new RegExp('<span>'+label+'</span>'));
-// Sub-views highlight their parent tab and show the segmented control.
-for(const [hash,parent,segment] of [['#recipes','plan','Recipes'],['#prep','plan','Groceries'],['#tracker','progress','Calendar'],['#settings','more',null]]){
+for(const label of ['Today','Meals','Gym','Progress'])assert.match(home.node('#tabbar').innerHTML,new RegExp('<span>'+label+'</span>'));
+// Every page title carries the profile button, which opens the menu sheet with supplements, Ask Claude and settings.
+assert.match(home.node('#main').innerHTML,/data-open-menu aria-label="Profile, supplements, Ask Claude and settings"/);
+home.click({openMenu:''});
+assert.equal(home.node('#sheet').open,true);
+for(const link of ['#supplements','#ask','#settings'])assert.match(home.node('#sheet-content').innerHTML,new RegExp('href="'+link+'"'));
+// Sub-views highlight their parent tab and show the segmented control; the extras mark only the sidebar.
+for(const [hash,parent,segment] of [['#recipes','plan','Recipes'],['#prep','plan','Groceries'],['#tracker','progress','Calendar'],['#settings',null,null]]){
  const view=setup(hash);
- assert.match(view.node('#tabbar').innerHTML,new RegExp('href="#'+parent+'" aria-current="page"'),hash);
+ if(parent)assert.match(view.node('#tabbar').innerHTML,new RegExp('href="#'+parent+'" aria-current="page"'),hash);
+ else{assert.doesNotMatch(view.node('#tabbar').innerHTML,/aria-current/,hash);assert.match(view.node('#nav').innerHTML,/href="#settings" aria-current="page"/)}
  if(segment)assert.match(view.node('#main').innerHTML,new RegExp('aria-current="page">'+segment+'</a>'),hash);
 }
 // Long guidance stays folded, and a folded section remembers being opened.
@@ -67,9 +74,9 @@ app.run(`
  if(training.length!==7||training.filter(day=>day.lifts.length).length!==3)throw Error('Weekly schedule');
  if(!training[0].lifts.includes('pushdown')||!training[4].lifts.includes('lateral'))throw Error('Arm and shoulder work');
  if(!['overhead','cableCurl','lateral','crunch'].every(key=>training[2].lifts.includes(key))||!training[4].lifts.includes('rearFly')||!training[0].lifts.includes('legRaise'))throw Error('Arms, shoulders and abs');
- for(const day of training.concat(previousTraining))for(const key of day.lifts){
-  if(!lifts[key]?.guide||!exerciseImages[key]?.frames.length||!motionViews[key])throw Error('Missing exercise guide '+key);
-  const motion=motionViews[key]();
+ for(const key of new Set(training.concat(previousTraining).flatMap(day=>day.lifts).concat(Object.keys(lifts)))){
+  if(!lifts[key]?.guide||!figureModels[key]||!liftMuscles[key]?.[0].length||!liftMuscles[key][0].every(group=>muscleNames[group]))throw Error('Missing exercise guide '+key);
+  const motion=figureModels[key]();
   if(JSON.stringify(motion.from)===JSON.stringify(motion.to))throw Error('Movement has identical poses');
  }
  if(!maintenanceLifts.every(key=>lifts[key].reps.startsWith('2 ×')))throw Error('Maintenance sets');
@@ -80,11 +87,21 @@ assert.deepEqual(weeklySets,{chest:13,back:12,biceps:9,triceps:6,'side delts':6,
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-02'))===previousTraining[2]"),true);
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-09'))===training[2]"),true);
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-07')).lifts.includes('legRaise')"),false);
+// Meals open as swipeable cards for the day; the list view shows the same meals as rows.
+assert.equal((app.node('#main').innerHTML.match(/class="meal-card/g)||[]).length,3);
+assert.match(app.node('#main').innerHTML,/data-carousel/);
+assert.equal((app.node('#main').innerHTML.match(/data-dot="/g)||[]).length,3);
+app.click({mealView:'list'});
 assert.equal((app.node('#main').innerHTML.match(/class="meal" /g)||[]).length,3);
+app.click({mealView:'cards'});
 app.click({week:'0'});
 app.click({day:'0'});
 assert.match(app.node('#main').innerHTML,/Almond, walnut & cashew dahi/);
-app.listeners.change({target:{dataset:{},id:'breakfast-swap',value:'edamamedahi'}});
+app.click({swapBreakfast:''});
+assert.match(app.node('#sheet-content').innerHTML,/Swap breakfast/);
+assert.equal((app.node('#sheet-content').innerHTML.match(/data-choose-breakfast="/g)||[]).length,3);
+app.click({chooseBreakfast:'edamamedahi'});
+assert.equal(app.node('#sheet').open,false);
 assert.match(app.node('#main').innerHTML,/Roasted edamame & mint dahi/);
 assert.equal(app.run('idsFor(0,0)[0]'),'edamamedahi');
 assert.equal(setup('#plan').run('idsFor(0,0)[0]'),'edamamedahi');
@@ -194,7 +211,7 @@ gym.click({gym:'2'});
 assert.match(gym.node('#main').innerHTML,/Legs, arms & abs/);
 assert.match(gym.node('#main').innerHTML,/Goblet squat/);
 assert.match(gym.node('#main').innerHTML,/2 × 8–12/);
-for(const name of ['Overhead cable triceps extension','Cable biceps curl','Dumbbell lateral raise','Weighted crunch'])assert.match(gym.node('#main').innerHTML,new RegExp(name+' <span>2 × '));
+for(const name of ['Overhead cable triceps extension','Cable biceps curl','Dumbbell lateral raise','Weighted crunch'])assert.match(gym.node('#main').innerHTML,new RegExp(name+'</strong><small><span class="lift-target">2 × '));
 assert.doesNotMatch(gym.node('#main').innerHTML,/data-light-arms/);
 gym.click({gym:'0'});
 assert.match(gym.node('#main').innerHTML,/Upper A · Chest &amp; arms focus|Upper A · Chest & arms focus/);
@@ -203,20 +220,20 @@ assert.match(gym.node('#main').innerHTML,/Program week 1 · Two sets per lift/);
 assert.doesNotMatch(gym.node('#main').innerHTML,/Lying leg raise/);
 assert.match(gym.node('#main').innerHTML,/top number is above 160 or your bottom number is above 100/);
 assert.match(gym.node('#main').innerHTML,/Dumbbell biceps curl/);
-assert.match(gym.node('#main').innerHTML,/Cable triceps pushdown <span>2 × 10–15/);
+assert.match(gym.node('#main').innerHTML,/Cable triceps pushdown<\/strong><small><span class="lift-target">2 × 10–15/);
 gym.click({gym:'4'});
 assert.match(gym.node('#main').innerHTML,/Upper B · Back & shoulders focus/);
 assert.match(gym.node('#main').innerHTML,/Dumbbell lateral raise/);
-assert.match(gym.node('#main').innerHTML,/Dumbbell lateral raise <span>2 × 12–20/);
+assert.match(gym.node('#main').innerHTML,/Dumbbell lateral raise<\/strong><small><span class="lift-target">2 × 12–20/);
 assert.match(gym.node('#main').innerHTML,/Dumbbell hammer curl/);
-assert.match(gym.node('#main').innerHTML,/Cable rear delt fly <span>2 × 12–20 per side/);
+assert.match(gym.node('#main').innerHTML,/Cable rear delt fly<\/strong><small><span class="lift-target">2 × 12–20 per side/);
 assert.match(gym.node('#main').innerHTML,/Play rep/);
 assert.match(gym.node('#main').innerHTML,/Save set/);
 // Logging comes first in each lift; the how-to, guide and full safety text are folded, with a short safety line visible.
 const gymHtml=gym.node('#main').innerHTML;
-assert.ok(gymHtml.indexOf('data-set-lift="pullUp"')<gymHtml.indexOf('Rotatable movement model for Assisted pull-up'));
+assert.ok(gymHtml.indexOf('data-set-lift="pullUp"')<gymHtml.indexOf('data-figure="pullUp"'));
 // Upper B opens with assisted pull-ups at 3–4 reps, logged as assistance.
-assert.match(gymHtml,/Assisted pull-up <span>2 × 3–4/);
+assert.match(gymHtml,/Assisted pull-up<\/strong><small><span class="lift-target">2 × 3–4/);
 assert.match(gymHtml,/Assistance in kg/);
 assert.match(gymHtml,/Choose assistance that lets you do 3–4 clean reps/);
 assert.doesNotMatch(gymHtml,/data-lift="pulldown"/);
@@ -229,12 +246,18 @@ assert.doesNotMatch(gymHtml,/id="gym-guide" open/);
 gym.run("gymMonday=dateFrom('2026-12-21')");
 gym.click({gym:'0'});
 assert.match(gym.node('#main').innerHTML,/Program week 3 · Do the sets listed/);
-assert.match(gym.node('#main').innerHTML,/Flat dumbbell chest press <span>3 × 8–12/);
-assert.match(gym.node('#main').innerHTML,/Dumbbell chest fly <span>2 × 12–15/);
-assert.match(gym.node('#main').innerHTML,/Lying leg raise <span>3 × 8–15/);
+assert.match(gym.node('#main').innerHTML,/Flat dumbbell chest press<\/strong><small><span class="lift-target">3 × 8–12/);
+assert.match(gym.node('#main').innerHTML,/Dumbbell chest fly<\/strong><small><span class="lift-target">2 × 12–15/);
+assert.match(gym.node('#main').innerHTML,/Lying leg raise<\/strong><small><span class="lift-target">3 × 8–15/);
 gym.run("gymMonday=dateFrom('2027-02-22')");
 gym.click({gym:'0'});
-assert.match(gym.node('#main').innerHTML,/Program week 12 · Do the sets listed\. Add reps first, then load\. Review your last 12 weeks/);
+// Weeks 6, 12, 18… are light weeks: two sets per lift at the working weight.
+assert.match(gym.node('#main').innerHTML,/Program week 12 · Light week: two sets per lift at your working weight, so you recover before the next block\. Review your last 12 weeks/);
+assert.match(gym.node('#main').innerHTML,/Flat dumbbell chest press<\/strong><small><span class="lift-target">2 × 8–12/);
+assert.equal(gym.run("[5,6,7,12,18].map(lightWeek).join()"),'false,true,false,true,true');
+gym.run("gymMonday=dateFrom('2027-02-15')");
+gym.click({gym:'0'});
+assert.match(gym.node('#main').innerHTML,/Program week 11 · Do the sets listed\. Add reps first, then load\./);
 gym.run("gymMonday=dateFrom('2027-03-01')");
 gym.click({gym:'0'});
 assert.match(gym.node('#main').innerHTML,/Program week 13 · /);
@@ -242,7 +265,7 @@ assert.doesNotMatch(gym.node('#main').innerHTML,/complete|of 12/);
 // Upper A adds push-ups before the arm work.
 gym.run("gymMonday=dateFrom('2026-12-14')");
 gym.click({gym:'0'});
-assert.match(gym.node('#main').innerHTML,/Push-up <span>2 × 6–15/);
+assert.match(gym.node('#main').innerHTML,/Push-up<\/strong><small><span class="lift-target">2 × 6–15/);
 assert.match(gym.node('#main').innerHTML,/Choose a bench, a racked bar or the floor/);
 assert.ok(gym.node('#main').innerHTML.indexOf('data-lift="fly"')<gym.node('#main').innerHTML.indexOf('data-lift="pushUp"'));
 assert.ok(gym.node('#main').innerHTML.indexOf('data-lift="pushUp"')<gym.node('#main').innerHTML.indexOf('data-lift="curl"'));
@@ -262,25 +285,25 @@ const weekTwo=setup('#gym');
 weekTwo.run("gymMonday=dateFrom('2026-12-14')");
 weekTwo.click({gym:'0'});
 assert.match(weekTwo.node('#main').innerHTML,/Program week 2 · Do the sets listed/);
-assert.match(weekTwo.node('#main').innerHTML,/Push-up <span>3 × 6–15/);
+assert.match(weekTwo.node('#main').innerHTML,/Push-up<\/strong><small><span class="lift-target">3 × 6–15/);
 weekTwo.run("gymMonday=dateFrom('2026-12-07')");
 weekTwo.click({gym:'4'});
 assert.match(weekTwo.node('#main').innerHTML,/Program week 1 · Two sets per lift/);
-assert.match(weekTwo.node('#main').innerHTML,/Assisted pull-up <span>2 × 3–4/);
+assert.match(weekTwo.node('#main').innerHTML,/Assisted pull-up<\/strong><small><span class="lift-target">2 × 3–4/);
 assert.equal(weekTwo.run("parseRecord('ff-three-sets','5')"),undefined);
 storage.delete('ff-three-sets');
 // Assisted pull-ups add 1–2 reps a week from the fewest reps last time, and reset to 3–4 with less assistance at 10.
 const basics=setup('#gym');
 basics.run("workoutSets={'2026-12-11':{pullUp:[{reps:4,kg:25},{reps:3,kg:25}],pushUp:[{reps:15,kg:null},{reps:15,kg:null}]}}");
 assert.equal(basics.run("pullUpGoal('2026-12-18').join('-')"),'4-5');
-assert.equal(basics.run("liftTarget('pullUp','2026-12-18',false)"),'3 × 4–5');
+assert.equal(basics.run("liftTarget('pullUp','2026-12-18',3)"),'3 × 4–5');
 assert.match(basics.run("progressHint('pullUp','2026-12-18')"),/4 reps with 25 kg assistance, 3 reps with 25 kg assistance\. Keep the same assistance and aim for 4–5 reps per set this week/);
 assert.match(basics.run("progressHint('pushUp','2026-12-18')"),/Every set reached 15 reps\. Use a lower support/);
 basics.run("workoutSets['2026-12-11'].pullUp=[{reps:9,kg:25},{reps:9,kg:25}]");
 assert.equal(basics.run("pullUpGoal('2026-12-18').join('-')"),'10-10');
 basics.run("workoutSets['2026-12-11'].pullUp=[{reps:10,kg:25},{reps:11,kg:25},{reps:10,kg:25}]");
 assert.equal(basics.run("pullUpGoal('2026-12-18').join('-')"),'3-4');
-assert.match(basics.run("progressHint('pullUp','2026-12-18')"),/Use the next lower assistance step and start again at 3–4 reps/);
+assert.match(basics.run("progressHint('pullUp','2026-12-18')"),/Use the next lower assistance step \(about 20 kg\) and start again at 3–4 reps/);
 basics.run("workoutSets['2026-12-11'].pullUp=[{reps:5,kg:20},{reps:6,kg:15},{reps:4,kg:null}]");
 assert.deepEqual(JSON.parse(basics.run("JSON.stringify(liftSummary('pullUp','2026-12-11').best)")),{reps:4,kg:null});
 assert.match(basics.run("setsText('pullUp',workoutSets['2026-12-11'].pullUp)"),/5 reps with 20 kg assistance, 6 reps with 15 kg assistance, 4 reps with no assistance/);
@@ -312,7 +335,7 @@ track.click({task:'0',status:'done'});
 track.click({task:'4',status:'missed'});
 assert.match(track.node('#main').innerHTML,/1 done · 1 missed/);
 assert.equal(JSON.parse(storage.get('ff-log'))['2026-12-07'].breakfastId,'edamamedahi');
-app.listeners.change({target:{dataset:{},id:'breakfast-swap',value:'nutsdahi'}});
+app.click({chooseBreakfast:'nutsdahi'});
 const reload=setup('#tracker');
 reload.click({date:'2026-12-07'});
 assert.match(reload.node('#main').innerHTML,/Roasted edamame & mint dahi/);
@@ -407,7 +430,7 @@ assert.equal(today.run("lastSetFor('press','2026-12-09').kg"),12.5);
 today.run("workoutSets['2026-12-05']={press:[{reps:12,kg:12.5},{reps:12,kg:12.5}]}");
 assert.match(today.run("progressHint('press','2026-12-09')"),/Repeat this load once more/);
 today.run("workoutSets['2026-12-02']={press:[{reps:12,kg:12.5},{reps:13,kg:12.5}]}");
-assert.match(today.run("progressHint('press','2026-12-09')"),/make the smallest load increase and start near 8 reps/);
+assert.match(today.run("progressHint('press','2026-12-09')"),/make the smallest load increase to 14 kg and start near 8 reps/);
 assert.deepEqual(JSON.parse(today.run("JSON.stringify(liftSummary('press','2026-12-02'))")),
  {date:'2026-12-02',sets:2,reps:25,volume:312.5,best:{reps:13,kg:12.5}});
 today.run("workoutSets['2026-12-02'].press.pop()");
@@ -421,7 +444,7 @@ assert.equal(today.run("lastSetFor('row','2026-12-09')"),null);
 // Charts: a one-axis line chart with a table view, and the minutes chart with the 150-minute goal.
 today.run("checkins={'2026-12-01':{weight:74.8,systolic:128,diastolic:82},'2026-12-08':{weight:74.6,systolic:124,diastolic:80,minutes:40}}");
 const trendsHtml=today.run('trends(28)');
-assert.match(trendsHtml,/Weight, 2 readings in the last 4 weeks\. Latest on Dec 8: Weight 74\.6 kg/);
+assert.match(trendsHtml,/Weight, 2 readings in the last 4 weeks\. Latest on Dec 8: Weigh-in 74\.6, 7-day average 74\.6 kg/);
 assert.match(trendsHtml,/Blood pressure, 2 readings.*Top 124, Bottom 80 mm Hg/);
 assert.match(trendsHtml,/This week so far: 40 of 150 minutes/);
 assert.match(trendsHtml,/<th scope="col">Top \(mm Hg\)<\/th>/);
@@ -496,11 +519,215 @@ assert.equal(today.run("escapeHtml('<a href=\"x\">&</a>')"),'&lt;a href=&quot;x&
 today.run("changeRequest='';shareDays=14;location.hash='#today'");
 storage.delete('ff-checkin');
 
+// Auto trim: more than 150 kcal over the target halves grain and oil at lunch and dinner, then lightens breakfast.
+storage.set('ff-goal','"lean"');storage.set('ff-addon','"bowl"');
+const trim=setup('#plan');
+assert.equal(trim.run("JSON.stringify([dayMenu(0,0,1800).base.slice(0,2),dayMenu(0,0,1800).totals.slice(0,2)])"),'[[2024,141],[1928,139]]');
+assert.equal(trim.run("JSON.stringify(dayMenu(0,0,1500).totals.slice(0,2))"),'[1826,140]');
+assert.equal(trim.run("dayMenu(0,0,1500).ids.join()"),'edamamedahi,lemonquinoa,crispquinoa');
+assert.equal(trim.run("dayMenu(0,0,1800).ids[0]"),'nutsdahi');
+assert.equal(trim.run("dayMenu(0,0,1880).trim"),false);
+assert.equal(trim.run("JSON.stringify(mealItems('lemonquinoa',true).filter(([key])=>key==='quinoa'||key==='oil'))"),'[["quinoa",80],["oil",7]]');
+trim.click({trimToggle:''});
+assert.equal(storage.get('ff-trim'),'"off"');
+assert.equal(trim.run("dayMenu(0,0,1500).trim"),false);
+trim.click({trimToggle:''});
+assert.equal(storage.get('ff-trim'),'"auto"');
+assert.equal(trim.run("parseRecord('ff-trim','\"sometimes\"')"),undefined);
+// A logged burn sets the target. The plan card lists each trim and the groceries shrink with it.
+trim.run("today='2026-12-08';checkins={};calorieLog={};for(let i=1;i<=10;i++)calorieLog[dateKey(offset(dateFrom(today),-i))]={intake:null,burn:2300};week=0;day=0;render()");
+assert.equal(trim.run("JSON.stringify((({target,tdee,source})=>[target,tdee,source])(calorieTarget()))"),'[1800,2300,"burn"]');
+const trimmedPlan=trim.node('#main').innerHTML;
+assert.match(trimmedPlan,/<strong>1,800<\/strong><span>kcal<\/span>/);
+assert.match(trimmedPlan,/<li>.*?<span>Half the quinoa, rice and oil at lunch and dinner<\/span><strong>−96 kcal<\/strong><\/li>/);
+assert.match(trimmedPlan,/role="switch" data-trim-toggle aria-labelledby="trim-label" aria-checked="true"/);
+assert.match(trimmedPlan,/lean-out portions · with add-on · trimmed to target/);
+const groceryTrim=trim.run("const trimmed=groceryTotals(0,1);trimMode='off';const full=groceryTotals(0,1);trimMode='auto';JSON.stringify([trimmed.quinoa,full.quinoa,trimmed.oil,full.oil])");
+assert.deepEqual(JSON.parse(groceryTrim),[160,210,13,17]);
+// The protein gap names the add-on that closes it for the fewest calories.
+trim.run("bodyGoal='steady';addOn='none';profile={weight:80,height:null}");
+assert.match(trim.run("proteinGap(dayMenu(0,0,null),proteinGoal())"),/15 g short of your 128 g protein goal\. The protein dahi bowl add-on adds 28 g protein and 268 kcal\. <button type="button" class="link-button" data-set-addon="bowl">Use it<\/button>/);
+trim.click({setAddon:'bowl'});
+assert.equal(storage.get('ff-addon'),'"bowl"');
+assert.match(trim.run("proteinGap(dayMenu(0,0,null),proteinGoal())"),/covers your 128 g protein goal/);
+trim.run("bodyGoal='lean';profile={weight:null,height:null};calorieLog={}");
+// Lunch and dinner swap from a sheet; choosing the planned meal again clears the swap.
+trim.run("week=0;day=0;render()");
+trim.click({swapMeal:'1'});
+assert.match(trim.node('#sheet-content').innerHTML,/<h2 id="sheet-title">Swap lunch<\/h2>/);
+assert.match(trim.node('#sheet-content').innerHTML,/data-choose-meal="lemonquinoa" data-slot="1" aria-pressed="true"/);
+trim.click({chooseMeal:'palak',slot:'1'});
+assert.equal(storage.get('ff-meal-swaps'),'{"0:0:1":"palak"}');
+assert.equal(trim.run('idsFor(0,0).join()'),'nutsdahi,palak,crispquinoa');
+assert.ok(trim.run('groceryTotals(0,1).spinach')>0);
+assert.equal(setup('#plan').run('idsFor(0,0)[1]'),'palak');
+trim.click({chooseMeal:'nutsdahi',slot:'1'});
+assert.equal(storage.get('ff-meal-swaps'),'{"0:0:1":"palak"}');
+trim.click({chooseMeal:'lemonquinoa',slot:'1'});
+assert.equal(storage.get('ff-meal-swaps'),'{}');
+for(const [value,valid] of [['{"0:0:3":"rajma"}',true],['{"0:0:2":"rajma"}',false],['{"0:0:1":"nutsdahi"}',false],['{"4:0:1":"rajma"}',false]])
+ assert.equal(trim.run("parseRecord('ff-meal-swaps',"+JSON.stringify(value)+")!==undefined"),valid,value);
+// Cards flip to the recipe and stay flipped across re-renders; the list view keeps the same meals.
+trim.click({flip:'1:lemonquinoa'});
+assert.equal(trim.run("flipped.has('1:lemonquinoa')"),true);
+trim.run('render()');
+assert.match(trim.node('#main').innerHTML,/<article class="meal-card flipped" data-meal-card="1:lemonquinoa"/);
+assert.match(trim.node('#main').innerHTML,/data-meal-card="1:lemonquinoa"[^>]*><div class="flip-inner"><div class="face front" inert>/);
+trim.click({flip:'1:lemonquinoa'});
+assert.equal(trim.run("flipped.has('1:lemonquinoa')"),false);
+assert.match(trim.run("mealCard({id:'palak',slot:3,label:'Dinner'},false,2,3)"),/<img class="meal-photo" src="assets\/meals\/palak\.webp" width="720" height="900" alt="Palak paneer in a bowl" decoding="async">/);
+assert.match(trim.run("mealCard({id:'palak',slot:3,label:'Dinner'},false,2,3)"),/Photo of a similar dish by/);
+// Groceries group by aisle, skip what is at home and share as plain text.
+trim.run("location.hash='#prep';prepDays=3;render()");
+assert.match(trim.node('#main').innerHTML,/<h3 class="aisle">Produce<\/h3>[\s\S]*<h3 class="aisle">Dairy and tofu<\/h3>/);
+trim.click({pantry:'cumin'});
+assert.equal(storage.get('ff-pantry'),'{"cumin":true}');
+assert.match(trim.node('#main').innerHTML,/<details class="at-home-list"><summary>At home · 1 item<\/summary>/);
+assert.doesNotMatch(trim.run('groceryText()'),/Ground cumin/);
+assert.match(trim.run('groceryText()'),/^Groceries · North Indian classics · Mon–Wed\n\nProduce\n- /);
+trim.click({pantry:'cumin'});
+assert.equal(storage.get('ff-pantry'),'{}');
+assert.equal(trim.run("parseRecord('ff-pantry','{\"cumin\":false}')"),undefined);
+trim.run("location.hash='#plan'");
+storage.delete('ff-goal');storage.delete('ff-addon');storage.delete('ff-trim');storage.delete('ff-pantry');storage.delete('ff-meal-swaps');
+// Adaptive target: with two weeks of intake and weigh-ins, maintenance comes from the weight trend.
+const target=setup('#today');
+target.run("today='2026-12-22';bodyGoal='steady';calorieLog={};checkins={};for(let i=1;i<=21;i++){const key=dateKey(offset(dateFrom(today),-i));calorieLog[key]={intake:2200,burn:2600};if(i%3===0)checkins[key]={weight:Math.round((80-0.05*(21-i))*100)/100}}");
+assert.equal(target.run("JSON.stringify((({target,tdee,source,fast})=>[target,tdee,source,fast])(calorieTarget()))"),'[2590,2590,"trend",false]');
+target.run("bodyGoal='lean'");
+assert.equal(target.run('calorieTarget().target'),2090);
+target.run("for(const key of Object.keys(checkins))checkins[key].weight=Math.round((checkins[key].weight-(80-checkins[key].weight)*2)*100)/100");
+assert.equal(target.run("JSON.stringify((({target,tdee,fast})=>[target,tdee,fast])(calorieTarget()))"),'[3100,3350,true]');
+target.run("calorieLog={};checkins={}");
+assert.equal(target.run('calorieTarget()'),null);
+assert.match(target.run('targetText(null)'),/Log/);
+target.run("bodyGoal='steady'");
+// Legs move to three sets from week 5 unless blood pressure or week-4 reps say to wait.
+const legs=setup('#gym');
+legs.run("programStart='2026-11-02';checkins={};workoutSets={}");
+assert.equal(legs.run("programWeek(dateFrom('2026-11-25'))"),4);
+assert.equal(legs.run("JSON.stringify(legSets('2026-12-02',5))"),'{"sets":3,"reason":"ready"}');
+assert.equal(legs.run("setsFor('squat','2026-12-02',5)"),3);
+assert.equal(legs.run("legSets('2026-11-25',4).sets"),2);
+legs.run("checkins={'2026-11-25':{systolic:142,diastolic:84}}");
+assert.equal(legs.run("legSets('2026-12-02',5).reason"),'bp');
+assert.equal(legs.run("legSets('2026-12-16',7).reason"),'ready');
+legs.run("checkins={};workoutSets={'2026-11-25':{squat:[{reps:10,kg:16},{reps:7,kg:16}]}}");
+assert.equal(legs.run("legSets('2026-12-02',5).reason"),'reps');
+assert.equal(legs.run("setsFor('squat','2026-12-09',6)"),2);
+assert.equal(legs.run("setsFor('press','2026-12-09',6)"),2);
+assert.equal(legs.run("setsFor('press','2026-12-16',7)"),3);
+legs.run("workoutSets={}");
+// Double progression: two sessions at the top of the range add the smallest step for the equipment; two stalls drop about 10%.
+const dp=setup('#gym');
+dp.run("equipment={};workoutSets={'2026-12-02':{press:[{reps:12,kg:16},{reps:12,kg:16},{reps:12,kg:16}]},'2026-12-05':{press:[{reps:12,kg:16},{reps:12,kg:16},{reps:12,kg:16}]}}");
+assert.equal(dp.run("JSON.stringify((({kg,reason})=>[kg,reason])(liftAdvice('press','2026-12-09')))"),'[18,"up"]');
+dp.run("equipment={dumbbell:2.5}");
+assert.equal(dp.run("liftAdvice('press','2026-12-09').kg"),17.5);
+dp.run("equipment={};workoutSets={'2026-12-02':{pulldown:[{reps:7,kg:50},{reps:6,kg:50}]},'2026-12-05':{pulldown:[{reps:8,kg:50},{reps:6,kg:50}]}}");
+assert.equal(dp.run("JSON.stringify((({kg,reason})=>[kg,reason])(liftAdvice('pulldown','2026-12-09')))"),'[45,"down"]');
+assert.match(dp.run("liftAdvice('pulldown','2026-12-09').text"),/Two sessions in a row had a set below 10 reps at 50 kg\. Drop about 10% to 45 kg/);
+assert.equal(dp.run("liftAdvice('squat','2026-12-09').reason"),'steady');
+assert.equal(dp.run("liftAdvice('plank','2026-12-09').reason"),'time');
+for(const [value,valid] of [['{"dumbbell":2.5,"machine":5}',true],['{"dumbbell":0}',false],['{"barbell":2.5}',false],['{"cable":25}',false]])
+ assert.equal(dp.run("parseRecord('ff-equipment',"+JSON.stringify(value)+")!==undefined"),valid,value);
+// Warm-ups for the first push and first pull: 8 reps at about 45% and 5 at about 70% of the working load.
+dp.run("workoutSets={'2026-12-02':{press:[{reps:10,kg:20},{reps:9,kg:20}]}}");
+assert.match(dp.run("warmupFor('press','2026-12-07',liftsFor('2026-12-07',training[0]))"),/8 × 10 kg, then 5 × 14 kg\. Rest a minute, then start your working sets at 20 kg\./);
+assert.equal(dp.run("warmupFor('curl','2026-12-07',liftsFor('2026-12-07',training[0]))"),'');
+// Personal bests: a set beats the best score from earlier sessions; the first session sets no record.
+dp.run("workoutSets={'2026-12-02':{press:[{reps:10,kg:20}]}}");
+assert.equal(dp.run("JSON.stringify(bestMarks('press','2026-12-09',[{reps:11,kg:20},{reps:8,kg:20}]))"),'[true,false]');
+assert.equal(dp.run("JSON.stringify(bestMarks('row','2026-12-09',[{reps:11,kg:20}]))"),'[false]');
+dp.run("workoutSets['2026-12-09']={press:[{reps:11,kg:20}]}");
+assert.match(dp.run("setHistory('2026-12-09','press')"),/<span class="best-badge">New best<\/span>/);
+// Pull-ups record how they were done; band and slow-lowering sets never count toward assistance records.
+dp.run("workoutSets={'2026-12-04':{pullUp:[{reps:6,kg:30}]}};pullUpLog={}");
+dp.click({pullupType:'negative',workoutDate:'2026-12-11'});
+assert.equal(storage.get('ff-pullup-type'),'{"2026-12-11":"negative"}');
+assert.equal(dp.run("pullUpType('2026-12-11')+','+pullUpType('2026-12-04')+','+pullUpTopFor('negative')+','+pullUpTopFor('band')"),'negative,machine,6,10');
+assert.equal(dp.run("JSON.stringify(bestMarks('pullUp','2026-12-11',[{reps:10,kg:0}]))"),'[false]');
+dp.click({pullupType:'machine',workoutDate:'2026-12-11'});
+assert.equal(storage.get('ff-pullup-type'),'{}');
+assert.equal(dp.run("parseRecord('ff-pullup-type','{\"2026-12-11\":\"rope\"}')"),undefined);
+storage.delete('ff-pullup-type');
+// Swap an exercise for the day: sets log under the exercise done, and swapping back clears it.
+dp.run("workoutSets={};gymMonday=dateFrom('2026-12-07');gymDay=0;location.hash='#gym';render()");
+dp.click({swapLift:'press',workoutDate:'2026-12-07'});
+assert.match(dp.node('#sheet-content').innerHTML,/data-choose-lift="machinePress" data-original="press" data-workout-date="2026-12-07" aria-pressed="false"/);
+dp.click({chooseLift:'machinePress',original:'press',workoutDate:'2026-12-07'});
+assert.equal(storage.get('ff-lift-swaps'),'{"2026-12-07":{"press":"machinePress"}}');
+assert.match(dp.node('#main').innerHTML,/data-lift="machinePress"[\s\S]*Swapped from Flat dumbbell chest press/);
+assert.doesNotMatch(dp.node('#main').innerHTML,/data-lift="press"/);
+dp.click({chooseLift:'squat',original:'press',workoutDate:'2026-12-07'});
+assert.equal(storage.get('ff-lift-swaps'),'{"2026-12-07":{"press":"machinePress"}}');
+dp.click({chooseLift:'press',original:'press',workoutDate:'2026-12-07'});
+assert.equal(storage.get('ff-lift-swaps'),'{}');
+assert.equal(dp.run("parseRecord('ff-lift-swaps','{\"2026-12-07\":{\"press\":\"squat\"}}')"),undefined);
+// Focus Mode: one lift per screen; supersets alternate without rest, and the last set opens the summary.
+dp.run("gymMonday=dateFrom('2026-12-07');workoutSets={}");
+dp.click({focusStart:'2026-12-09'});
+assert.equal(dp.node('#focus').open,true);
+const session=JSON.parse(dp.run("JSON.stringify({keys:focusSession.keys,mates:focusSession.mates,sets:focusSession.sets})"));
+const overhead=session.keys.indexOf('overhead'), cableCurl=session.keys.indexOf('cableCurl');
+assert.equal(session.mates[overhead],cableCurl);
+assert.equal(session.mates[cableCurl],overhead);
+assert.match(dp.node('#focus').innerHTML,/Exercise 1 of 6[\s\S]*<h2 class="focus-title" id="focus-title">Goblet squat<\/h2>/);
+dp.run("focusSession.index="+overhead+";renderFocus()");
+assert.match(dp.node('#focus').innerHTML,/Superset A1 · then Cable biceps curl/);
+dp.run("workoutSets['2026-12-09']={overhead:[{reps:12,kg:15}]};afterFocusSet('overhead',null)");
+assert.equal(dp.run('focusSession.index'),cableCurl);
+assert.equal(dp.run('restEnd>Date.now()'),false);
+dp.run("workoutSets['2026-12-09'].cableCurl=[{reps:12,kg:15}];afterFocusSet('cableCurl',null)");
+assert.equal(dp.run('focusSession.index'),overhead);
+assert.equal(dp.run('restEnd>Date.now()'),true);
+dp.run("stopRest();for(const key of focusSession.keys)workoutSets['2026-12-09'][key]=Array.from({length:3},()=>({reps:12,kg:10}));afterFocusSet('crunch','Weighted crunch: 12 × 10 kg')");
+assert.match(dp.node('#focus').innerHTML,/Session complete[\s\S]*<h3>.*New bests<\/h3><ul class="best-list"><li>Weighted crunch: Weighted crunch: 12 × 10 kg<\/li>/);
+dp.click({focusClose:''});
+assert.equal(dp.run('focusSession'),null);
+dp.run("stopRest();workoutSets={}");
+// iPhone Health: shortcut text fills steps and resting heart rate, and exercise minutes count as active minutes.
+const health=setup('#today');
+assert.equal(health.run("JSON.stringify(parseHealth('Steps: 8,421\\nExercise: 32\\nResting HR: 61'))"),'{"steps":8421,"minutes":32,"restingHR":61}');
+assert.equal(health.run("JSON.stringify(parseHealth('Steps: 10.204 Exercise: 45.6 Resting HR: 58.4'))"),'{"steps":10204,"minutes":46,"restingHR":58}');
+assert.equal(health.run("JSON.stringify(parseHealth('2026-12-05 Steps: 7000'))"),'{"steps":7000,"minutes":null,"restingHR":null,"date":"2026-12-05"}');
+health.run("checkins={};healthLog={}");
+assert.equal(health.run("saveHealth('Steps: 8421\\nExercise: 32\\nResting HR: 61')"),true);
+assert.deepEqual(JSON.parse(storage.get('ff-health')),{[health.run('today')]:{steps:8421,restingHR:61}});
+assert.equal(health.run('checkins[today].minutes'),32);
+assert.match(health.node('#main').innerHTML,/<strong>8,421<\/strong><small>steps<\/small>/);
+assert.equal(health.run("saveHealth('hello')"),false);
+for(const [value,valid] of [['{"2026-12-07":{"steps":8000,"restingHR":60}}',true],['{"2026-12-07":{"steps":-1}}',false],['{"2026-12-07":{"restingHR":300}}',false],['{"2026-12-07":{"mood":3}}',false]])
+ assert.equal(health.run("parseRecord('ff-health',"+JSON.stringify(value)+")!==undefined"),valid,value);
+storage.delete('ff-health');storage.delete('ff-checkin');
+// Today: three rings, the week strip, the weekly check-in and a backup reminder when records exist without a recent backup.
+const rings=setup('#today');
+rings.run("checkins={};log={};calorieLog={};workoutSets={};backupAt=null;render()");
+assert.equal((rings.node('#main').innerHTML.match(/class="ring-track ring-/g)||[]).length,3);
+assert.match(rings.node('#main').innerHTML,/<nav class="week-strip" aria-label="This week">/);
+assert.match(rings.node('#main').innerHTML,/class="strip-day is-today"[^>]*aria-current="date"/);
+assert.match(rings.node('#main').innerHTML,/<h2 id="weekly-title">Weekly check-in<\/h2>/);
+assert.doesNotMatch(rings.node('#main').innerHTML,/data-backup-reminder/);
+rings.run("log={[today]:{scheduleVersion:2,0:'done'}};render()");
+assert.match(rings.node('#main').innerHTML,/data-backup-reminder[\s\S]*You haven’t saved a backup yet/);
+assert.match(rings.node('#main').innerHTML,/class="ring-fill ring-calories"/);
+rings.run("backupAt=dateKey(offset(dateFrom(today),-3));render()");
+assert.doesNotMatch(rings.node('#main').innerHTML,/data-backup-reminder/);
+assert.equal(rings.run("parseRecord('ff-backup-at','\"2026-13-01\"')"),undefined);
+assert.match(rings.run('heatmap()'),/12-week consistency/);
+assert.equal((rings.run('heatmap()').match(/<div class="heatmap" [^>]*>(.*?)<\/div>/)[1].match(/<i class="(l\d|future)"/g)||[]).length,84);
+
 const scope='https://example.test/pulse-and-plates/';
 const worker=vm.createContext({self:{registration:{scope},addEventListener(){}},URL});
 vm.runInContext(fs.readFileSync(path.join(docs,'sw.js'),'utf8'),worker);
 const cached=vm.runInContext('Array.from(assets)',worker);
-const images=app.run('Object.values(exerciseImages).flatMap(asset=>asset.frames.map(frame=>frame.src))');
+// Every exercise poster and meal photo exists and is cached for offline use; meal photos carry their credit.
+const images=JSON.parse(app.run("JSON.stringify(Object.keys(lifts).map(key=>'assets/figures/'+key+'.webp').concat(Object.keys(mealPhotos).map(id=>'assets/meals/'+id+'.webp')))"));
+assert.equal(images.length,app.run('Object.keys(lifts).length')+12);
+assert.equal(app.run("Object.entries(mealPhotos).every(([id,photo])=>recipes[id]&&photo.alt&&photo.author&&/^(CC0|CC BY(-SA)? [0-9.]+)$/.test(photo.license)&&/^https:\\/\\/creativecommons\\.org\\//.test(photo.licenseUrl)&&/^https:\\/\\/commons\\.wikimedia\\.org\\/wiki\\/File:/.test(photo.source))"),true);
+assert.match(app.run("photoCredit('palak')"),/Photo of a similar dish by <a href="https:\/\/commons\.wikimedia\.org\/wiki\/File:[^"]+" target="_blank" rel="noopener">[^<]+<\/a>, <a href="https:\/\/creativecommons\.org\/licenses\/by-sa\/4\.0" target="_blank" rel="noopener">CC BY-SA 4\.0<\/a>\. Cropped\./);
+assert.equal(app.run("photoCredit('milktopup')"),'');
+assert.match(app.run("mealArt('milktopup')"),/class="meal-art"/);
 for(const file of images){
  assert.ok(fs.existsSync(path.join(docs,file)),file);
  assert.ok(cached.includes(scope+file),'Offline asset '+file);
@@ -510,7 +737,7 @@ const html=fs.readFileSync(path.join(docs,'index.html'),'utf8');
 const queries=[...html.matchAll(/\?v=(\w+)/g)].map(match=>match[1]);
 assert.equal(queries.length,5);
 assert.ok(queries.every(query=>query===version),'index.html ?v= must match the service worker version');
-for(const file of ['data','training','motion','app'])assert.ok(cached.includes(scope+file+'.js?v='+version));
+for(const file of ['data','training','figure','app'])assert.ok(cached.includes(scope+file+'.js?v='+version));
 assert.ok(cached.includes(scope+'styles.css?v='+version));
 
 // An installed app that resumes on a later day moves "today" forward.
@@ -519,4 +746,4 @@ resumed.run("today='2026-12-01';selectedDate=today;document.visibilityState='vis
 resumed.listeners.visibilitychange();
 assert.equal(resumed.run('today'),resumed.run('dateKey(new Date())'));
 assert.equal(resumed.run('selectedDate'),resumed.run('today'));
-console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, the lean-out goal, the weekly set volume and schedule change, push-ups and assisted pull-ups, the full-sets start week, ongoing program weeks, workout details, offline assets, legacy logs, the Ask Claude summary and the five-tab layout with folded guidance.');
+console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, the lean-out goal, the weekly set volume and schedule change, push-ups and assisted pull-ups, the full-sets start week, ongoing program weeks, workout details, offline assets, legacy logs, the Ask Claude summary, auto trim and grocery scaling, meal and lift swaps, flip cards, credited meal photos, the adaptive calorie target, legs at three sets, light weeks, double progression, warm-ups, personal bests, pull-up types, Focus Mode, Health paste, the Today rings and the four-tab layout with folded guidance.');

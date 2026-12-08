@@ -1154,8 +1154,8 @@ function healthCard(){
 }
 // Reads the shortcut text, or any text with these labels. Numbers can include thousands separators.
 function parseHealth(text){
- const number=pattern=>{const match=String(text).match(pattern), value=match?Number(match[1].replace(/[,.\s](?=\d{3}\b)/g,'')):NaN;return Number.isFinite(value)?Math.round(value):null};
- const result={steps:number(/steps?\D{0,12}?(\d[\d,. ]*\d|\d)/i),minutes:number(/(?:exercise|active)[^\d\n]{0,20}(\d{1,4})/i),restingHR:number(/resting[^\d\n]{0,20}(\d{2,3})/i)};
+ const number=pattern=>{const match=String(text).match(pattern), value=match?Number(match[1].replace(/[,.\s](?=\d{3}\b)/g,'').replace(',','.')):NaN;return Number.isFinite(value)?Math.round(value):null};
+ const result={steps:number(/steps?\D{0,12}?(\d[\d,. ]*\d|\d)/i),minutes:number(/(?:exercise|active)[^\d\n]{0,20}(\d{1,4}(?:[.,]\d{1,2})?)/i),restingHR:number(/resting[^\d\n]{0,20}(\d{2,3}(?:[.,]\d{1,2})?)/i)};
  const date=String(text).match(/\b(\d{4}-\d{2}-\d{2})\b/)?.[1];
  if(validDate(date))result.date=date;
  return result;
