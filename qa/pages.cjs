@@ -57,7 +57,7 @@ async function main() {
   assert.deepEqual(caches, ['pulse-and-plates:' + root + ':' + version]);
 
   // Every view fits a 390 px screen.
-  for (const view of ['today', 'plan', 'recipes', 'prep', 'gym', 'progress', 'supplements', 'tracker', 'settings', 'more']) {
+  for (const view of ['today', 'plan', 'recipes', 'prep', 'gym', 'progress', 'supplements', 'tracker', 'ask', 'settings', 'more']) {
    await page.goto(root + '#' + view);
    await page.locator('h1').waitFor();
    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, view);

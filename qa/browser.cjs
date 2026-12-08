@@ -32,7 +32,7 @@ async function load(page,hash='#plan',stored={}){
  }
  assert.deepEqual(errors,[]);
  assert.equal(await page.title(),'Pulse & Plates');
- assert.equal(await page.locator('#nav a').count(),9);
+ assert.equal(await page.locator('#nav a').count(),10);
  assert.equal(await page.locator('#tabbar a').count(),5);
  return errors;
 }
@@ -241,6 +241,75 @@ function sampleRecords(){
  Object.assign(checkins[key(0)]??={},{minutes:32});
  return {'ff-anchor':JSON.stringify(key(0)),'ff-program-start':JSON.stringify(key(-7)),'ff-checkin':JSON.stringify(checkins),'ff-log':JSON.stringify(log),'ff-calories':JSON.stringify(calories)};
 }
+// Ask Claude: Share and Copy hand plain text to the share sheet or clipboard and make no network requests.
+async function askFlow(browser){
+ const page=await browser.newPage({viewport:{width:320,height:700},locale:'en-US'});
+ page.setDefaultTimeout(7000);
+ await page.clock.setFixedTime(new Date(2026,11,7,8,30));
+ const requests=[];
+ page.on('request',request=>{if(!/^(data|about|blob):/.test(request.url()))requests.push(request.url())});
+ const errors=await load(page,'#ask',sampleRecords());
+ await page.getByRole('heading',{name:'Ask Claude',exact:true}).waitFor();
+ assert.equal(await page.locator('#tabbar [aria-current]').innerText(),'More');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ assert.equal(await page.getByRole('link',{name:'Open Claude',exact:true}).getAttribute('href'),'https://claude.ai/new');
+ assert.equal(await page.getByRole('link',{name:'Open Claude Code',exact:true}).getAttribute('href'),'https://claude.ai/code');
+ const status=async(selector,text)=>page.waitForFunction(([selector,text])=>document.querySelector(selector).textContent===text,[selector,text]);
+ // Without a share sheet, Share copies the same text the preview shows.
+ await page.evaluate(()=>{
+  window.copied=[];window.shared=[];
+  Object.defineProperty(navigator,'share',{configurable:true,value:undefined});
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.copied.push(text)}}});
+ });
+ await page.getByRole('button',{name:'Share with Claude'}).click();
+ await status('#summary-status','Summary copied. Open Claude and paste it into a new chat.');
+ const copied=await page.evaluate(()=>window.copied[0]);
+ assert.match(copied,/^Pulse & Plates summary, Nov 24 to Dec 7 \(14 days\)/);
+ assert.match(copied,/Blood pressure: \d+ readings, average \d+\/\d+ mm Hg/);
+ assert.match(copied,/Workouts marked done: 13 of 14 days/);
+ assert.equal(copied,await page.locator('#summary-text').textContent());
+ await page.locator('.share-preview summary').click();
+ assert.equal(await page.locator('#summary-text').isVisible(),true);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ // With a share sheet, only plain text goes to it.
+ await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.shared.push(data)}}));
+ await page.getByLabel('Summary covers').selectOption('7');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'share-days');
+ await page.getByRole('button',{name:'Share with Claude'}).click();
+ await status('#summary-status','Summary shared.');
+ const sent=await page.evaluate(()=>window.shared[0]);
+ assert.deepEqual(Object.keys(sent),['text']);
+ assert.match(sent.text,/^Pulse & Plates summary, Dec 1 to Dec 7 \(7 days\)/);
+ await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{throw new DOMException('Cancelled','AbortError')}}));
+ await page.getByRole('button',{name:'Share with Claude'}).click();
+ await status('#summary-status','Sharing cancelled.');
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw new Error('Denied')}}}));
+ await page.getByRole('button',{name:'Copy summary'}).click();
+ await status('#summary-status','This browser could not copy. Select the text and copy it instead.');
+ // A change request needs text, keeps it through a re-render, and copies or shares it.
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.copied.push(text)}}}));
+ await page.getByRole('button',{name:'Copy request'}).click();
+ assert.equal(await page.locator('#change-status').innerText(),'Describe the change first.');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'change-text');
+ const request='Add a reminder to stretch on recovery days';
+ await page.getByLabel('What should change?').fill(request);
+ await page.getByLabel('Summary covers').selectOption('28');
+ assert.equal(await page.getByLabel('What should change?').inputValue(),request);
+ await page.getByRole('button',{name:'Copy request'}).click();
+ await status('#change-status','Request copied. Open Claude Code, pick the repository and paste it.');
+ assert.match(await page.evaluate(()=>window.copied.at(-1)),new RegExp('Change: '+request+'\\n'));
+ await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.shared.push(data)}}));
+ await page.getByRole('button',{name:'Share request'}).click();
+ await status('#change-status','Request shared.');
+ assert.match(await page.evaluate(()=>window.shared.at(-1).text),/^Please update the Pulse & Plates app/);
+ // The More page links here.
+ await page.locator('#tabbar').getByRole('link',{name:'More',exact:true}).click();
+ await page.getByRole('link',{name:/^Ask Claude/}).click();
+ await page.getByRole('heading',{name:'Ask Claude',exact:true}).waitFor();
+ assert.deepEqual(requests,[]);
+ assert.deepEqual(errors,[]);
+ await page.close();
+}
 async function screenshots(browser){
  for(const colorScheme of ['light','dark']){
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,locale:'en-US',colorScheme});
@@ -282,8 +351,9 @@ async function main(){
   assert.equal(await mobile.locator('#tabbar [aria-current]').innerText(),'More');
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await todayFlow(browser);
+  await askFlow(browser);
   await screenshots(browser);
-  console.log('PASS: Chromium Today progress meters, task toggles, check-in, chart readouts, tab bar navigation, meal swaps and add-ons, recipes, groceries, schedule, interactive 3D models, exercise images, set logging, rest timer, calendar navigation, profile, label values, backup export and 390 px layout.');
+  console.log('PASS: Chromium Today progress meters, task toggles, check-in, chart readouts, tab bar navigation, meal swaps and add-ons, recipes, groceries, schedule, interactive 3D models, exercise images, set logging, rest timer, calendar navigation, profile, label values, backup export, Ask Claude share and copy, and 320–390 px layouts.');
  }finally{
   await browser.close();
  }
