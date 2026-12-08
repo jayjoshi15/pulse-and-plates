@@ -960,7 +960,7 @@ function muscleLegend(key) {
 function figureViewer(key) {
  return `<div class="figure-viewer" data-figure="${key}">
   <div class="figure-stage">
-   <img src="assets/figures/${key}.webp" width="840" height="420" alt="${lifts[key]?lifts[key].name:key}: start and end positions, with the worked muscles in colour" loading="lazy" decoding="async">
+   <img src="assets/figures/${key}.webp" width="960" height="480" alt="${lifts[key]?lifts[key].name:key}: start and end positions, with the worked muscles in colour" loading="lazy" decoding="async">
    <canvas hidden aria-label="Rotatable 3D figure. Drag to turn it."></canvas>
    <span class="figure-tag start">Start</span><span class="figure-tag end">End</span>
   </div>
@@ -983,13 +983,14 @@ function connectFigure(viewer) {
  const turn=viewer.querySelector('[data-figure-turn]');
  const model=figureModels[key]();
  const muscles=liftMuscles[key]||[[],[]];
- const light=document.documentElement.dataset.theme==='light'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: light)').matches);
+ // The stage stays dark in both themes so the live figure matches the poster images.
+ const light=false;
  let figure=null,camera,yaw=model.view,position=0,frame=0,start=0,drag=null,started=false;
  const size=()=>{
   const scale=Math.min(window.devicePixelRatio||1,1.75);
   const width=Math.max(160,Math.round(canvas.clientWidth*scale));
   canvas.width=width;
-  canvas.height=Math.round(width*.62);
+  canvas.height=Math.round(width*.5);
  };
  const begin=()=>{
   if(started)return !!figure;

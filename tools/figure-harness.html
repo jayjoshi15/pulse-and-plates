@@ -1,0 +1,18 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<canvas id="c" width="840" height="840"></canvas>
+<script>const lifts={};</script>
+<script src="../docs/figure.js"></script>
+<script>
+let fig=null,lightFig=null;
+window.renderFrame=(key,t,size,light,yaw)=>{
+ const c=document.getElementById('c');
+ if(c.width!==size){c.width=size;c.height=size;fig=null;}
+ if(!fig)fig=createFigure(c,{quality:1,light:false});
+ fig.setLight(!!light);
+ const model=figureModels[key]();
+ const cam=figureCamera(model,yaw??model.view,model.elev||10,1,0);
+ const t0=performance.now();
+ fig.draw(model,t,yaw??model.view,liftMuscles[key],cam);
+ return {url:c.toDataURL('image/png'),ms:performance.now()-t0};
+};
+</script></body></html>

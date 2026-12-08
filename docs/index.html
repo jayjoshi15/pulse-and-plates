@@ -4,22 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Vegetarian meal prep and strength training with Indian recipes, weekly menus, and an on-device tracker.">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f4f1ec" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0e0d0c" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Pulse &amp; Plates">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Pulse &amp; Plates</title>
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=14">
-  <script defer src="data.js?v=14"></script>
-  <script defer src="training.js?v=14"></script>
-  <script defer src="motion.js?v=14"></script>
-  <script defer src="app.js?v=14"></script>
+  <link rel="stylesheet" href="styles.css?v=15">
+  <script defer src="data.js?v=15"></script>
+  <script defer src="training.js?v=15"></script>
+  <script defer src="figure.js?v=15"></script>
+  <script defer src="app.js?v=15"></script>
 </head>
 <body>
   <aside class="sidebar">
@@ -38,6 +38,12 @@
     <div id="recipe-content"></div>
     <form method="dialog"><button aria-label="Close recipe" class="close">×</button></form>
   </dialog>
+  <dialog id="sheet" class="sheet">
+    <span class="grabber" aria-hidden="true"></span>
+    <div id="sheet-content"></div>
+    <form method="dialog"><button aria-label="Close" class="close">×</button></form>
+  </dialog>
+  <dialog id="focus" class="focus" aria-label="Focus Mode"></dialog>
   <aside id="rest-timer" class="rest-timer" hidden aria-label="Workout rest timer">
     <svg class="rest-ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle id="rest-progress" cx="22" cy="22" r="18" pathLength="100" transform="rotate(-90 22 22)"/></svg>
     <div><span id="rest-label" role="status">Rest between sets</span><strong id="rest-time" role="timer"></strong></div>
