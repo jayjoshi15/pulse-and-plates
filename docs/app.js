@@ -58,6 +58,8 @@ function validCheckin(entry){
   (!has('minutes')||Number.isInteger(entry.minutes));
 }
 const validDate=key=>typeof key==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(key)&&dateKey(dateFrom(key))===key;
+const validProgramStart=value=>validDate(value)||(isRecord(value)&&Object.keys(value).length===2&&validDate(value.date)&&
+ Array.isArray(value.tuesdayStarts)&&value.tuesdayStarts.every(key=>validDate(key)&&dayOf(dateFrom(key))===1));
 const validBreakfast=id=>typeof id==='string'&&Object.hasOwn(recipes,id)&&recipes[id].ready&&!recipes[id].addon;
 function validSet(set){
  return isRecord(set)&&Object.keys(set).length===2&&Number.isInteger(set.reps)&&set.reps>=1&&set.reps<=100&&
@@ -70,7 +72,7 @@ function validCalendarField(field,value){
 }
 const recordChecks={
  'ff-anchor':validDate,
- 'ff-program-start':validDate,
+ 'ff-program-start':validProgramStart,
  'ff-profile':value=>everyEntry(value,(key,number)=>['weight','height'].includes(key)&&
   (number===null||(Number.isFinite(number)&&number>0))),
  'ff-addon':value=>typeof value==='string'&&Object.hasOwn(addOnPlans,value),
@@ -145,12 +147,16 @@ let labelValues=read('ff-labels',{});
 applyLabelValues(labelValues);
 let addOn=read('ff-addon','none');
 const addOnIds=()=>addOnPlans[addOn];
-let programStart=read('ff-program-start',null);
+const savedProgram=read('ff-program-start',null);
+let programStart=typeof savedProgram==='string'?savedProgram:savedProgram?.date??null;
+let tuesdayStarts=savedProgram?.tuesdayStarts??[];
 function programWeek(date){
  if(!programStart)return null;
- const start=dateFrom(programStart);
+ if(dateKey(date)<programStart)return 0;
+ const start=mondayOf(dateFrom(programStart));
  return Math.floor((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(start.getFullYear(),start.getMonth(),start.getDate()))/604800000)+1;
 }
+const workoutForDate=date=>training[tuesdayStarts.includes(dateKey(date))?0:dayOf(date)];
 let breakfastSwaps=read('ff-ready-breakfasts',{});
 let workoutSets=read('ff-workout-sets',{});
 const readyRecipes=Object.values(recipes).filter(recipe=>recipe.ready&&!recipe.addon);
@@ -386,22 +392,27 @@ function liftCard(key,date,open,twoSets){
  '<div class="set-history" aria-live="polite">'+setHistory(date,key)+'</div></div></div></details>';
 }
 function gym(){
- const workout=training[gymDay], date=offset(gymMonday,gymDay), dateId=dateKey(date);
+ const date=offset(gymMonday,gymDay), dateId=dateKey(date), workout=workoutForDate(date);
  const done=log[dateId]?.[workoutSlot]==='done';
- const weekCards=training.map((session,i)=>'<button class="day workout-day" type="button" data-gym="'+i+'" aria-pressed="'+(i===gymDay)+'"><strong>'+days[i]+' '+offset(gymMonday,i).getDate()+'</strong><span>'+session.label+'</span></button>').join('');
+ const weekCards=days.map((name,i)=>{
+  const date=offset(gymMonday,i), session=workoutForDate(date);
+  const shifted=i===0&&tuesdayStarts.includes(dateKey(offset(date,1)));
+  return '<button class="day workout-day" type="button" data-gym="'+i+'" aria-pressed="'+(i===gymDay)+'"><strong>'+name+' '+date.getDate()+'</strong><span>'+(shifted?'Moved to Tue':session.label)+'</span></button>';
+ }).join('');
  const week12=programWeek(date);
- let phase='Start your 12-week program in <a href="#settings">App settings</a>.';
+ let phase='Start your 12-week program on <a href="#today">Today</a>.';
  if(week12!==null){
   if(week12<1)phase='Your program starts on '+shortDate.format(dateFrom(programStart))+'.';
   else if(week12<=12)phase='Program week '+week12+' of 12 · '+(week12<=2?'Leave 3–4 clean reps in reserve.':'Add reps first, then a third set where listed.');
   else phase='Program complete. Use the 12-week check below, then start a new block in App settings.';
  }
- return intro('Strength & conditioning','Gym routine','Train chest, back and biceps twice a week, with cable pushdowns on Monday and lateral raises on Friday. Keep Wednesday for legs and core maintenance. Move the suggested walks to any days that suit you.')+
+ return intro('Strength & conditioning','Gym routine','Train chest, back and biceps twice a week, with cable pushdowns in Upper A and lateral raises in Upper B. Keep Wednesday for legs and core maintenance. Move the suggested walks to any days that suit you.')+
  '<div class="section-title"><div><h2>Week of '+shortDate.format(gymMonday)+'</h2><p class="secondary" data-program-week>'+phase+'</p></div><button class="button" data-workout-today>Today</button></div><div class="workout-week" aria-label="Weekly workouts">'+weekCards+'</div>'+
  '<div class="section-title workout-heading"><div><h2>'+workout.name+'</h2><p class="secondary">'+longDate.format(date)+' · '+workout.duration+(workout.lifts.length?' · <span data-set-count>'+setCount(dateId)+' sets logged</span>':'')+'</p></div>'+
  '<div class="actions"><button class="button" data-log-workout="'+dateId+'">Open in calendar</button><button class="button primary" data-finish-workout="'+dateId+'" '+(done?'disabled':'')+'>'+(done?'Workout done':'Mark workout done')+'</button></div></div>'+
+ (tuesdayStarts.includes(dateId)?'<p class="hint">Upper A is scheduled for this Tuesday to start your program.</p>':'')+
  gateBanner(dateId,workout.lifts.length>0)+(workout.lifts.length?'<p class="secondary">Open a lift to play and rotate the 3D demo. Enter load per dumbbell or as shown on the machine. Leave it blank for a body-weight set.</p>'+(workout.note?'<p class="secondary">'+workout.note+'</p>':'')+workout.lifts.map((key,i)=>liftCard(key,dateId,i===0,week12===null||week12<=2)).join(''):'<section class="panel"><p>'+workout.detail+'</p></section>')+
- '<div class="panels"><section class="panel"><h3>12-week progression</h3><p>Warm up with 5–10 minutes of easy walking and a light set for your first press and pull. Cool down gradually.</p><p><strong>Weeks 1–2.</strong> Do two working sets per exercise on Monday and Friday. Start at the low end of the range with 3–4 clean reps left.</p><p><strong>Weeks 3–12.</strong> Add reps first. Add a third set where listed if you’re recovering well. When every set reaches the top of the range twice with 2–3 reps left, make the smallest weight increase and start at the low end again.</p><p><strong>Wednesday maintenance.</strong> Keep two comfortable sets at a steady load. Leave at least four reps in reserve. Build toward 150 minutes of moderate activity weekly. Walks can move to any day or be split into 10–15 minute blocks.</p></section>'+
+ '<div class="panels"><section class="panel"><h3>12-week progression</h3><p>Warm up with 5–10 minutes of easy walking and a light set for your first press and pull. Cool down gradually.</p><p><strong>Weeks 1–2.</strong> Do two working sets per exercise on each upper-body day. Start at the low end of the range with 3–4 clean reps left.</p><p><strong>Weeks 3–12.</strong> Add reps first. Add a third set where listed if you’re recovering well. When every set reaches the top of the range twice with 2–3 reps left, make the smallest weight increase and start at the low end again.</p><p><strong>Wednesday maintenance.</strong> Keep two comfortable sets at a steady load. Leave at least four reps in reserve. Build toward 150 minutes of moderate activity weekly. Walks can move to any day or be split into 10–15 minute blocks.</p></section>'+
  '<section class="panel"><h3>Track progress</h3><p>Average three morning weigh-ins a week. Measure your waist at the navel once a week after breathing out. Log loads and reps for each lift. Every four weeks, measure your relaxed upper arm and chest and take photos in the same light.</p><p><strong>12-week check.</strong> If your goal is a steady weight, aim for an average within about 1 kg of your start, a steady or smaller waist, and more reps or load on presses, rows, pulldowns and curls. Visible upper-body changes usually take several months.</p></section>'+
  '<section class="panel notice"><h3>Train safely</h3><p>If you have high blood pressure, heart or kidney disease, or take blood pressure medicine, ask your clinician about a suitable effort and resting blood pressure limits before you start. Exhale during the effort and inhale as you return. Finish each set with reps in reserve. If you take a beta-blocker, use reps in reserve for lifting and the talk test for walking.</p><p><strong>Skip lifting and contact your clinician</strong> if your resting top number is above 160 or your bottom number is above 100 mm Hg. Skip exercise if your top number is above 180 or your bottom number is above 110. Stop if you feel dizzy or notice a racing or irregular heartbeat. <strong>Call emergency services</strong> for chest pain or pressure, severe shortness of breath, fainting, or stroke symptoms such as sudden weakness or trouble speaking.</p><a href="https://www.heart.org/en/health-topics/high-blood-pressure/changes-you-can-make-to-manage-high-blood-pressure/getting-active-to-control-high-blood-pressure">AHA exercise guidance</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/17638929/">AHA resistance exercise statement</a></section></div>';
 }
@@ -464,7 +475,7 @@ function tracker(){
  const first=new Date(month.getFullYear(),month.getMonth(),1,12);
  const last=new Date(month.getFullYear(),month.getMonth()+1,0,12);
  const date=dateFrom(selectedDate), current=log[selectedDate]||{};
- const {ids,mealSlots,previousPlan,w,d}=dayPlan(selectedDate);
+ const {ids,mealSlots,previousPlan,w}=dayPlan(selectedDate);
  const addOns=datedAddOns(selectedDate,previousPlan);
  const planned=sums(ids.concat(addOns))[0];
  const monthLogs=Object.entries(log).filter(([key])=>key.slice(0,7)===dateKey(first).slice(0,7)).flatMap(([,entry])=>Object.values(entry));
@@ -478,7 +489,7 @@ function tracker(){
   cells+='<button class="cal-day" data-date="'+key+'" aria-label="'+longDate.format(dateFrom(key))+', '+done+' done, '+missed+' missed'+extra.map(text=>', '+text).join('')+'" aria-pressed="'+(key===selectedDate)+'" '+(key===today?'aria-current="date"':'')+'>'+
    '<span class="day-num'+(key>today?' future':'')+'" style="--p:'+Math.round(requiredDone/requiredSlots.length*100)+'">'+i+'</span><span class="marks" aria-hidden="true">'+(missed?'<i class="red"></i>':'')+(calorieLog[key]?'<i class="calorie-mark"></i>':'')+(checkins[key]?'<i class="checkin-mark"></i>':'')+'</span></button>';
  }
- const tasks=[...ids.map((id,i)=>[mealSlots[i],slots[mealSlots[i]],recipes[id].name]),[workoutSlot,'Workout',training[d].name],
+ const tasks=[...ids.map((id,i)=>[mealSlots[i],slots[mealSlots[i]],recipes[id].name]),[workoutSlot,'Workout',workoutForDate(date).name],
   ...addOns.map(id=>[addOnSlots[id],addOnLabels[id==='nutstopup'?'nuts':'milk']+' add-on',recipes[id].name])];
  return intro('Schedule & progress','Calendar tracker','Mark meals and workouts as done or missed, and log calories for any day. Records stay on this device.')+
  '<div class="tracker-layout"><section class="panel"><div class="section-title"><h2>'+fmt.format(month)+'</h2><div class="actions"><button class="button" data-month="-1" aria-label="Previous month">‹</button><button class="button" data-today>Today</button><button class="button" data-month="1" aria-label="Next month">›</button></div></div><div class="calendar">'+cells+'</div><p class="fine month-summary">'+monthLogs.filter(s=>s==='done').length+' done · '+monthLogs.filter(s=>s==='missed').length+' missed this month</p><p class="fine cal-legend" aria-hidden="true"><span><i class="legend-ring"></i>Done</span><span><i class="red"></i>Missed</span><span><i class="calorie-mark"></i>Calories</span><span><i class="checkin-mark"></i>Check-in</span></p></section>'+
@@ -542,7 +553,7 @@ function tile(icon,tone,title,value,caption,action){
 }
 function summary(){
  const date=dateFrom(today), part=partOfDay(new Date().getHours()), week12=programWeek(date), weight=bodyWeight();
- const {ids,mealSlots,previousPlan}=dayPlan(today), entry=log[today]||{}, workout=training[dayOf(date)];
+ const {ids,mealSlots,previousPlan}=dayPlan(today), entry=log[today]||{}, workout=workoutForDate(date);
  const sub=[menus[weekOf(date)].name,week12>=1&&week12<=12?'Program week '+week12+' of 12':null].filter(Boolean).join(' · ');
  const trend=weightTrend(), bp=latest('systolic'), days=streak(), left=groceriesLeft();
  const yesterday=dateKey(offset(date,-1));
@@ -561,7 +572,8 @@ function summary(){
   tile('streak','protein','Meal streak',days+' day'+(days===1?'':'s'),'Every meal marked done','#tracker'),
   tile('prep','neutral','Groceries',left?left+' left':'All checked',menus[week].name+' · '+(prepDays===7?'full week':'Mon–Wed'),'#prep')
  ];
- return '<header class="today-head sky-'+part+'"><div><p class="eyebrow">'+dayDate.format(date)+'</p><h1>'+greetings[part]+'</h1><p class="today-sub">'+sub+'</p></div>'+
+ return '<header class="today-head sky-'+part+'"><div><p class="eyebrow">'+dayDate.format(date)+'</p><h1>'+greetings[part]+'</h1><p class="today-sub">'+sub+'</p>'+
+  (programStart?'':'<button type="button" class="button start-program" data-restart-program>Start today</button><p id="program-status" role="status"></p>')+'</div>'+
   '<a class="avatar-link" href="#settings" aria-label="Profile and settings">'+svg('settings')+'</a></header>'+
   '<div class="dash-pair"><section class="card targets-card" aria-labelledby="targets-title"><div class="card-head"><h2 id="targets-title">Today’s progress</h2><a class="card-link" href="#progress">View progress</a></div>'+
   targetMeters(todayTargets())+'<p class="fine">Protein estimates use meals and add-ons marked done'+(weight?', with a reference of 1.6 g/kg':' and a target based on the plan')+'. Log your actual active minutes in the check-in.</p></section>'+
@@ -760,7 +772,7 @@ function settings(){
  '<section class="panel"><h2>Your food labels</h2><p>Enter values per 100 g from your own labels. Leave a box blank to keep the generic value shown. Totals, recipes and groceries update everywhere. For homemade dahi, use your milk label and batch yield.</p>'+
  '<form id="label-form" class="label-form">'+labelFoods.map(key=>'<fieldset><legend>'+defaultFoods[key][0]+'</legend>'+labelField(key,1,'kcal')+labelField(key,2,'Protein g')+labelField(key,3,'Sodium mg')+'</fieldset>').join('')+
  '<div class="actions"><button class="button primary" type="submit">Save label values</button><button class="button" type="button" data-reset-labels>Use generic values</button></div><p id="label-status" class="fine" role="status"></p></form></section>'+
- '<section class="panel"><h2>12-week program</h2><p>'+(programStart?'Your program started the week of '+longDate.format(dateFrom(programStart))+'.':'Start the program the week you begin lifting.')+'</p><button class="button" type="button" data-restart-program>Start week 1 this week</button><p id="program-status" class="fine" role="status"></p></section>'+
+ '<section class="panel"><h2>12-week program</h2><p>'+(programStart?'Your program started on '+longDate.format(dateFrom(programStart))+'.':'Start the program on the day you begin lifting.')+'</p><button class="button" type="button" data-restart-program>'+(programStart?'Restart week 1 today':'Start week 1 today')+'</button><p id="program-status" class="fine" role="status"></p></section>'+
  '<section class="panel"><h2>Back up your data</h2><p>Your records live only on this device. Safari and the Home Screen app can keep separate data, so use one of them and save a backup now and then.</p><div class="actions"><button class="button primary" type="button" data-export>Save a backup</button><input id="import-file" class="visually-hidden" type="file" accept="application/json,.json"><label class="button" for="import-file">Restore a backup</label></div><p id="backup-status" class="fine" role="status"></p></section>'+
  '<section class="panel"><h2>Install on iPhone</h2><ol><li>Open Pulse &amp; Plates in Safari.</li><li>Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</li><li>Turn on <strong>Open as Web App</strong> if it appears, then tap <strong>Add</strong>.</li></ol>'+
  '<p>Open Pulse &amp; Plates from your Home Screen to use it like an app.</p></section></div>';
@@ -922,6 +934,26 @@ function startRest(key){
  restTotal=Number.parseInt(lifts[key].rest,10);
  restEnd=Date.now()+restTotal*1000;
  runRest();
+}
+function openWorkout(date){
+ gymDay=dayOf(date);
+ gymMonday=mondayOf(date);
+ location.hash='gym';
+}
+function startProgram(start=dateKey(new Date())){
+ const date=dateFrom(start), monday=dateKey(mondayOf(date));
+ const moveUpper=dayOf(date)===1&&log[monday]?.[workoutSlot]!=='done'&&!setCount(monday);
+ const starts=moveUpper&&!tuesdayStarts.includes(start)?[...tuesdayStarts,start]:tuesdayStarts;
+ if(!save('ff-program-start',{date:start,tuesdayStarts:starts})){
+  document.querySelector('#program-status').textContent='This browser could not save your program start.';
+  return;
+ }
+ programStart=start;
+ tuesdayStarts=starts;
+ refreshToday(start);
+ if(route()!=='settings'){openWorkout(date);return}
+ render(false,'[data-restart-program]');
+ document.querySelector('#program-status').textContent='Week 1 starts '+longDate.format(date)+'.';
 }
 dialog.setAttribute('aria-labelledby','recipe-title');
 dialog.addEventListener('close',()=>opener?.focus());
@@ -1092,13 +1124,7 @@ document.addEventListener('click',e=>{
   location.hash='tracker';
   return;
  }
- if(ds.openWorkout){
-  const date=dateFrom(ds.openWorkout);
-  gymDay=dayOf(date);
-  gymMonday=mondayOf(date);
-  location.hash='gym';
-  return;
- }
+ if(ds.openWorkout){openWorkout(dateFrom(ds.openWorkout));return}
  if('workoutToday'in ds){
   gymMonday=mondayOf(dateFrom(today));
   gymDay=dayOf(dateFrom(today));
@@ -1124,17 +1150,7 @@ document.addEventListener('click',e=>{
   document.querySelector('#label-status').textContent='Generic values restored.';
   return;
  }
- if('restartProgram'in ds){
-  const start=dateKey(mondayOf(dateFrom(today)));
-  if(!save('ff-program-start',start)){
-   document.querySelector('#program-status').textContent='This browser could not save your program start.';
-   return;
-  }
-  programStart=start;
-  render(false,'[data-restart-program]');
-  document.querySelector('#program-status').textContent='Week 1 starts '+longDate.format(dateFrom(programStart))+'.';
-  return;
- }
+ if('restartProgram'in ds){startProgram();return}
  if('addRest'in ds){
   const now=Date.now();
   restEnd=Math.max(restEnd,now)+15000;
@@ -1174,15 +1190,16 @@ window.addEventListener('storage',e=>{
  if(restored&&restored.id!==openedRestore?.id)location.reload();
 });
 // An installed iPhone app can resume days later, so move "today" forward when the date changes.
-document.addEventListener('visibilitychange',()=>{
- if(document.visibilityState!=='visible')return;
- const now=dateKey(new Date());
- if(now===today)return;
+function refreshToday(now=dateKey(new Date())){
+ if(now===today)return false;
  today=now;
  const date=dateFrom(today);
  week=weekOf(date);day=dayOf(date);gymDay=day;gymMonday=mondayOf(date);
  selectedDate=today;month=date;
- render();
+ return true;
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='visible'&&refreshToday())render();
 });
 render();
 if (document.documentElement.dataset.offline === 'enabled' && 'serviceWorker' in navigator) {

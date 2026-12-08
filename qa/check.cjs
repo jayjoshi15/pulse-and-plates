@@ -84,12 +84,24 @@ storage.delete('ff-labels');
 // The meal-plan anchor cannot start the lifting program.
 assert.equal(app.run("programWeek(dateFrom('2027-03-01'))"),null);
 const settings=setup('#settings');
-settings.run("today='2026-12-07'");
-settings.click({restartProgram:''});
+settings.run("startProgram('2026-12-07')");
 assert.equal(settings.run("programWeek(dateFrom('2026-12-07'))"),1);
 assert.equal(settings.run("programWeek(dateFrom('2027-02-28'))"),12);
 assert.equal(settings.run("programWeek(dateFrom('2027-03-01'))"),13);
 assert.equal(setup('#gym').run('programStart'),'2026-12-07');
+const mondayProgram=storage.get('ff-program-start');
+settings.run("startProgram('2026-12-08')");
+assert.equal(settings.run('programStart'),'2026-12-08');
+assert.equal(settings.run("programWeek(dateFrom('2026-12-07'))"),0);
+assert.equal(settings.run("programWeek(dateFrom('2026-12-08'))"),1);
+assert.equal(settings.run("programWeek(dateFrom('2026-12-14'))"),2);
+assert.equal(settings.run("workoutForDate(dateFrom('2026-12-08'))===training[0]"),true);
+assert.equal(settings.run("workoutForDate(dateFrom('2026-12-11'))===training[4]"),true);
+assert.equal(setup('#gym').run("workoutForDate(dateFrom('2026-12-08'))===training[0]"),true);
+settings.run("log['2026-12-14']={scheduleVersion:2,4:'done'};startProgram('2026-12-15')");
+assert.equal(settings.run("workoutForDate(dateFrom('2026-12-15'))===training[1]"),true);
+assert.equal(settings.run("workoutForDate(dateFrom('2026-12-08'))===training[0]"),true);
+storage.set('ff-program-start',mondayProgram);
 // Use exactly the seven completed dates, without today's partial entry.
 const calories=setup('#plan');
 calories.run(`today='2026-12-07';calorieLog={

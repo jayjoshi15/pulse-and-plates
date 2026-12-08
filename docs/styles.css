@@ -156,6 +156,8 @@ dialog h2{padding-right:36px}
 .today-head h1{margin:2px 0 6px;color:#fff}
 .today-head .eyebrow{margin:0;font-size:.8rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.9}
 .today-sub{margin:0;font-weight:500;opacity:.96;max-width:28ch}
+.start-program{margin-top:12px;min-height:44px;background:#fff6ec;color:#542a23;border-color:transparent}
+.today-head #program-status:empty{display:none}
 .today-head h1,.today-head .eyebrow,.today-sub{text-shadow:0 1px 12px #251413a6}
 .sky-morning{background:radial-gradient(circle at 88% 8%,rgba(255,206,140,.8),transparent 44%),linear-gradient(160deg,#b4472c 15%,#8a2f3c)}
 .sky-afternoon{background:radial-gradient(circle at 88% 10%,rgba(255,226,150,.62),transparent 42%),linear-gradient(160deg,#2b6a5e 15%,#1f4757)}

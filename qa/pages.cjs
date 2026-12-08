@@ -163,6 +163,7 @@ async function main() {
   for (const invalid of [
    {'ff-anchor':'12345'},
    {'ff-program-start':JSON.stringify('2026-02-30')},
+   {'ff-program-start':JSON.stringify({date:'2026-12-08',tuesdayStarts:['2026-12-07']})},
    {'ff-labels':JSON.stringify({paneer:{1:'unknown'}})},
    {'ff-workout-sets':JSON.stringify({'2026-12-07':{press:[{reps:9,kg:'unknown'}]}})},
    {'ff-calories':JSON.stringify({'2026-12-06':{intake:2100,burn:-1}})},
@@ -204,7 +205,7 @@ async function main() {
   await other.close();
 
   // Program dates and subsequent writes persist after a restore.
-  await page.getByRole('button', {name: 'Start week 1 this week'}).click();
+  await page.getByRole('button', {name: 'Start week 1 today'}).click();
   await page.goto(root + '#gym');
   await page.reload();
   await page.locator('[data-gym="0"]').click();
@@ -221,9 +222,36 @@ async function main() {
   assert.equal(await page.locator('[data-checkin="2026-12-07"]').getByLabel('Weight (kg)').inputValue(), '70.4');
   assert.equal(await page.getByLabel('Right upper arm (cm)', {exact:true}).inputValue(), '31.5');
 
+  // A Tuesday start uses the phone's date for the workout and the calendar log.
+  const starter = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'en-US',timezoneId:'UTC'});
+  const starterErrors = [];
+  starter.on('pageerror', error => starterErrors.push(error.message));
+  await starter.clock.setFixedTime(new Date('2026-12-08T12:00:00Z'));
+  await starter.goto(root);
+  await starter.getByRole('button', {name:'Start today',exact:true}).tap();
+  assert.match(await starter.locator('[data-program-week]').innerText(), /Program week 1 of 12/);
+  assert.match(await starter.locator('.workout-heading').innerText(), /Upper A.*Tuesday, December 8, 2026/s);
+  assert.match(await starter.locator('[data-gym="0"]').innerText(), /Moved to Tue/);
+  const firstLift = starter.locator('[data-lift="press"]');
+  await firstLift.getByLabel('Reps', {exact:true}).fill('8');
+  await firstLift.getByLabel('Load in kg').fill('12');
+  await firstLift.getByRole('button', {name:'Save set',exact:true}).click();
+  await starter.getByRole('button', {name:'Open in calendar',exact:true}).tap();
+  assert.equal(await starter.locator('[data-date="2026-12-08"]').getAttribute('aria-pressed'), 'true');
+  assert.match(await starter.locator('.tracker-items').innerText(), /Upper A/);
+  await starter.getByRole('button', {name:'Mark workout done',exact:true}).click();
+  await starter.reload();
+  assert.equal(await starter.getByRole('button', {name:'Mark workout done',exact:true}).getAttribute('aria-pressed'), 'true');
+  await starter.getByRole('button', {name:'View workout',exact:true}).click();
+  assert.match(await firstLift.locator('.set-history').innerText(), /8 reps · 12 kg/);
+  await starter.goto(root + '#settings');
+  assert.match(await starter.getByText(/Your program started on/).innerText(), /Tuesday, December 8, 2026/);
+  assert.deepEqual(starterErrors, []);
+  await starter.close();
+
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
-  console.log('PASS: GitHub Pages path, Today on first load, check-ins that persist through reload, backup and restore, no requests to other hosts, offline reload, 390 px views, calorie logs and meal comparison, backup validation and restore, quota recovery, cross-tab refresh, and saves after restore.');
+  console.log('PASS: Pages install, Tuesday program start and calendar logging, check-ins, offline reload, responsive views, calorie comparison, and atomic backup restore.');
  } finally {
   await browser?.close();
   server.close();
