@@ -182,7 +182,7 @@ async function walkThrough(page){
  await page.getByRole('button',{name:'Dismiss',exact:true}).click();
  assert.equal(await page.locator('#rest-timer').isVisible(),false);
 
- for(const [day,key] of [[0,'pushdown'],[2,'overhead'],[2,'crunch'],[4,'rearFly'],[4,'lateral'],[4,'pullUp']]){
+ for(const [day,key] of [[0,'pushdown'],[2,'overhead'],[2,'crunch'],[4,'rearFly'],[4,'lateral'],[4,'smithPress'],[4,'pullUp']]){
   await page.locator('[data-gym="'+day+'"]').click();
   const lift=page.locator('[data-lift="'+key+'"]');
   // The first lift of a day opens on its own.
@@ -238,6 +238,29 @@ async function walkThrough(page){
  await page.locator('#nav').getByRole('link',{name:'Settings',exact:true}).click();
  await page.getByRole('button',{name:'Use generic values'}).click();
  assert.equal(await page.locator('[name="paneer-1"]').inputValue(),'');
+ // Pounds: log a Smith press set in lb. It saves in kg and shows in lb, then kg again after switching back.
+ await page.locator('#unit-select').selectOption('lb');
+ assert.match(await page.locator('#unit-status').innerText(),/pounds/);
+ assert.equal(await page.getByLabel('Smith machine (lb)').getAttribute('placeholder'),'5');
+ await page.locator('#nav').getByRole('link',{name:'Gym',exact:true}).click();
+ await page.locator('[data-gym="4"]').click();
+ const smith=page.locator('[data-lift="smithPress"]');
+ if(!await smith.evaluate(element=>element.open))await smith.locator('summary').first().click();
+ await smith.getByLabel('Reps',{exact:true}).fill('12');
+ await smith.getByLabel('Load in lb').fill('50');
+ await smith.getByRole('button',{name:'Save set'}).click();
+ assert.match(await smith.locator('.set-history').innerText(),/12 reps · 50 lb/);
+ const smithDate=await smith.locator('form').getAttribute('data-workout-date');
+ assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('ff-workout-sets')))[smithDate].smithPress[0].kg,22.6796);
+ await page.getByRole('button',{name:'Dismiss',exact:true}).click();
+ await page.locator('#nav').getByRole('link',{name:'Settings',exact:true}).click();
+ await page.locator('#unit-select').selectOption('kg');
+ await page.locator('#nav').getByRole('link',{name:'Gym',exact:true}).click();
+ await page.locator('[data-gym="4"]').click();
+ if(!await smith.evaluate(element=>element.open))await smith.locator('summary').first().click();
+ assert.match(await smith.locator('.set-history').innerText(),/12 reps · 22\.68 kg/);
+ await smith.getByRole('button',{name:'Undo last set'}).click();
+ await page.locator('#nav').getByRole('link',{name:'Settings',exact:true}).click();
  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Save a backup'}).click()]);
  const backup=JSON.parse(fs.readFileSync(await download.path(),'utf8'));
  assert.equal(backup.app,'pulse-and-plates');
@@ -490,7 +513,7 @@ async function main(){
   await todayFlow(browser);
   await askFlow(browser);
   await screenshots(browser);
-  console.log('PASS: Chromium Today rings, week strip, task toggles, check-in, Health paste, chart readouts, heatmap, four-tab bar and profile menu, meal cards with photos, flip, breakfast and lunch swap sheets, cook mode, list view, add-ons, recipes, groceries with pantry, schedule, live 3D figures and posters, set logging, rest timer, calendar navigation, profile, label values, backup export, Ask Claude share and copy, and 320–1280 px layouts.');
+  console.log('PASS: Chromium Today rings, week strip, task toggles, check-in, Health paste, chart readouts, heatmap, four-tab bar and profile menu, meal cards with photos, flip, breakfast and lunch swap sheets, cook mode, list view, add-ons, recipes, groceries with pantry, schedule, live 3D figures and posters, set logging in kg and lb, rest timer, calendar navigation, profile, label values, backup export, Ask Claude share and copy, and 320–1280 px layouts.');
  }finally{
   await browser.close();
   server.close();

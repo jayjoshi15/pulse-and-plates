@@ -400,6 +400,67 @@ function pullUp() {
  ]};
 }
 
+// The Smith bar runs straight up and down on its rails, so the hands keep one grip width over mid-chest.
+function smithPress() {
+ const model=benchPress(false,false);
+ const grip=(elbows,height)=>({...model.from,elbows,hands:sides.map(s=>[s*.38,height,-.53])});
+ return {...model,weight:undefined,handle:'smith',
+  from:grip(sides.map(s=>[s*.45,.56,-.49]),.8),
+  to:grip(sides.map(s=>[s*.3,.9,-.57]),1.12),
+  gear:[...model.gear,
+   [[-.55,.04,-.53],[-.55,1.45,-.53],.07],
+   [[.55,.04,-.53],[.55,1.45,-.53],.07]
+  ]
+ };
+}
+
+// Standing between two pulleys at shoulder height, the hands sweep from wide to together in front of the chest.
+function cableFly() {
+ const stand=(elbows,hands)=>{
+  const pose=athlete([0,.9,-.04],[0,1.36,.1]);
+  pose.knees=[[-.15,.5,.22],[.15,.5,-.18]];
+  pose.feet=[[-.16,.08,.32],[.16,.13,-.36]];
+  pose.toes=[[-.16,.03,.46],[.16,.02,-.25]];
+  pose.elbows=elbows;
+  pose.hands=hands;
+  return pose;
+ };
+ return {
+  from:stand(sides.map(s=>[s*.46,1.31,.06]),sides.map(s=>[s*.64,1.3,.23])),
+  to:stand(sides.map(s=>[s*.3,1.3,.33]),sides.map(s=>[s*.1,1.3,.49])),
+  view:30,elev:16,anchors:sides.map(s=>[s*.92,1.4,-.2]),gear:[
+   [[-.96,.04,-.22],[-.96,1.9,-.22],.08],
+   [[.96,.04,-.22],[.96,1.9,-.22],.08]
+  ]
+ };
+}
+
+// Forearms rest on the pads and the back stays on the back pad while the knees rise toward the chest.
+function kneeRaise() {
+ const hang=(knee,foot,toe)=>{
+  const pose=athlete([0,1.2,-.02],[0,1.68,-.04]);
+  pose.elbows=sides.map(s=>[s*.25,1.41,-.02]);
+  pose.hands=sides.map(s=>[s*.25,1.43,.23]);
+  pose.knees=sides.map(s=>[s*.12,...knee]);
+  pose.feet=sides.map(s=>[s*.12,...foot]);
+  pose.toes=sides.map(s=>[s*.12,...toe]);
+  return pose;
+ };
+ return {
+  from:hang([.74,.08],[.3,.05],[.25,.17]),
+  to:hang([1.24,.4],[.8,.5],[.77,.63]),
+  view:62,elev:12,gear:[
+   [[0,1.05,-.15],[0,1.72,-.15],.32,'pad'],
+   [[-.27,1.35,-.12],[-.27,1.35,.2],.1,'pad'],
+   [[.27,1.35,-.12],[.27,1.35,.2],.1,'pad'],
+   [[-.25,1.36,.25],[-.25,1.5,.25],.045],
+   [[.25,1.36,.25],[.25,1.5,.25],.045],
+   [[-.33,.04,-.24],[-.33,1.8,-.24],.07],
+   [[.33,.04,-.24],[.33,1.8,-.24],.07]
+  ]
+ };
+}
+
 const figureModels = {
  press:()=>benchPress(false,false), row:supportedRow, pulldown:()=>seated('pulldown'),
  fly:()=>benchPress(false,true), curl:()=>curl(false), squat, hinge, calf, birdDog,
@@ -407,7 +468,8 @@ const figureModels = {
  machinePress:()=>seated('press'), hammer:()=>curl(true),
  lateral:lateralRaise, pushdown,
  overhead:overheadExtension, cableCurl, crunch, legRaise, rearFly, pushUp, pullUp,
- pecDeck, seatedLateral, reverseFly, legPress, splitSquat, gluteBridge, plank
+ pecDeck, seatedLateral, reverseFly, legPress, splitSquat, gluteBridge, plank,
+ smithPress, cableFly, kneeRaise
 };
 
 // The order matches the shader's muscle slots.
@@ -425,6 +487,8 @@ const liftMuscles = {
  pushUp:[['chest'],['frontDelts','triceps','abs']],
  fly:[['chest'],['frontDelts']],
  pecDeck:[['chest'],['frontDelts']],
+ smithPress:[['chest'],['frontDelts','triceps']],
+ cableFly:[['chest'],['frontDelts']],
  row:[['lats','upperBack'],['rearDelts','biceps','forearms']],
  cable:[['upperBack','lats'],['rearDelts','biceps']],
  pulldown:[['lats'],['biceps','upperBack','rearDelts']],
@@ -447,6 +511,7 @@ const liftMuscles = {
  birdDog:[['lowerBack','abs'],['glutes','rearDelts']],
  crunch:[['abs'],['obliques']],
  legRaise:[['abs'],['obliques','quads']],
+ kneeRaise:[['abs'],['obliques','quads']],
  plank:[['abs'],['obliques','frontDelts','glutes']]
 };
 
@@ -523,6 +588,8 @@ function figureScene(model,t) {
   if(model.handle==='pulldown')part([0,1.96,.1],middle,.006,6);
   if(model.handle==='row')part([0,.8,.9],middle,.006,6);
   if(model.handle==='pushdown')part([0,2.0,.42],middle,.006,6);
+  // A Smith bar: one long handle with a plate at each end.
+  if(model.handle==='smith')part(middle,[.62,0,0],.16,3);
   if(model.handle==='press')for(let i=0;i<2;i++)part([sides[i]*.44,1.24,-.42],p.hands[i],.03,0);
   if(model.handle==='deck')for(let i=0;i<2;i++){
    const top=v3.add(p.hands[i],[0,.08,0]);
@@ -532,6 +599,10 @@ function figureScene(model,t) {
    part([sides[i]*.2,1.6,-.12],elbow,.022,0);
   }
  }
+ if(model.anchors)model.anchors.forEach((anchor,i)=>{
+  part(anchor,p.hands[i],.006,6);
+  part(v3.add(p.hands[i],[0,-.05,0]),v3.add(p.hands[i],[0,.05,0]),.018,4);
+ });
  if(model.anchor){
   const end=model.anchorHand===undefined?middle:p.hands[model.anchorHand];
   part(model.anchor,end,.006,6);
@@ -546,7 +617,11 @@ function figurePoints(model) {
  for(let i=0;i<=8;i++){
   const scene=figureScene(model,i/8);
   points.push(...scene.joints);
-  for(const [a,b,r,kind] of scene.gear)if(kind!==6&&kind!==5)points.push(a,kind===3?v3.add(a,b):b);
+  for(const [a,b,r,kind] of scene.gear)if(kind!==6&&kind!==5){
+   points.push(a,kind===3?v3.add(a,b):b);
+   // A bar reaches as far on the other side, so frame both ends.
+   if(kind===3&&v3.len(b)>.2)points.push(v3.sub(a,b));
+  }
  }
  return points;
 }

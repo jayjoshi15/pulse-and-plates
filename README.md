@@ -38,13 +38,14 @@ Four tabs keep each screen short: **Today**, **Meals** (Plan, Recipes and Grocer
 
 ### Gym
 
-- Train three days a week: Upper A (chest and arms), Legs, arms & abs, and Upper B (back and shoulders), with walks on the other days. Weeks 1 and 2 use two sets per lift; from week 3 most upper-body lifts use three. Every sixth week is a light week with two sets at your working weight.
+- Train three days a week: Upper A (chest and arms), Legs, arms & abs, and Upper B (back and shoulders), with walks on the other days. The plan uses dumbbells, adjustable benches, a cable station with two adjustable pulleys, a lat pulldown and low row, and a Smith machine. Weeks 1 and 2 use two sets per lift; from week 3 most upper-body lifts use three. Every sixth week is a light week with two sets at your working weight.
 - Legs move to three sets from week 5, unless a blood pressure reading in the last two weeks was 140/90 or higher or a week-4 leg set fell below 8 reps.
 - Tap the play button to start **Focus Mode**: one exercise per screen, large steppers, and a big save button. Supersets alternate without rest. The rest timer starts after each save, and a summary lists your sets and new bests.
-- Follow double progression. When every set reaches the top of the rep range in two sessions in a row, the app suggests the smallest load step for your equipment. Two sessions with a set below the range suggest dropping about 10%. Set your dumbbell, machine and cable steps in Settings.
+- Follow double progression. When every set reaches the top of the rep range in two sessions in a row, the app suggests the smallest load step for your equipment. Two sessions with a set below the range suggest dropping about 10%. Set your dumbbell, machine, cable and Smith machine steps in Settings.
 - See warm-up sets for the first push and pull lift of the day, a **New best** badge from your estimated one-rep max, and a list of personal bests on Progress.
-- Swap an exercise for one that trains the same muscles with other equipment.
-- Choose machine, band or slow-lowering pull-ups. Only machine sets count toward your assistance records. Push-ups start on a bench until 15 clean reps feel steady.
+- Log loads in kilograms or pounds. Choose **Lifting units** in Settings to match your gym. Sets are always saved in kg, so switching converts what you see without changing your records. Pound steps default to 5 lb for dumbbells, cables and Smith plates and 10 lb for machines. Body weight stays in kg.
+- Swap an exercise for one that trains the same muscles with other equipment, such as a cable chest fly for the dumbbell fly or captain’s chair knee raises for lying leg raises.
+- Choose machine, band or slow-lowering pull-ups. Later weeks keep your last choice, so a gym without an assisted pull-up machine needs one tap. Only machine sets count toward your assistance records. Push-ups start on a bench until 15 clean reps feel steady.
 - Open **How to do it** to see a start and end figure with the worked muscles in colour. Tap **Play rep** or **Turn**, or drag, to move the live 3D figure. The app draws the figures itself.
 - Skip lifting when your logged blood pressure is above 160/100, and skip all exercise above 180/110. Above 180/120 the app shows the recheck and emergency guidance.
 

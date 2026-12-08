@@ -83,11 +83,19 @@ app.run(`
  if(!maintenanceLifts.every(key=>lifts[key].reps.startsWith('2 ×')))throw Error('Maintenance sets');
  if(Object.values(lifts).some(lift=>!/^[23] × \\d+–\\d+/.test(lift.reps)))throw Error('Set counts');
 `);
-const weeklySets=JSON.parse(app.run(`const sets={};for(const day of training)for(const key of day.lifts){const group={press:'chest',fly:'chest',incline:'chest',machinePress:'chest',row:'back',pulldown:'back',cable:'back',curl:'biceps',cableCurl:'biceps',hammer:'biceps',pushUp:'chest',pullUp:'back',pushdown:'triceps',overhead:'triceps',lateral:'side delts',rearFly:'rear delts',crunch:'abs',legRaise:'abs',squat:'legs',hinge:'legs'}[key];sets[group]=(sets[group]||0)+Number(lifts[key].reps[0])}JSON.stringify(sets)`));
+const weeklySets=JSON.parse(app.run(`const sets={};for(const day of training)for(const key of day.lifts){const group={press:'chest',fly:'chest',incline:'chest',machinePress:'chest',smithPress:'chest',cableFly:'chest',kneeRaise:'abs',row:'back',pulldown:'back',cable:'back',curl:'biceps',cableCurl:'biceps',hammer:'biceps',pushUp:'chest',pullUp:'back',pushdown:'triceps',overhead:'triceps',lateral:'side delts',rearFly:'rear delts',crunch:'abs',legRaise:'abs',squat:'legs',hinge:'legs'}[key];sets[group]=(sets[group]||0)+Number(lifts[key].reps[0])}JSON.stringify(sets)`));
 assert.deepEqual(weeklySets,{chest:13,back:12,biceps:9,triceps:6,'side delts':6,'rear delts':3,abs:6,legs:4});
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-02'))===previousTraining[2]"),true);
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-09'))===training[2]"),true);
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-07')).lifts.includes('legRaise')"),false);
+// The gym plan: a Smith machine press replaces the machine chest press. Cable fly and captain's chair knee raises are swaps.
+assert.equal(app.run("training[4].lifts.join()"),'pullUp,incline,cable,smithPress,lateral,rearFly,hammer');
+assert.equal(app.run("previousTraining[4].lifts.includes('machinePress')&&!training.some(day=>day.lifts.includes('machinePress'))"),true);
+assert.equal(app.run("equipmentOf('smithPress')+','+equipmentOf('cableFly')+','+equipmentOf('kneeRaise')"),'smith,cable,bodyweight');
+assert.equal(app.run("swapOptions('smithPress').join()+' / '+swapOptions('fly').join()+' / '+swapOptions('legRaise').join()"),'press,incline,machinePress,pushUp / pecDeck,cableFly / crunch,plank,kneeRaise');
+assert.match(app.run("liftSwapSheet('smithPress','2026-12-11')"),/Smith machine bench press<\/strong><small>Chest · Smith machine · Planned/);
+assert.match(app.run("liftSwapSheet('legRaise','2026-12-07')"),/Captain’s chair knee raise<\/strong><small>Lower abs · Body weight/);
+assert.match(app.run("training[4].note"),/With no assisted pull-up machine, choose Band or Slow lowering once and later weeks keep it/);
 // Meals open as swipeable cards for the day; the list view shows the same meals as rows.
 assert.equal((app.node('#main').innerHTML.match(/class="meal-card/g)||[]).length,3);
 assert.match(app.node('#main').innerHTML,/data-carousel/);
@@ -685,9 +693,54 @@ assert.equal(storage.get('ff-pullup-type'),'{"2026-12-11":"negative"}');
 assert.equal(dp.run("pullUpType('2026-12-11')+','+pullUpType('2026-12-04')+','+pullUpTopFor('negative')+','+pullUpTopFor('band')"),'negative,machine,6,10');
 assert.equal(dp.run("JSON.stringify(bestMarks('pullUp','2026-12-11',[{reps:10,kg:0}]))"),'[false]');
 dp.click({pullupType:'machine',workoutDate:'2026-12-11'});
-assert.equal(storage.get('ff-pullup-type'),'{}');
+assert.equal(storage.get('ff-pullup-type'),'{"2026-12-11":"machine"}');
 assert.equal(dp.run("parseRecord('ff-pullup-type','{\"2026-12-11\":\"rope\"}')"),undefined);
+// A day with no sets follows the latest earlier choice. Days logged before the choice existed stay machine days.
+dp.click({pullupType:'negative',workoutDate:'2026-12-11'});
+assert.equal(dp.run("pullUpType('2026-12-18')+','+pullUpType('2026-12-04')+','+pullUpType('2026-12-01')"),'negative,machine,machine');
+// The first set fixes the day's type, so a later choice on an earlier day never changes it.
+const storedSets=storage.get('ff-workout-sets');
+const setForm=(key,date,values)=>({dataset:{setLift:key,workoutDate:date},values,closest:()=>null});
+dp.listeners.submit({target:setForm('pullUp','2026-12-18',{reps:'4',load:''}),preventDefault(){}});
+assert.equal(storage.get('ff-pullup-type'),'{"2026-12-11":"negative","2026-12-18":"negative"}');
+dp.click({pullupType:'band',workoutDate:'2026-12-11'});
+assert.equal(dp.run("pullUpType('2026-12-18')+','+pullUpType('2026-12-25')"),'negative,negative');
+assert.match(dp.run("setHistory('2026-12-18','pullUp')"),/4 reps · slow lowering/);
 storage.delete('ff-pullup-type');
+dp.run("pullUpLog={}");
+// Lifting units: loads stay saved in kg. Pounds show, take and round to pound steps, and switching back converts.
+dp.run("equipment={};equipmentLb={};loadUnit='lb';workoutSets={'2026-12-02':{press:[{reps:12,kg:11.3398},{reps:12,kg:11.3398}]},'2026-12-05':{press:[{reps:12,kg:11.34},{reps:12,kg:11.3398}]}}");
+assert.equal(dp.run("JSON.stringify((({kg,reason})=>[toUnit(kg),reason])(liftAdvice('press','2026-12-09')))"),'[30,"up"]');
+assert.match(dp.run("liftAdvice('press','2026-12-09').text"),/12 × 25 lb, 12 × 25 lb\..*increase to 30 lb and start near 8 reps/);
+assert.match(dp.run("warmupFor('press','2026-12-07',liftsFor('2026-12-07',training[0]))"),/8 × 15 lb, then 5 × 20 lb\. Rest a minute, then start your working sets at 30 lb\./);
+dp.run("equipmentLb={dumbbell:2.5}");
+assert.equal(dp.run("toUnit(liftAdvice('press','2026-12-09').kg)+','+unitStep('press')+','+unitStep('smithPress')+','+unitStep('pulldown')+','+unitStep('pushUp')"),'27.5,2.5,5,10,1');
+dp.listeners.submit({target:setForm('press','2026-12-09',{reps:'10',load:'27.5'}),preventDefault(){}});
+assert.deepEqual(JSON.parse(storage.get('ff-workout-sets'))['2026-12-09'].press,[{reps:10,kg:12.4738}]);
+assert.equal(dp.run("setLabel('press',{reps:10,kg:12.4738},'2026-12-09')+' / '+loadText('pullUp',22.6796,'2026-12-04')+' / '+setsText('curl',[{reps:12,kg:9.0718},{reps:8,kg:null}])"),'10 reps · 27.5 lb / 50 lb assistance / 12 × 20 lb, 8 reps');
+assert.match(dp.run("stepper('load','Load lb',25,unitStep('smithPress'))"),/data-step="-5"[\s\S]*max="1100"[\s\S]*data-step="5"/);
+dp.run("gymMonday=dateFrom('2026-12-07');gymDay=0;location.hash='#gym';render()");
+assert.match(dp.node('#main').innerHTML,/Load in lb<input name="load" type="number" inputmode="decimal" min="0" max="1100"/);
+dp.run("loadUnit='kg'");
+assert.equal(dp.run("setLabel('press',{reps:10,kg:12.4738},'2026-12-09')+' / '+unitStep('press')+' / '+unitStep('smithPress')"),'10 reps · 12.47 kg / 2 / 2.5');
+dp.run("restEnd=0");
+if(storedSets===undefined)storage.delete('ff-workout-sets');else storage.set('ff-workout-sets',storedSets);
+for(const [key,value,valid] of [['ff-load-unit','"lb"',true],['ff-load-unit','"stone"',false],['ff-equipment-lb','{"dumbbell":5,"smith":5}',true],['ff-equipment-lb','{"dumbbell":50}',false],['ff-equipment-lb','{"barbell":5}',false],['ff-equipment','{"smith":1.25}',true]])
+ assert.equal(dp.run("parseRecord('"+key+"',"+JSON.stringify(value)+")!==undefined"),valid,key+' '+value);
+// Settings switch the unit, and kilogram and pound steps are saved apart.
+const units=setup('#settings');
+assert.match(units.node('#main').innerHTML,/<select id="unit-select"><option value="kg" selected>Kilograms \(kg\)<\/option><option value="lb">Pounds \(lb\)<\/option><\/select>/);
+assert.match(units.node('#main').innerHTML,/Smith machine \(kg\)<input name="smith"[^>]*placeholder="2.5"/);
+units.listeners.change({target:{id:'unit-select',value:'lb',dataset:{}}});
+assert.equal(storage.get('ff-load-unit'),'"lb"');
+assert.match(units.node('#main').innerHTML,/Dumbbells \(lb\)<input name="dumbbell"[^>]*placeholder="5"/);
+const storedSteps=storage.get('ff-equipment');
+units.listeners.submit({target:{id:'equipment-form',dataset:{},values:{dumbbell:'2.5',machine:'',cable:'5',smith:'60'}},preventDefault(){}});
+assert.equal(storage.get('ff-equipment-lb'),'{"dumbbell":2.5,"cable":5}');
+assert.equal(storage.get('ff-equipment'),storedSteps);
+units.listeners.change({target:{id:'unit-select',value:'kg',dataset:{}}});
+assert.equal(storage.get('ff-load-unit'),'"kg"');
+storage.delete('ff-load-unit');storage.delete('ff-equipment-lb');
 // Swap an exercise for the day: sets log under the exercise done, and swapping back clears it.
 dp.run("workoutSets={};gymMonday=dateFrom('2026-12-07');gymDay=0;location.hash='#gym';render()");
 dp.click({swapLift:'press',workoutDate:'2026-12-07'});
@@ -783,4 +836,4 @@ resumed.run("today='2026-12-01';selectedDate=today;document.visibilityState='vis
 resumed.listeners.visibilitychange();
 assert.equal(resumed.run('today'),resumed.run('dateKey(new Date())'));
 assert.equal(resumed.run('selectedDate'),resumed.run('today'));
-console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, the lean-out goal, the weekly set volume and schedule change, push-ups and assisted pull-ups, the full-sets start week, ongoing program weeks, workout details, offline assets, legacy logs, the Ask Claude summary, auto trim and grocery scaling, meal and lift swaps, flip cards, credited meal photos, the adaptive calorie target, legs at three sets, light weeks, double progression, warm-ups, personal bests, pull-up types, Focus Mode, Health paste, the Today rings and the four-tab layout with folded guidance.');
+console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, the lean-out goal, the weekly set volume and schedule change, push-ups and assisted pull-ups, the full-sets start week, ongoing program weeks, workout details, offline assets, legacy logs, the Ask Claude summary, auto trim and grocery scaling, meal and lift swaps, flip cards, credited meal photos, the adaptive calorie target, legs at three sets, light weeks, double progression, warm-ups, personal bests, pull-up types that carry forward, kg and lb loads, the gym plan with Smith press and new swaps, Focus Mode, Health paste, the Today rings and the four-tab layout with folded guidance.');

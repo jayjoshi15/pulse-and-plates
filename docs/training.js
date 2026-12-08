@@ -259,13 +259,40 @@ const lifts = {
    'Hold for the time shown and log the seconds as reps. Drop to your knees if your lower back starts to sag.'
   ],
   guide:'https://wger.de/en/exercise/458/view/'
+ },
+ smithPress: {
+  name:'Smith machine bench press', focus:'Chest', reps:'2 × 12–15', rest:'90–120 sec',
+  steps:[
+   'Set a flat bench under the Smith bar so the bar lines up with your mid-chest. Set the safety stops just below where the bar touches your chest.',
+   'Grip the bar a little wider than your shoulders and turn your wrists to unhook it. Inhale as you lower it to mid-chest with your elbows angled slightly in.',
+   'Exhale as you press back up. Log the plates on both sides together and leave out the bar, because Smith bars weigh different amounts.'
+  ],
+  guide:'https://wger.de/en/exercise/73/view/'
+ },
+ cableFly: {
+  name:'Cable chest fly', focus:'Chest', reps:'2 × 12–15', rest:'60–90 sec',
+  steps:[
+   'Set both pulleys at about shoulder height with single handles. Stand in the middle with one foot a little forward and lean slightly forward.',
+   'Start with your arms open wide and your elbows softly bent. Exhale as you bring the handles together in front of your chest in a wide arc.',
+   'Inhale as you open your arms slowly to a comfortable stretch. Log the weight on one stack.'
+  ],
+  guide:'https://wger.de/en/exercise/1689/view/'
+ },
+ kneeRaise: {
+  name:'Captain’s chair knee raise', focus:'Lower abs', reps:'3 × 8–15', rest:'60–90 sec',
+  steps:[
+   'Step up into the captain’s chair. Rest your forearms on the pads, hold the handles and press your back against the back pad.',
+   'Exhale as you lift your knees toward your chest and curl your hips up slightly. Keep your back on the pad.',
+   'Inhale as you lower your legs slowly without swinging. When every set reaches 15 reps, straighten your legs a little more.'
+  ],
+  guide:'https://wger.de/en/exercise/2674/view/'
  }
 };
 
 // Same-muscle alternatives offered by Swap during a session. Sets log under the exercise actually done.
 const swapGroups = [
- ['press','incline','machinePress','pushUp'],
- ['fly','pecDeck'],
+ ['press','incline','machinePress','pushUp','smithPress'],
+ ['fly','pecDeck','cableFly'],
  ['row','cable'],
  ['pulldown','pullUp'],
  ['curl','hammer','cableCurl'],
@@ -274,7 +301,7 @@ const swapGroups = [
  ['rearFly','reverseFly'],
  ['squat','legPress','splitSquat'],
  ['hinge','gluteBridge'],
- ['crunch','legRaise','plank'],
+ ['crunch','legRaise','plank','kneeRaise'],
  ['calf'],
  ['birdDog','plank']
 ];
@@ -289,14 +316,17 @@ const supersets = [['curl','pushdown'],['overhead','cableCurl'],['lateral','rear
 const equipmentTypes = {
  dumbbell:['press','row','fly','curl','squat','hinge','incline','hammer','lateral','seatedLateral','reverseFly','splitSquat','gluteBridge'],
  machine:['pulldown','machinePress','pecDeck','legPress','cable','pullUp'],
- cable:['pushdown','overhead','cableCurl','rearFly']
+ cable:['pushdown','overhead','cableCurl','rearFly','cableFly'],
+ smith:['smithPress']
 };
-const equipmentSteps = {dumbbell:2, machine:5, cable:2.5};
+const equipmentSteps = {dumbbell:2, machine:5, cable:2.5, smith:2.5};
+// The same steps in pounds, for gyms with lb dumbbells, stacks and plates. Loads are still saved in kg.
+const equipmentStepsLb = {dumbbell:5, machine:10, cable:5, smith:5};
 function equipmentOf(key) {
  return Object.keys(equipmentTypes).find(type=>equipmentTypes[type].includes(key))||'bodyweight';
 }
 const legLifts = ['squat','hinge','legPress','splitSquat','gluteBridge'];
-const firstPush = ['press','incline','machinePress','squat','legPress','splitSquat'];
+const firstPush = ['press','incline','machinePress','smithPress','squat','legPress','splitSquat'];
 const firstPull = ['row','cable','pulldown','hinge','gluteBridge'];
 const timedLifts = ['plank'];
 
@@ -321,7 +351,7 @@ const training = [
  walk,
  {name:'Legs, arms & abs', label:'Legs, arms & abs', duration:'40–50 min', lifts:['squat','hinge','overhead','cableCurl','lateral','crunch'], note:'Squats and Romanian deadlifts stay at two sets through week 4. From week 5 they move to three sets if every week-4 leg set reached 8 reps. Pair triceps extensions with cable curls: one set of each, then rest.'},
  walk,
- {name:'Upper B · Back & shoulders focus', label:'Back & shoulders', duration:'45–55 min', lifts:['pullUp','incline','cable','machinePress','lateral','rearFly','hammer'], note:'Start with assisted pull-ups while you are fresh. Pair lateral raises with rear delt flies: one set of each, then rest. Let your breathing settle before hammer curls.'},
+ {name:'Upper B · Back & shoulders focus', label:'Back & shoulders', duration:'45–55 min', lifts:['pullUp','incline','cable','smithPress','lateral','rearFly','hammer'], note:'Start with pull-ups while you are fresh. With no assisted pull-up machine, choose Band or Slow lowering once and later weeks keep it. Pair lateral raises with rear delt flies: one set of each, then rest. Let your breathing settle before hammer curls.'},
  walk,
  {name:'Recovery', label:'Recovery', duration:'15–20 min', lifts:[], detail:'Take an easy walk and spend a few minutes moving your shoulders, hips and ankles. Keep the effort comfortable. This is a good day to batch-cook and to take your weekly waist measurement.'}
 ];

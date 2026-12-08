@@ -127,7 +127,9 @@ const recordChecks={
  'ff-trim':value=>value==='auto'||value==='off',
  'ff-backup-at':validDate,
  'ff-pantry':value=>everyEntry(value,(food,have)=>Object.hasOwn(foods,food)&&have===true),
- 'ff-pullup-type':value=>everyEntry(value,(date,type)=>validDate(date)&&Object.hasOwn(pullUpTypes,type))
+ 'ff-pullup-type':value=>everyEntry(value,(date,type)=>validDate(date)&&Object.hasOwn(pullUpTypes,type)),
+ 'ff-load-unit':value=>value==='kg'||value==='lb',
+ 'ff-equipment-lb':value=>everyEntry(value,(type,step)=>Object.hasOwn(equipmentStepsLb,type)&&Number.isFinite(step)&&step>0&&step<=45)
 };
 function parseRecord(key,raw){
  if(typeof raw!=='string'||!Object.hasOwn(recordChecks,key))return undefined;
@@ -217,6 +219,8 @@ let shareDays=14, changeRequest='';
 const swapKey=(w,d)=>w+':'+d;
 let healthLog=read('ff-health',{});
 let equipment=read('ff-equipment',{});
+let equipmentLb=read('ff-equipment-lb',{});
+let loadUnit=read('ff-load-unit','kg');
 let liftSwaps=read('ff-lift-swaps',{});
 let mealSwaps=read('ff-meal-swaps',{});
 let trimMode=read('ff-trim','auto');
@@ -579,7 +583,13 @@ function setCount(date){
  return Object.values(workoutSets[date]||{}).reduce((sum,sets)=>sum+sets.length,0);
 }
 // Pull-up sets record how they were done. Days logged before the choice existed were machine sessions.
-const pullUpType=date=>pullUpLog[date]??'machine';
+// A day with no sets yet follows the latest earlier choice, so a gym without an assisted machine needs one tap.
+function pullUpType(date){
+ if(pullUpLog[date])return pullUpLog[date];
+ if(workoutSets[date]?.pullUp?.length)return 'machine';
+ const earlier=Object.keys(pullUpLog).filter(day=>day<date).sort().pop();
+ return earlier?pullUpLog[earlier]:'machine';
+}
 function sessionsBefore(key,date,type){
  return Object.keys(workoutSets).filter(day=>day<date&&workoutSets[day][key]?.some(validSet)&&(!type||key!=='pullUp'||pullUpType(day)===type)).sort().reverse();
 }
@@ -632,11 +642,11 @@ function liftTarget(key,date,sets=setCountOf(lifts[key].reps)){
  return reps.replace(/^\d+ ×/,sets+' ×');
 }
 function loadText(key,kg,date){
- if(key!=='pullUp')return kg===null?'body weight':kg+' kg';
+ if(key!=='pullUp')return kg===null?'body weight':loadShown(kg);
  const type=date?pullUpType(date):'machine';
  if(type==='band')return 'band';
  if(type==='negative')return 'slow lowering';
- return kg===null?'no assistance':kg+' kg assistance';
+ return kg===null?'no assistance':loadShown(kg)+' assistance';
 }
 const lightWeek=week12=>week12!==null&&week12>0&&week12%6===0;
 // Legs move to three sets from week 5, unless a week-4 leg set fell below 8 reps or the latest blood pressure
@@ -660,14 +670,31 @@ function setsFor(key,dateId,week12){
  if(legLifts.includes(key))return legSets(dateId,week12).sets;
  return listed;
 }
-const stepFor=key=>{const type=equipmentOf(key);return type==='bodyweight'?null:equipment[type]??equipmentSteps[type]};
+// Lifting loads are always saved in kg. The lb setting converts what you see and type, and uses pound steps.
+const kgPerLb=0.45359237;
+const inLb=()=>loadUnit==='lb';
+const unitOf=kg=>inLb()?kg/kgPerLb:kg;
+const toUnit=kg=>inLb()?Math.round(kg/kgPerLb*10)/10:Math.round(kg*100)/100;
+const fromUnit=value=>inLb()?Math.round(value*kgPerLb*10000)/10000:value;
+const loadShown=kg=>toUnit(kg)+' '+loadUnit;
+const loadValue=kg=>typeof kg==='number'?toUnit(kg):'';
+const loadMax=()=>inLb()?1100:500;
+// Loads typed in different units can differ by a rounding error, so compare them within 0.02 kg.
+const sameLoad=(a,b)=>typeof a==='number'&&typeof b==='number'&&Math.abs(a-b)<.02;
+// The smallest load step in kg: per-unit settings first, then the defaults for that unit.
+const stepFor=key=>{
+ const type=equipmentOf(key);
+ if(type==='bodyweight')return null;
+ return inLb()?(equipmentLb[type]??equipmentStepsLb[type])*kgPerLb:equipment[type]??equipmentSteps[type];
+};
+const unitStep=key=>{const step=stepFor(key);return step?Math.round(unitOf(step)*100)/100:1};
 const roundTo=(value,step)=>Math.round(Math.round(value/step)*step*100)/100;
 function pullUpHint(date){
  const type=pullUpType(date), top=pullUpTopFor(type), sessions=sessionsBefore('pullUp',date,type);
  if(!sessions.length)return '<p class="hint" data-progress-hint>First log for this lift. '+(type==='machine'?'Choose assistance that lets you do 3–4 clean reps with 1–2 left.':type==='band'?'Choose a band that lets you do 3–4 clean reps with 1–2 left.':'Do 3–4 slow lowerings of 3–5 seconds each.')+' Add 1–2 reps each week.</p>';
  const sets=workoutSets[sessions[0]].pullUp.filter(validSet), [low,high]=pullUpGoal(date);
  const summary='Last time, '+shortDate.format(dateFrom(sessions[0]))+': '+sets.map(set=>set.reps+' reps with '+loadText('pullUp',set.kg,sessions[0])).join(', ')+'.';
- const less=type==='machine'&&sets[0].kg>0&&stepFor('pullUp')?' (about '+Math.max(0,roundTo(sets[0].kg-stepFor('pullUp'),stepFor('pullUp')))+' kg)':'';
+ const less=type==='machine'&&sets[0].kg>0&&stepFor('pullUp')?' (about '+loadShown(Math.max(0,roundTo(sets[0].kg-stepFor('pullUp'),stepFor('pullUp'))))+')':'';
  const next=sets.every(set=>set.reps>=top)
   ?type==='machine'?'Every set reached '+top+' reps. Use the next lower assistance step'+less+' and start again at 3–4 reps.'
    :type==='band'?'Every set reached '+top+' reps. Switch to a thinner band and start again at 3–4 reps.'
@@ -688,31 +715,31 @@ function liftAdvice(key,date){
  if(!sessions.length)return {kg:null,reason:'first',text:'First log for this lift. '+(key==='pushUp'?'Choose a bench, a racked bar or the floor so you can do '+low+' clean reps with 3–4 left in reserve. Leave the load blank.':'Choose a load you can lift for '+low+' clean reps with 3–4 left in reserve.')};
  const topLoad=day=>{
   const sets=setsOn(day), load=sets[0].kg;
-  return load>0&&sets.length>=2&&sets.every(set=>set.reps>=high&&set.kg===load)?load:null;
+  return load>0&&sets.length>=2&&sets.every(set=>set.reps>=high&&sameLoad(set.kg,load))?load:null;
  };
  const lowLoad=day=>{
   const sets=setsOn(day), load=sets[0].kg;
-  return load>0&&sets.every(set=>set.kg===load)&&sets.some(set=>set.reps<low)?load:null;
+  return load>0&&sets.every(set=>sameLoad(set.kg,load))&&sets.some(set=>set.reps<low)?load:null;
  };
  const [last,before]=sessions;
- const summary='Last time, '+shortDate.format(dateFrom(last))+': '+setsOn(last).map(({reps,kg})=>reps+(kg===null?' reps':' × '+kg+' kg')).join(', ')+'.';
+ const summary='Last time, '+shortDate.format(dateFrom(last))+': '+setsOn(last).map(({reps,kg})=>reps+(kg===null?' reps':' × '+loadShown(kg))).join(', ')+'.';
  let next='Keep this load and add a rep where you can, working toward '+high+' on every set.', kg=lastLoad, reason='reps';
  if(key==='pushUp'&&setsOn(last).every(set=>set.kg===null))next=setsOn(last).length>=2&&setsOn(last).every(set=>set.reps>=high)
   ?'Every set reached '+high+' reps. Use a lower support, or move from a bench to the floor, and start near '+low+' reps.'
   :'Keep the same support and add a rep where you can, working toward '+high+' on every set.';
  const load=topLoad(last);
  if(load!==null){
-  if(before&&topLoad(before)===load){
+  if(before&&sameLoad(topLoad(before),load)){
    const up=step?roundTo(load+step,step):null;
-   next='Every set reached '+high+' reps in your last two sessions. If you had 2–3 reps left, make the smallest load increase'+(up?' to '+up+' kg':'')+' and start near '+low+' reps.';
+   next='Every set reached '+high+' reps in your last two sessions. If you had 2–3 reps left, make the smallest load increase'+(up?' to '+loadShown(up):'')+' and start near '+low+' reps.';
    kg=up??load;reason='up';
   }else{next='Every set reached '+high+' reps. Repeat this load once more with 2–3 reps left before adding weight.';reason='repeat'}
  }
  const stalled=lowLoad(last);
- if(stalled!==null&&before&&lowLoad(before)===stalled){
+ if(stalled!==null&&before&&sameLoad(lowLoad(before),stalled)){
   let down=step?roundTo(stalled*.9,step):Math.round(stalled*9)/10;
-  if(step&&down>=stalled)down=Math.max(0,roundTo(stalled-step,step));
-  next='Two sessions in a row had a set below '+low+' reps at '+stalled+' kg. Drop about 10% to '+down+' kg and build the reps back up.';
+  if(step&&down>=stalled-.01)down=Math.max(0,roundTo(stalled-step,step));
+  next='Two sessions in a row had a set below '+low+' reps at '+loadShown(stalled)+'. Drop about 10% to '+loadShown(down)+' and build the reps back up.';
   kg=down;reason='down';
  }
  return {kg,reason,text:summary+' '+next};
@@ -740,7 +767,7 @@ function gateBanner(key,lifting){
  if(lifting&&key===today)return '<p class="hint" data-bp-check>Before you lift, sit quietly for 5 minutes, measure your blood pressure and add it to the <a href="#today">Today check-in</a>.</p>';
  return '';
 }
-const equipmentNames={dumbbell:'Dumbbells',machine:'Machine',cable:'Cable',bodyweight:'Body weight'};
+const equipmentNames={dumbbell:'Dumbbells',machine:'Machine',cable:'Cable',smith:'Smith machine',bodyweight:'Body weight'};
 // Lifts for a date, with any swap applied. Swapped sets log under the exercise actually done.
 function liftsFor(dateId,workout){
  return workout.lifts.map(key=>{const to=liftSwaps[dateId]?.[key];return to&&swapOptions(key).includes(to)?to:key});
@@ -751,7 +778,7 @@ function warmupFor(key,dateId,keys){
  const work=liftAdvice(key,dateId)?.kg??lastSetFor(key,dateId)?.kg, step=stepFor(key)||1;
  if(!(work>0))return '<p class="warmup" data-warmup><strong>Warm-up</strong> Two light sets: 8 easy reps, then 5 reps at about two-thirds of your working weight.</p>';
  const at=share=>Math.max(step,roundTo(work*share,step));
- return '<p class="warmup" data-warmup><strong>Warm-up</strong> 8 × '+at(.45)+' kg, then 5 × '+at(.7)+' kg. Rest a minute, then start your working sets at '+work+' kg.</p>';
+ return '<p class="warmup" data-warmup><strong>Warm-up</strong> 8 × '+loadShown(at(.45))+', then 5 × '+loadShown(at(.7))+'. Rest a minute, then start your working sets at '+loadShown(work)+'.</p>';
 }
 function pullUpPicker(date){
  const type=pullUpType(date), locked=(workoutSets[date]?.pullUp||[]).length>0;
@@ -764,15 +791,15 @@ const posterThumb=key=>'<img class="lift-thumb" src="assets/figures/'+key+'.webp
 function liftCard(key,date,open,sets,keys,original){
  const lift=lifts[key], previous=lastSetFor(key,date), advice=key==='pullUp'?null:liftAdvice(key,date);
  const type=key==='pullUp'?pullUpType(date):null, logged=(workoutSets[date]?.[key]||[]).filter(validSet).length;
- const loadLabel=key==='pullUp'?(type==='machine'?'Assistance in kg':null):timedLifts.includes(key)?null:'Load in kg';
- const load=advice?.kg??previous?.kg??'';
+ const loadLabel=key==='pullUp'?(type==='machine'?'Assistance in '+loadUnit:null):timedLifts.includes(key)?null:'Load in '+loadUnit;
+ const load=loadValue(advice?.kg??previous?.kg);
  return '<details class="lift" data-lift="'+key+'"'+(open?' open':'')+'><summary>'+posterThumb(key)+'<span class="lift-name"><strong>'+lift.name+'</strong>'+
  '<small><span class="lift-target">'+liftTarget(key,date,sets)+'</span>'+(original?' · Swapped from '+lifts[original].name:'')+'</small></span>'+
  '<span class="set-dots" aria-label="'+logged+' of '+sets+' sets logged">'+Array.from({length:Math.max(sets,logged)},(_,i)=>'<i'+(i<logged?' class="on"':'')+'></i>').join('')+'</span></summary>'+
  '<div class="lift-content">'+(key==='pullUp'?pullUpPicker(date):'')+warmupFor(key,date,keys)+'<div class="set-record">'+progressHint(key,date)+
  '<form class="set-form" data-set-lift="'+key+'" data-workout-date="'+date+'">'+
  '<label>'+(timedLifts.includes(key)?'Seconds':type==='negative'?'Lowerings':'Reps')+'<input name="reps" type="number" inputmode="numeric" min="1" max="100" step="1" required placeholder="'+(previous?.reps??'')+'"></label>'+
- (loadLabel?'<label>'+loadLabel+'<input name="load" type="number" inputmode="decimal" min="0" max="500" step="any" value="'+load+'"></label>':'<input name="load" type="hidden" value="">')+
+ (loadLabel?'<label>'+loadLabel+'<input name="load" type="number" inputmode="decimal" min="0" max="'+loadMax()+'" step="any" value="'+load+'"></label>':'<input name="load" type="hidden" value="">')+
  '<button class="button primary" type="submit">Save set</button><button class="button" type="button" data-start-rest="'+key+'">Start rest</button></form>'+
  '<div class="set-history" aria-live="polite">'+setHistory(date,key)+'</div></div>'+
  '<div class="lift-tools"><button type="button" class="chip" data-swap-lift="'+(original||key)+'" data-workout-date="'+date+'">'+svg('swap')+'Swap exercise</button><span class="fine">'+equipmentNames[equipmentOf(key)]+' · Rest '+lift.rest+'</span></div>'+
@@ -813,7 +840,7 @@ function gym(){
   '<section class="card cooldown" aria-labelledby="cooldown-title"><span class="cooldown-icon" aria-hidden="true">'+svg('walk')+'</span><div><h2 id="cooldown-title">Cool down with a 10-minute easy walk</h2><p class="secondary">Walk at an easy pace to let your heart rate settle. It counts toward your 150 weekly minutes.</p></div><button type="button" class="button" data-add-minutes="10" data-date="'+dateId+'">Log 10 min</button></section>'
   :'<section class="card walk-card"><div class="card-head"><h2><span class="walk-icon" aria-hidden="true">'+svg('walk')+'</span>'+workout.name+'</h2><span class="badge">'+workout.duration+'</span></div><p>'+workout.detail+'</p><div class="actions"><button type="button" class="button primary" data-add-minutes="30" data-date="'+dateId+'">Log 30 min</button><button type="button" class="button" data-add-minutes="15" data-date="'+dateId+'">Log 15 min</button></div></section>')+
  '<p class="safety-line"><strong>Train safely.</strong> Skip lifting if your resting reading is above 160/100 mm Hg and skip exercise above 180/110. Stop if you feel dizzy. Call emergency services for chest pain or stroke symptoms.</p>'+
- fold('gym-guide','Training guide','<h3>Progression</h3><p>Warm up with 5–10 minutes of easy walking. The first push and pull of each session show two warm-up sets at about 45% and 70% of your working weight. Cool down with a 10-minute easy walk. Enter load per dumbbell or as shown on the machine, and leave it blank for a body-weight set.</p><p><strong>Weeks 1–2.</strong> Do two working sets per exercise. Start at the low end of the range with 3–4 clean reps left. If week 1 felt easy, you can start the listed sets in week 2 from <a href="#settings">Settings</a>.</p><p><strong>From week 3.</strong> Do the sets listed for each lift. Add reps first. When every set reaches the top of the range twice with 2–3 reps left, the app suggests the smallest weight step for your equipment and you start at the low end again. If two sessions in a row have a set below the range at the same load, it suggests dropping about 10%. Finish arm, shoulder and ab sets 1–2 reps short of failure, never holding your breath.</p><p><strong>Light weeks.</strong> Weeks 6, 12, 18 and so on drop to two sets per lift at your working weight.</p><p><strong>Pull-ups and push-ups.</strong> Choose machine, band or slow lowering for pull-ups. Start at 3–4 reps per set and add 1–2 reps a week. At 10 reps on every set, use less help and start again at 3–4. Do push-ups on a bench until 15 clean reps feel steady, then lower the support.</p><p><strong>Legs on Wednesday.</strong> Squats and Romanian deadlifts stay at two sets through week 4 at a steady load, with at least four reps left. From week 5 they move to three sets if every week-4 leg set reached 8 reps and your latest reading is below 140/90. Build toward 150 minutes of moderate activity weekly. While leaning out, aim for 8,000–10,000 steps a day.</p><p><strong>Swaps.</strong> Busy machine? Swap to an exercise for the same muscles. Sets log under the exercise you actually do.</p>'+
+ fold('gym-guide','Training guide','<h3>Progression</h3><p>Warm up with 5–10 minutes of easy walking. The first push and pull of each session show two warm-up sets at about 45% and 70% of your working weight. Cool down with a 10-minute easy walk. Enter load per dumbbell or as shown on the machine, in the kg or lb unit set in Settings. For the Smith machine, enter the plates on both sides and leave out the bar. Leave the load blank for a body-weight set.</p><p><strong>Weeks 1–2.</strong> Do two working sets per exercise. Start at the low end of the range with 3–4 clean reps left. If week 1 felt easy, you can start the listed sets in week 2 from <a href="#settings">Settings</a>.</p><p><strong>From week 3.</strong> Do the sets listed for each lift. Add reps first. When every set reaches the top of the range twice with 2–3 reps left, the app suggests the smallest weight step for your equipment and you start at the low end again. If two sessions in a row have a set below the range at the same load, it suggests dropping about 10%. Finish arm, shoulder and ab sets 1–2 reps short of failure, never holding your breath.</p><p><strong>Light weeks.</strong> Weeks 6, 12, 18 and so on drop to two sets per lift at your working weight.</p><p><strong>Pull-ups and push-ups.</strong> Choose machine, band or slow lowering for pull-ups. Start at 3–4 reps per set and add 1–2 reps a week. At 10 reps on every set, use less help and start again at 3–4. Do push-ups on a bench until 15 clean reps feel steady, then lower the support.</p><p><strong>Legs on Wednesday.</strong> Squats and Romanian deadlifts stay at two sets through week 4 at a steady load, with at least four reps left. From week 5 they move to three sets if every week-4 leg set reached 8 reps and your latest reading is below 140/90. Build toward 150 minutes of moderate activity weekly. While leaning out, aim for 8,000–10,000 steps a day.</p><p><strong>Swaps.</strong> Busy machine? Swap to an exercise for the same muscles. Sets log under the exercise you actually do.</p>'+
  '<h3>Track progress</h3><p>Average three morning weigh-ins a week. Measure your waist at the navel once a week after breathing out. Log loads and reps for each lift. Every four weeks, measure your relaxed upper arm and chest and take photos in the same light.</p><p><strong>Every 12 weeks.</strong> Compare your average weight, waist, photos and lifts with 12 weeks earlier. While leaning out, expect about 0.25–0.75 kg less each week, a smaller waist and the same or better reps and loads on presses, rows, pulldowns and curls. If you’re holding steady, aim for an average within about 1 kg of your start. Then choose your goal for the next 12 weeks in <a href="#settings">Settings</a>. Visible upper-body changes usually take several months.</p>'+
  '<h3>Train safely</h3><p>If you have high blood pressure, heart or kidney disease, or take blood pressure medicine, ask your clinician about a suitable effort and resting blood pressure limits before you start. Exhale during the effort and inhale as you return. Finish each set with reps in reserve. If you take a beta-blocker, use reps in reserve for lifting and the talk test for walking.</p><p><strong>Skip lifting and contact your clinician</strong> if your resting top number is above 160 or your bottom number is above 100 mm Hg. Skip exercise if your top number is above 180 or your bottom number is above 110. Stop if you feel dizzy or notice a racing or irregular heartbeat. <strong>Call emergency services</strong> for chest pain or pressure, severe shortness of breath, fainting, or stroke symptoms such as sudden weakness or trouble speaking.</p><a href="https://www.heart.org/en/health-topics/high-blood-pressure/changes-you-can-make-to-manage-high-blood-pressure/getting-active-to-control-high-blood-pressure">AHA exercise guidance</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/17638929/">AHA resistance exercise statement</a>');
 }
@@ -858,7 +885,7 @@ function closeFocus(){
 }
 const stepper=(name,label,value,step)=>'<div class="stepper"><span class="stepper-label" id="focus-'+name+'-label">'+label+'</span><div class="stepper-row">'+
  '<button type="button" data-step-field="'+name+'" data-step="'+(-step)+'" aria-label="Less: '+label+'">−</button>'+
- '<input name="'+name+'" type="number" inputmode="decimal" aria-labelledby="focus-'+name+'-label" value="'+value+'" min="'+(name==='reps'?1:0)+'" max="'+(name==='reps'?100:500)+'" step="any"'+(name==='reps'?' required':'')+'>'+
+ '<input name="'+name+'" type="number" inputmode="decimal" aria-labelledby="focus-'+name+'-label" value="'+value+'" min="'+(name==='reps'?1:0)+'" max="'+(name==='reps'?100:loadMax())+'" step="any"'+(name==='reps'?' required':'')+'>'+
  '<button type="button" data-step-field="'+name+'" data-step="'+step+'" aria-label="More: '+label+'">+</button></div></div>';
 function focusRest(){
  return '<div class="focus-rest" data-focus-rest'+(restEnd>Date.now()?'':' hidden')+'><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle class="focus-rest-progress" cx="22" cy="22" r="18" pathLength="100" transform="rotate(-90 22 22)"/></svg>'+
@@ -870,7 +897,7 @@ function focusView(){
  const i=session.index, key=session.keys[i], lift=lifts[key], date=session.date, target=session.sets[i];
  const logged=loggedSets(date,key), mate=session.mates[i], advice=key==='pullUp'?null:liftAdvice(key,date), previous=lastSetFor(key,date);
  const type=key==='pullUp'?pullUpType(date):null, showLoad=!(key==='pullUp'&&type!=='machine')&&!timedLifts.includes(key);
- const reps=previous?.reps??repRange(key)?.[0]??8, kg=advice?.kg??previous?.kg??'';
+ const reps=previous?.reps??repRange(key)?.[0]??8, load=loadValue(advice?.kg??previous?.kg);
  return '<header class="focus-head"><button type="button" class="icon-button" data-focus-close aria-label="Close Focus Mode">'+svg('close')+'</button>'+
  '<div class="focus-progress"><span>Exercise '+(i+1)+' of '+session.keys.length+'</span><div class="focus-bar"><i style="width:'+Math.round((i+(logged.length>=target?1:0))/session.keys.length*100)+'%"></i></div></div>'+
  '<button type="button" class="icon-button" data-swap-lift="'+workoutForDate(dateFrom(date)).lifts[i]+'" data-workout-date="'+date+'" aria-label="Swap exercise">'+svg('swap')+'</button></header>'+
@@ -882,7 +909,7 @@ function focusView(){
   '<span class="'+(n<logged.length?'done':n===logged.length?'next':'')+'">'+(n<logged.length?logged[n].reps:'Set '+(n+1))+'</span>').join('')+'</div>'+
  '<form class="focus-form" data-set-lift="'+key+'" data-workout-date="'+date+'" data-focus-form>'+
  stepper('reps',timedLifts.includes(key)?'Seconds':type==='negative'?'Lowerings':'Reps',reps,1)+
- (showLoad?stepper('load',key==='pullUp'?'Assistance kg':'Load kg',kg,stepFor(key)||1):'<input type="hidden" name="load" value="">')+
+ (showLoad?stepper('load',(key==='pullUp'?'Assistance ':'Load ')+loadUnit,load,unitStep(key)):'<input type="hidden" name="load" value="">')+
  '<button type="submit" class="save-circle">'+svg('check')+'<span>Save set</span></button></form>'+
  '<p class="focus-flash" role="status">'+session.flash+'</p>'+focusRest()+'</div>'+
  '<footer class="focus-foot"><button type="button" class="button" data-focus-step="-1"'+(i===0?' disabled':'')+'>Previous</button>'+
@@ -892,11 +919,11 @@ function focusSummary(){
  const session=focusSession, date=session.date, done=log[date]?.[workoutSlot]==='done';
  const sets=session.keys.flatMap(key=>loggedSets(date,key).map(set=>[key,set]));
  const reps=sets.reduce((sum,[,set])=>sum+set.reps,0);
- const volume=Math.round(sets.reduce((sum,[key,set])=>sum+(key==='pullUp'||!(set.kg>0)?0:set.kg*set.reps),0));
+ const volume=Math.round(unitOf(sets.reduce((sum,[key,set])=>sum+(key==='pullUp'||!(set.kg>0)?0:set.kg*set.reps),0)));
  const minutes=Math.max(1,Math.round((Date.now()-session.started)/60000));
  return '<header class="focus-head"><button type="button" class="icon-button" data-focus-close aria-label="Close Focus Mode">'+svg('close')+'</button><div class="focus-progress"><span>Session summary</span></div></header>'+
  '<div class="focus-body summary"><span class="kicker">'+dayDate.format(dateFrom(date))+'</span><h2 class="focus-title" id="focus-title">Session complete</h2>'+
- '<div class="summary-grid"><div><strong>'+sets.length+'</strong><small>sets</small></div><div><strong>'+reps+'</strong><small>reps</small></div><div><strong>'+volume.toLocaleString()+'</strong><small>kg lifted</small></div><div><strong>'+minutes+'</strong><small>minutes</small></div></div>'+
+ '<div class="summary-grid"><div><strong>'+sets.length+'</strong><small>sets</small></div><div><strong>'+reps+'</strong><small>reps</small></div><div><strong>'+volume.toLocaleString()+'</strong><small>'+loadUnit+' lifted</small></div><div><strong>'+minutes+'</strong><small>minutes</small></div></div>'+
  (session.bests.length?'<h3>'+svg('trophy')+'New bests</h3><ul class="best-list">'+session.bests.map(text=>'<li>'+text+'</li>').join('')+'</ul>':'')+
  '<section class="cooldown"><span class="cooldown-icon" aria-hidden="true">'+svg('walk')+'</span><div><h3>Cool down</h3><p>Finish with a 10-minute easy walk.</p></div><button type="button" class="button" data-add-minutes="10" data-date="'+date+'">Log 10 min</button></section>'+
  '<div class="actions"><button type="button" class="button primary" data-finish-workout="'+date+'"'+(done?' disabled':'')+'>'+(done?'Workout done':'Mark workout done')+'</button><button type="button" class="button" data-focus-close>Close</button></div></div>';
@@ -1391,11 +1418,11 @@ function progress(){
  const end=dateKey(offset(dateFrom(today),1)), start=dateKey(offset(dateFrom(today),1-progressDays));
  const assisted=progressLift==='pullUp';
  const sessions=sessionsBefore(progressLift,end,assisted?'machine':undefined).filter(date=>date>=start).map(date=>liftSummary(progressLift,date));
- const points=sessions.filter(session=>session.best.kg>0).map(({date,best})=>[date,best.kg]).reverse();
+ const points=sessions.filter(session=>session.best.kg>0).map(({date,best})=>[date,toUnit(best.kg)]).reverse();
  const label=measurements[bodyMetric];
- const formatSet=({reps,kg})=>assisted?reps+' reps · '+(kg>0?numberText(kg,1)+' kg assistance':'no assistance'):kg>0?numberText(kg,1)+' kg × '+reps:reps+' reps';
- const history=sessions.length?chartTable(['Date','Sets','Reps','Best set','kg × reps'],sessions.map(({date,sets,reps,best,volume})=>[
-  shortDate.format(dateFrom(date)),String(sets),String(reps),formatSet(best),best.kg>0&&!assisted?numberText(volume,1):'—'
+ const formatSet=({reps,kg})=>assisted?reps+' reps · '+(kg>0?numberText(toUnit(kg),1)+' '+loadUnit+' assistance':'no assistance'):kg>0?numberText(toUnit(kg),1)+' '+loadUnit+' × '+reps:reps+' reps';
+ const history=sessions.length?chartTable(['Date','Sets','Reps','Best set',loadUnit+' × reps'],sessions.map(({date,sets,reps,best,volume})=>[
+  shortDate.format(dateFrom(date)),String(sets),String(reps),formatSet(best),best.kg>0&&!assisted?numberText(unitOf(volume),1):'—'
  ]),'Show session details'):'<p class="fine">Log sets in the gym to see your lift history.</p>';
  return head('Progress',segments('progress'))+
   '<div class="progress-filters"><label for="progress-days">Time range</label><select id="progress-days"><option value="28" '+(progressDays===28?'selected':'')+'>4 weeks</option><option value="84" '+(progressDays===84?'selected':'')+'>12 weeks</option></select></div>'+
@@ -1407,7 +1434,7 @@ function progress(){
    :'<p class="secondary">No waist, chest or arm measurements in the last '+progressDays/7+' weeks.</p>')+'</section>'+
   '<section class="card" aria-labelledby="lift-history-title"><div class="card-head"><h2 id="lift-history-title">Lift history</h2><a class="card-link" href="#gym">Gym</a></div>'+
   '<div class="progress-filters"><label for="progress-lift">Exercise</label><select id="progress-lift">'+Object.entries(lifts).map(([key,lift])=>'<option value="'+key+'" '+(key===progressLift?'selected':'')+'>'+lift.name+'</option>').join('')+'</select></div>'+
-  (points.length?(assisted?'<p class="fine">Lower assistance means a stronger pull-up. Band and slow-lowering sessions are left out.</p>'+lineChart('Least assistance','kg',[{name:'Assistance',cls:'a',points}],[],1,'',progressDays):lineChart('Top logged load','kg',[{name:'Load',cls:'a',points}],[],1,'',progressDays)):'')+
+  (points.length?(assisted?'<p class="fine">Lower assistance means a stronger pull-up. Band and slow-lowering sessions are left out.</p>'+lineChart('Least assistance',loadUnit,[{name:'Assistance',cls:'a',points}],[],1,'',progressDays):lineChart('Top logged load',loadUnit,[{name:'Load',cls:'a',points}],[],1,'',progressDays)):'')+
   history+liftBests()+'</section>';
 }
 function showChartPoint(plot,index){
@@ -1484,7 +1511,7 @@ function rangeKeys(count,end=today){
  const last=dateFrom(end);
  return Array.from({length:count},(_,i)=>dateKey(offset(last,i-count+1)));
 }
-const setsText=(key,sets)=>sets.map(({reps,kg})=>key==='pullUp'?reps+' reps with '+loadText(key,kg):reps+(kg===null?' reps':' × '+kg+' kg')).join(', ');
+const setsText=(key,sets)=>sets.map(({reps,kg})=>key==='pullUp'?reps+' reps with '+loadText(key,kg):reps+(kg===null?' reps':' × '+loadShown(kg))).join(', ');
 const cmText=value=>(Math.round(value*10)/10)+' cm';
 function claudeSummary(count){
  const keys=rangeKeys(count), date=dateFrom(today), week12=programWeek(date), when=key=>shortDate.format(dateFrom(key));
@@ -1597,8 +1624,11 @@ function settings(){
  '<p class="secondary">'+(programStart?'Started '+longDate.format(dateFrom(programStart))+(programWeek(dateFrom(today))>=1?' · week '+programWeek(dateFrom(today)):'')+'. Review your progress every 12 weeks.':'Start on the day you begin lifting.')+'</p><button class="button" type="button" data-restart-program>'+(programStart?'Restart at week 1 today':'Start week 1 today')+'</button><p id="program-status" class="fine" role="status"></p>'+
  '<div class="inline-select"><label for="three-sets-select">Full sets start</label><select id="three-sets-select">'+[2,3].map(n=>'<option value="'+n+'"'+(threeSetsWeek===n?' selected':'')+'>Week '+n+'</option>').join('')+'</select></div>'+
  '<p class="fine">Choose week 2 only if week 1 felt easy: clean form, 3–4 reps left, soreness gone within 48 hours and normal blood pressure.</p><p id="three-sets-status" class="fine" role="status"></p></section>'+
- '<section class="panel"><h2>Equipment steps</h2><p class="secondary">The smallest jump your gym allows. Load suggestions round to these.</p><form id="equipment-form"><div class="field-grid">'+
- Object.keys(equipmentSteps).map(type=>'<label>'+equipmentNames[type]+' (kg)<input name="'+type+'" type="number" inputmode="decimal" min="0.25" max="20" step="any" placeholder="'+equipmentSteps[type]+'" value="'+(equipment[type]??'')+'"></label>').join('')+
+ '<section class="panel"><h2>Weights and steps</h2>'+
+ '<div class="inline-select"><label for="unit-select">Lifting units</label><select id="unit-select">'+[['kg','Kilograms (kg)'],['lb','Pounds (lb)']].map(([unit,name])=>'<option value="'+unit+'"'+(unit===loadUnit?' selected':'')+'>'+name+'</option>').join('')+'</select></div>'+
+ '<p class="fine">Choose the unit printed on your gym’s dumbbells, plates and stacks. Logged loads convert when you switch. Body weight stays in kg.</p><p id="unit-status" class="fine" role="status"></p>'+
+ '<p class="secondary">Steps are the smallest jump your gym allows. Load suggestions round to these.</p><form id="equipment-form"><div class="field-grid">'+
+ Object.keys(equipmentSteps).map(type=>'<label>'+equipmentNames[type]+' ('+loadUnit+')<input name="'+type+'" type="number" inputmode="decimal" min="'+(inLb()?0.5:0.25)+'" max="'+(inLb()?45:20)+'" step="any" placeholder="'+(inLb()?equipmentStepsLb:equipmentSteps)[type]+'" value="'+((inLb()?equipmentLb:equipment)[type]??'')+'"></label>').join('')+
  '</div><button class="button" type="submit">Save steps</button><p id="equipment-status" class="fine" role="status"></p></form></section>'+
  '<section class="panel"><h2>Backup</h2><p class="secondary">Records stay on this device. Safari and the Home Screen app keep separate data, so save a backup now and then.'+(backupAt?' Last backup: '+longDate.format(dateFrom(backupAt))+'.':' No backup saved yet.')+'</p><div class="actions"><button class="button primary" type="button" data-export>Save a backup</button><input id="import-file" class="visually-hidden" type="file" accept="application/json,.json"><label class="button" for="import-file">Restore a backup</label></div><p id="backup-status" class="fine" role="status"></p></section></div>'+
  '<div class="fold-list">'+fold('labels','Food label values','<p class="fine">Enter values per 100 g from your own labels. Leave a box blank to keep the generic value shown. Totals, recipes and groceries update everywhere. For homemade dahi, use your milk label and batch yield.</p>'+
@@ -1949,6 +1979,12 @@ document.addEventListener('change',e=>{
   render(false,'#three-sets-select');
   if(saved)document.querySelector('#three-sets-status').textContent='The listed sets start in week '+threeSetsWeek+'.';
  }
+ if(e.target.id==='unit-select'&&['kg','lb'].includes(e.target.value)){
+  const saved=saveChoice('ff-load-unit',e.target.value,'Your browser could not save the lifting units.');
+  if(saved)loadUnit=e.target.value;
+  render(false,'#unit-select');
+  if(saved)document.querySelector('#unit-status').textContent=inLb()?'Loads show in pounds. Your logged sets are converted, not changed.':'Loads show in kilograms.';
+ }
  if(e.target.id==='trim-select'&&['auto','off'].includes(e.target.value)){
   if(saveChoice('ff-trim',e.target.value,'Your browser could not save auto trim.'))trimMode=e.target.value;
   render(false,'#trim-select');
@@ -1992,8 +2028,14 @@ document.addEventListener('submit', e => {
   const date=e.target.dataset.workoutDate;
   const values=new FormData(e.target);
   const reps=Number(values.get('reps')), rawLoad=values.get('load');
-  const kg=rawLoad===''||rawLoad===null?null:Number(rawLoad);
+  const kg=rawLoad===''||rawLoad===null?null:fromUnit(Number(rawLoad));
   if(!validSet({reps,kg}))return;
+  // The first pull-up set fixes the day's type, so later choices never change how it was done.
+  if(key==='pullUp'&&!pullUpLog[date]&&!(workoutSets[date]?.pullUp||[]).length){
+   const next={...pullUpLog,[date]:pullUpType(date)};
+   if(!saveChoice('ff-pullup-type',next,'Your browser could not save the pull-up type.'))return;
+   pullUpLog=next;
+  }
   const sets=[...(workoutSets[date]?.[key]||[]),{reps,kg}];
   const marks=bestMarks(key,date,sets.filter(validSet)), best=marks[marks.length-1]?setLabel(key,{reps,kg},date):'';
   if('focusForm'in e.target.dataset){if(saveSets(null,date,key,sets))afterFocusSet(key,best);return}
@@ -2053,10 +2095,11 @@ document.addEventListener('submit', e => {
   const values=new FormData(e.target), next={};
   for(const type of Object.keys(equipmentSteps)){
    const raw=values.get(type), number=raw===''||raw===null?NaN:Number(raw);
-   if(Number.isFinite(number)&&number>0&&number<=20)next[type]=number;
+   if(Number.isFinite(number)&&number>0&&number<=(inLb()?45:20))next[type]=number;
   }
-  const saved=save('ff-equipment',next);
-  if(saved)equipment=next;
+  // Kilogram and pound steps are kept apart, so switching units keeps both sets.
+  const saved=save(inLb()?'ff-equipment-lb':'ff-equipment',next);
+  if(saved){if(inLb())equipmentLb=next;else equipment=next}
   render(false,'#equipment-form button[type="submit"]');
   document.querySelector('#equipment-status').textContent=saved?'Equipment steps saved. Load suggestions use them now.':'This browser could not save your equipment steps.';
   return;
@@ -2182,7 +2225,7 @@ document.addEventListener('click',e=>{
  }
  if(ds.pullupType&&Object.hasOwn(pullUpTypes,ds.pullupType)&&validDate(ds.workoutDate)){
   const next={...pullUpLog};
-  if(ds.pullupType==='machine')delete next[ds.workoutDate];else next[ds.workoutDate]=ds.pullupType;
+  next[ds.workoutDate]=ds.pullupType;
   if(saveChoice('ff-pullup-type',next,'Your browser could not save the pull-up type.'))pullUpLog=next;
   render(false,'[data-pullup-type="'+ds.pullupType+'"]');
   return;

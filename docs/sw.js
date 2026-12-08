@@ -1,5 +1,5 @@
 // Bump version together with the ?v= query strings in index.html whenever an asset changes.
-const version = '16';
+const version = '17';
 const cachePrefix = 'pulse-and-plates:' + self.registration.scope + ':';
 const cacheName = cachePrefix + version;
 const root = self.registration.scope;
@@ -9,6 +9,7 @@ const assets = new Set([
   './assets/figures/birdDog.webp',
   './assets/figures/cable.webp',
   './assets/figures/cableCurl.webp',
+  './assets/figures/cableFly.webp',
   './assets/figures/calf.webp',
   './assets/figures/crunch.webp',
   './assets/figures/curl.webp',
@@ -17,6 +18,7 @@ const assets = new Set([
   './assets/figures/hammer.webp',
   './assets/figures/hinge.webp',
   './assets/figures/incline.webp',
+  './assets/figures/kneeRaise.webp',
   './assets/figures/lateral.webp',
   './assets/figures/legPress.webp',
   './assets/figures/legRaise.webp',
@@ -33,6 +35,7 @@ const assets = new Set([
   './assets/figures/reverseFly.webp',
   './assets/figures/row.webp',
   './assets/figures/seatedLateral.webp',
+  './assets/figures/smithPress.webp',
   './assets/figures/splitSquat.webp',
   './assets/figures/squat.webp',
   './assets/meals/chanadahi.webp',

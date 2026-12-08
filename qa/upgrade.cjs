@@ -95,6 +95,13 @@ async function main() {
   await page.locator('[data-gym="0"]').click();
   assert.match(await press.locator('.set-history').innerText(), /11 reps · 15 kg/);
   assert.match(await page.locator('[data-program-week]').innerText(), /Program week 2 · /);
+  // After switching to pounds, the old kg set shows in lb, and the saved set itself stays in kg.
+  await page.goto(root + '#settings');
+  await page.locator('#unit-select').selectOption('lb');
+  await page.goto(root + '#gym');
+  await page.locator('[data-gym="0"]').click();
+  assert.match(await press.locator('.set-history').innerText(), /11 reps · 33\.1 lb/);
+  assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('ff-workout-sets')))['2026-12-07'].press[0].kg, 15);
   await page.goto(root);
   await page.locator('.rings-card').waitFor();
   await page.getByRole('link',{name:'Progress',exact:true}).first().click();
@@ -110,7 +117,7 @@ async function main() {
   assert.ok(await page.locator('.meal-card img.meal-photo').first().evaluate(img => img.complete && img.naturalWidth > 0), 'Meal photos open offline');
   await context.setOffline(false);
   assert.deepEqual(errors, []);
-  console.log('PASS: upgraded from ' + base + ' (' + oldCaches.map(name => name.split(':').pop()).join(', ') + ') to cache ' + version + ' with every record unchanged, legacy calendar marks, label values, add-on, set history and program week intact, and an offline reopen.');
+  console.log('PASS: upgraded from ' + base + ' (' + oldCaches.map(name => name.split(':').pop()).join(', ') + ') to cache ' + version + ' with every record unchanged, legacy calendar marks, label values, add-on, set history and program week intact, kg sets shown in lb after a unit switch, and an offline reopen.');
  } finally {
   await browser.close();
   server.close();
