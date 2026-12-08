@@ -196,8 +196,109 @@ const lifts = {
    'Inhale as your arm returns across your body under control. Finish the set, then switch sides.'
   ],
   guide:'https://www.strengthlog.com/reverse-cable-fly/'
+ },
+ pecDeck: {
+  name:'Pec deck machine fly', focus:'Chest', reps:'2 × 12–15', rest:'60–90 sec',
+  steps:[
+   'Set the seat so the handles sit at chest height. Sit tall with your back against the pad and a soft bend in your elbows.',
+   'Exhale as you bring the handles together in front of your chest. Squeeze for a moment without letting your shoulders roll forward.',
+   'Inhale as you open your arms to a comfortable stretch. Keep the weight stack from touching down between reps.'
+  ],
+  guide:'https://wger.de/en/exercise/1904/view/'
+ },
+ seatedLateral: {
+  name:'Seated dumbbell lateral raise', focus:'Side shoulders', reps:'3 × 12–20', rest:'60–90 sec',
+  steps:[
+   'Sit on the end of a bench with your feet flat. Hold light dumbbells at your sides with your palms facing in.',
+   'Exhale as you raise your arms out to the side to shoulder height. Lead with your elbows and keep a soft bend in them.',
+   'Inhale as you lower slowly. Sitting stops you from swinging, so use a little less weight than standing.'
+  ],
+  guide:'https://wger.de/en/exercise/348/view/'
+ },
+ reverseFly: {
+  name:'Bent-over dumbbell reverse fly', focus:'Rear shoulders & upper back', reps:'3 × 12–20', rest:'60–90 sec',
+  steps:[
+   'Hold light dumbbells and hinge forward at your hips with soft knees until your chest is well forward. Keep your back flat.',
+   'Exhale as you sweep your arms out to the side until they line up with your shoulders. Keep a soft bend in your elbows.',
+   'Inhale as you lower under control. If your lower back tires, rest your chest on an incline bench instead.'
+  ],
+  guide:'https://wger.de/en/exercise/82/view/'
+ },
+ legPress: {
+  name:'Leg press', focus:'Legs', reps:'2 × 8–12', rest:'90–120 sec',
+  steps:[
+   'Sit with your back and hips against the pad. Place your feet shoulder-width apart in the middle of the platform.',
+   'Release the safety handles. Inhale as you bend your knees toward your chest, keeping your lower back on the pad.',
+   'Exhale as you press the platform away. Stop just before your knees lock, then start the next rep.'
+  ],
+  guide:'https://wger.de/en/exercise/371/view/'
+ },
+ splitSquat: {
+  name:'Dumbbell split squat', focus:'Legs', reps:'2 × 8–12 per side', rest:'90–120 sec after both sides',
+  steps:[
+   'Hold a dumbbell in each hand. Take a long step forward and rise onto the ball of your back foot.',
+   'Inhale as you lower your back knee toward the floor. Keep your front heel down and your chest tall.',
+   'Exhale as you push through your front foot to rise. Finish all reps on one side, then switch.'
+  ],
+  guide:'https://wger.de/en/exercise/1366/view/'
+ },
+ gluteBridge: {
+  name:'Glute bridge', focus:'Glutes & hamstrings', reps:'2 × 10–15', rest:'60–90 sec',
+  steps:[
+   'Lie on your back with your knees bent and feet flat, hip-width apart. Rest a dumbbell across your hips if bodyweight feels easy.',
+   'Exhale as you press through your heels and lift your hips until your body is straight from knees to shoulders.',
+   'Squeeze your glutes for a moment at the top. Inhale as you lower slowly.'
+  ],
+  guide:'https://wger.de/en/exercise/265/view/'
+ },
+ plank: {
+  name:'Front plank', focus:'Core', reps:'3 × 20–45 sec', rest:'60 sec',
+  steps:[
+   'Rest on your forearms with your elbows under your shoulders. Step your feet back so your body forms one straight line.',
+   'Brace your abs and squeeze your glutes. Breathe steadily and keep your hips level.',
+   'Hold for the time shown and log the seconds as reps. Drop to your knees if your lower back starts to sag.'
+  ],
+  guide:'https://wger.de/en/exercise/458/view/'
  }
 };
+
+// Same-muscle alternatives offered by Swap during a session. Sets log under the exercise actually done.
+const swapGroups = [
+ ['press','incline','machinePress','pushUp'],
+ ['fly','pecDeck'],
+ ['row','cable'],
+ ['pulldown','pullUp'],
+ ['curl','hammer','cableCurl'],
+ ['pushdown','overhead'],
+ ['lateral','seatedLateral'],
+ ['rearFly','reverseFly'],
+ ['squat','legPress','splitSquat'],
+ ['hinge','gluteBridge'],
+ ['crunch','legRaise','plank'],
+ ['calf'],
+ ['birdDog','plank']
+];
+function swapOptions(key) {
+ return [...new Set(swapGroups.filter(group=>group.includes(key)).flat())].filter(other=>other!==key);
+}
+
+// Pairs done as supersets: one set of each, then rest.
+const supersets = [['curl','pushdown'],['overhead','cableCurl'],['lateral','rearFly']];
+
+// Load steps used to suggest the next weight. Bodyweight moves progress by reps.
+const equipmentTypes = {
+ dumbbell:['press','row','fly','curl','squat','hinge','incline','hammer','lateral','seatedLateral','reverseFly','splitSquat','gluteBridge'],
+ machine:['pulldown','machinePress','pecDeck','legPress','cable','pullUp'],
+ cable:['pushdown','overhead','cableCurl','rearFly']
+};
+const equipmentSteps = {dumbbell:2, machine:5, cable:2.5};
+function equipmentOf(key) {
+ return Object.keys(equipmentTypes).find(type=>equipmentTypes[type].includes(key))||'bodyweight';
+}
+const legLifts = ['squat','hinge','legPress','splitSquat','gluteBridge'];
+const firstPush = ['press','incline','machinePress','squat','legPress','splitSquat'];
+const firstPull = ['row','cable','pulldown','hinge','gluteBridge'];
+const timedLifts = ['plank'];
 
 const walk = {
  name:'Brisk walk', label:'Walk', duration:'25–35 min', lifts:[],
@@ -218,7 +319,7 @@ const previousTraining = [
 const training = [
  {name:'Upper A · Chest & arms focus', label:'Chest & arms', duration:'50–60 min', lifts:['press','row','pulldown','fly','pushUp','curl','pushdown','legRaise'], note:'Rest after both sides on rows. Do push-ups on a bench if the floor is too hard. Pair curls with pushdowns: one set of each, then rest. Finish with leg raises.'},
  walk,
- {name:'Legs, arms & abs', label:'Legs, arms & abs', duration:'40–50 min', lifts:['squat','hinge','overhead','cableCurl','lateral','crunch'], note:'Keep squats and Romanian deadlifts at two steady sets. Pair triceps extensions with cable curls: one set of each, then rest.'},
+ {name:'Legs, arms & abs', label:'Legs, arms & abs', duration:'40–50 min', lifts:['squat','hinge','overhead','cableCurl','lateral','crunch'], note:'Squats and Romanian deadlifts stay at two sets through week 4. From week 5 they move to three sets if every week-4 leg set reached 8 reps. Pair triceps extensions with cable curls: one set of each, then rest.'},
  walk,
  {name:'Upper B · Back & shoulders focus', label:'Back & shoulders', duration:'45–55 min', lifts:['pullUp','incline','cable','machinePress','lateral','rearFly','hammer'], note:'Start with assisted pull-ups while you are fresh. Pair lateral raises with rear delt flies: one set of each, then rest. Let your breathing settle before hammer curls.'},
  walk,
