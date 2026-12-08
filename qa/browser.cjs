@@ -25,14 +25,14 @@ async function load(page,hash='#plan',stored={}){
  await page.setContent(index.replace(/<script\b[^>]*><\/script>/g,'')
   .replace(/<link\b[^>]*>/g,'').replace('src="icon-192.png"','src="'+embedded('icon-192.png','image/png')+'"'));
  await page.addStyleTag({content:asset('styles.css').replace(/^@import .*\n/,'')
-  .replace('url(hero.webp)','url('+embedded('hero.webp','image/webp')+')')});
+  .replaceAll('url(hero.webp)','url('+embedded('hero.webp','image/webp')+')')});
  for(const file of scripts){
   const source=asset(file).replace(/assets\/exercises\/[A-Za-z0-9-]+\.webp/g,src=>embedded(src,'image/webp'));
   await page.addScriptTag({content:source});
  }
  assert.deepEqual(errors,[]);
  assert.equal(await page.title(),'Pulse & Plates');
- assert.equal(await page.locator('#nav a').count(),8);
+ assert.equal(await page.locator('#nav a').count(),9);
  assert.equal(await page.locator('#tabbar a').count(),5);
  return errors;
 }
@@ -167,18 +167,18 @@ async function walkThrough(page){
  return {workoutDate,stored};
 }
 
-// Today: rings, task toggles, the check-in, tiles and the chart tooltips on a 390 px screen.
+// Today: progress meters, task toggles, the check-in, tiles and chart tooltips on a 390 px screen.
 async function todayFlow(browser){
  const page=await browser.newPage({viewport:{width:390,height:844},locale:'en-US'});
  page.setDefaultTimeout(7000);
  const errors=await load(page,'#today');
- const rings=page.locator('svg.rings');
- assert.match(await rings.getAttribute('aria-label'),/Meals: 0 of 3/);
+ const meals=page.getByRole('progressbar',{name:'Meals',exact:true});
+ assert.equal(await meals.getAttribute('aria-valuetext'),'0 of 3');
  const breakfast=page.getByRole('button',{name:'Breakfast done',exact:true});
  assert.equal(await breakfast.getAttribute('aria-pressed'),'false');
  await breakfast.click();
  assert.equal(await page.getByRole('button',{name:'Breakfast done',exact:true}).getAttribute('aria-pressed'),'true');
- assert.match(await page.locator('svg.rings').getAttribute('aria-label'),/Meals: 1 of 3/);
+ assert.equal(await meals.getAttribute('aria-valuetext'),'1 of 3');
  assert.equal(await page.evaluate(()=>document.activeElement.dataset.todayTask),'0');
  const checkin=page.locator('#checkin');
  await checkin.getByLabel('Top (systolic)').fill('118');
@@ -191,7 +191,7 @@ async function todayFlow(browser){
  assert.match(await page.locator('#checkin [role="status"]').innerText(),/Check-in saved\. Normal range/);
  assert.match(await page.locator('.tile',{hasText:'Blood pressure'}).innerText(),/118\/76/);
  assert.match(await page.locator('.tile',{hasText:'Weight'}).first().innerText(),/70\.2 kg/);
- assert.match(await page.locator('svg.rings').getAttribute('aria-label'),/Active this week: 30 of 150 min/);
+ assert.equal(await page.getByRole('progressbar',{name:'Active this week'}).getAttribute('aria-valuetext'),'30 of 150 min');
  // The weight chart answers both pointer and keyboard, and keeps a table view.
  const weight=page.locator('.chart-plot').first();
  await weight.scrollIntoViewIfNeeded();
@@ -217,7 +217,7 @@ async function todayFlow(browser){
  }
  assert.equal(await page.locator('[data-gym][aria-pressed="true"]').getAttribute('data-gym'),await page.evaluate(()=>String(dayOf(dateFrom(today)))));
  await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
- await page.locator('.rings-card').waitFor();
+ await page.locator('.targets-card').waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.locator('#tabbar').getByRole('link',{name:'Gym',exact:true}).click();
  await page.locator('[data-bp-check]').waitFor();
@@ -238,6 +238,7 @@ function sampleRecords(){
   if(i<0&&i>-8)calories[key(i)]={intake:2150+i*12,burn:2240};
  }
  log[key(0)]={scheduleVersion:2,0:'done',breakfastId:'nutsdahi'};
+ Object.assign(checkins[key(0)]??={},{minutes:32});
  return {'ff-anchor':JSON.stringify(key(0)),'ff-program-start':JSON.stringify(key(-7)),'ff-checkin':JSON.stringify(checkins),'ff-log':JSON.stringify(log),'ff-calories':JSON.stringify(calories)};
 }
 async function screenshots(browser){
@@ -282,7 +283,7 @@ async function main(){
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await todayFlow(browser);
   await screenshots(browser);
-  console.log('PASS: Chromium Today rings, task toggles, check-in, tiles, chart pointer and keyboard readouts, tab bar navigation, meal swaps and add-ons, recipes, groceries, schedule, rotating and playing the 3D models (including the new pushdown and lateral raise), credited images, set logging, rest timer with added time, calendar navigation, profile, label values, backup export and 390 px layout.');
+  console.log('PASS: Chromium Today progress meters, task toggles, check-in, chart readouts, tab bar navigation, meal swaps and add-ons, recipes, groceries, schedule, interactive 3D models, exercise images, set logging, rest timer, calendar navigation, profile, label values, backup export and 390 px layout.');
  }finally{
   await browser.close();
  }

@@ -53,6 +53,7 @@ async function main() {
    localStorage.setItem('ff-labels', JSON.stringify({paneer:{1:280,2:18}}));
    localStorage.setItem('ff-program-start', JSON.stringify('2026-11-30'));
    localStorage.setItem('ff-groceries', JSON.stringify({0:{dahi:true}}));
+   localStorage.setItem('ff-checkin', JSON.stringify({'2026-12-06':{weight:70.1,waist:81.5,minutes:35}}));
   });
   await page.goto(root + '#gym');
   await page.locator('[data-gym="0"]').click();
@@ -95,11 +96,14 @@ async function main() {
   assert.match(await press.locator('.set-history').innerText(), /11 reps · 15 kg/);
   assert.match(await page.locator('[data-program-week]').innerText(), /Program week 2 of 12/);
   await page.goto(root);
-  await page.locator('.rings-card').waitFor();
+  await page.locator('.targets-card').waitFor();
+  await page.getByRole('link',{name:'View progress',exact:true}).click();
+  assert.match(await page.locator('[data-measure="waist"]').innerText(),/81\.5 cm/);
+  await page.goto(root);
 
   await context.setOffline(true);
   await page.reload();
-  await page.locator('.rings-card').waitFor();
+  await page.locator('.targets-card').waitFor();
   await context.setOffline(false);
   assert.deepEqual(errors, []);
   console.log('PASS: upgraded from ' + base + ' (' + oldCaches.map(name => name.split(':').pop()).join(', ') + ') to cache ' + version + ' with every record unchanged, legacy calendar marks, label values, add-on, set history and program week intact, and an offline reopen.');

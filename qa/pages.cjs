@@ -39,12 +39,12 @@ async function main() {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
 
-  // Fresh load with empty storage opens Today: three meals and the workout, three rings and the tab bar.
+  // Fresh load opens Today with three base meals, the workout, three meters and the tab bar.
   await page.goto(root);
   await page.locator('h1').waitFor();
   assert.match(await page.locator('h1').innerText(), /Good afternoon/);
   assert.equal(await page.locator('.task').count(), 4);
-  assert.equal(await page.locator('.ring-value').count(), 3);
+  assert.equal(await page.getByRole('progressbar').count(), 3);
   assert.equal(await page.locator('#tabbar a').count(), 5);
   assert.equal(await page.locator('#tabbar a[aria-current]').innerText(), 'Today');
 
@@ -57,7 +57,7 @@ async function main() {
   assert.deepEqual(caches, ['pulse-and-plates:' + root + ':' + version]);
 
   // Every view fits a 390 px screen.
-  for (const view of ['today', 'plan', 'recipes', 'prep', 'gym', 'supplements', 'tracker', 'settings', 'more']) {
+  for (const view of ['today', 'plan', 'recipes', 'prep', 'gym', 'progress', 'supplements', 'tracker', 'settings', 'more']) {
    await page.goto(root + '#' + view);
    await page.locator('h1').waitFor();
    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, view);
@@ -104,11 +104,29 @@ async function main() {
   await checkin.getByLabel('Weight (kg)').fill('70.4');
   await checkin.getByLabel('Top (systolic)').fill('121');
   await checkin.getByLabel('Bottom (diastolic)').fill('79');
+  await checkin.getByText('Chest and arm measurements', {exact:true}).click();
+  await checkin.getByLabel('Chest (cm)', {exact:true}).fill('94.5');
+  await checkin.getByLabel('Left upper arm (cm)', {exact:true}).fill('31');
+  await checkin.getByLabel('Right upper arm (cm)', {exact:true}).fill('31.5');
   await checkin.getByRole('button', {name: 'Save check-in'}).click();
   await page.waitForFunction(() => /Check-in saved\. Elevated/.test(document.querySelector('#checkin [role="status"]').textContent));
   await page.reload();
   assert.equal(await page.locator('#checkin').getByLabel('Weight (kg)').inputValue(), '70.4');
   assert.match(await page.locator('.chart-plot').nth(1).getAttribute('aria-label'), /Top 121, Bottom 79 mm Hg/);
+  await page.getByRole('link', {name:'View progress', exact:true}).click();
+  await page.locator('[data-measure="chest"]').click();
+  assert.match(await page.locator('[data-measure="chest"]').innerText(), /94\.5 cm/);
+  assert.match(await page.locator('.chart-plot').first().getAttribute('aria-label'), /Chest 94\.5 cm/);
+  await page.getByLabel('Time range').selectOption('28');
+  assert.match(await page.locator('.chart-plot').first().getAttribute('aria-label'), /last 4 weeks/);
+  const history=page.locator('[aria-labelledby="lift-history-title"]');
+  await page.setViewportSize({width:320,height:760});
+  await history.locator('.chart-data summary').last().click();
+  assert.match(await history.locator('table').last().innerText(), /14\.0 kg × 9\s+126\.0/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button', {name:'Log measurements', exact:true}).click();
+  await page.waitForFunction(() => document.activeElement.name==='chest');
   await page.goto(root + '#tracker');
   await page.locator('[data-date="2026-12-07"]').click();
   assert.match(await page.locator('[data-date="2026-12-07"]').getAttribute('aria-label'), /check-in logged/);
@@ -122,7 +140,7 @@ async function main() {
   const backup = JSON.parse(fs.readFileSync(backupFile, 'utf8'));
   assert.equal(Object.values(JSON.parse(backup.data['ff-workout-sets']))[0].press[0].kg, 14);
   assert.deepEqual(JSON.parse(backup.data['ff-calories'])['2026-12-06'], {intake:2100,burn:2200});
-  assert.deepEqual(JSON.parse(backup.data['ff-checkin'])['2026-12-07'], {weight:70.4,systolic:121,diastolic:79});
+  assert.deepEqual(JSON.parse(backup.data['ff-checkin'])['2026-12-07'], {weight:70.4,chest:94.5,leftArm:31,rightArm:31.5,systolic:121,diastolic:79});
 
   // Offline: the app shell, scripts and exercise images load from the cache.
   await context.setOffline(true);
@@ -149,6 +167,7 @@ async function main() {
    {'ff-workout-sets':JSON.stringify({'2026-12-07':{press:[{reps:9,kg:'unknown'}]}})},
    {'ff-calories':JSON.stringify({'2026-12-06':{intake:2100,burn:-1}})},
    {'ff-checkin':JSON.stringify({'2026-12-07':{systolic:121}})},
+   {'ff-checkin':JSON.stringify({'2026-12-07':{leftArm:'unknown'}})},
   ]) {
    await upload({...backup.data, ...invalid});
    await page.waitForFunction(() => /Choose a valid Pulse/.test(document.querySelector('#backup-status').textContent));
@@ -200,6 +219,7 @@ async function main() {
 
   await page.locator('[data-date="2026-12-07"]').click();
   assert.equal(await page.locator('[data-checkin="2026-12-07"]').getByLabel('Weight (kg)').inputValue(), '70.4');
+  assert.equal(await page.getByLabel('Right upper arm (cm)', {exact:true}).inputValue(), '31.5');
 
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
