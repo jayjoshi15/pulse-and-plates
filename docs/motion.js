@@ -167,12 +167,72 @@ function seated(kind) {
  return {from,to,view:32,gear,handle:kind};
 }
 
+function overheadExtension() {
+ const from=athlete([0,.90,-.04],[0,1.35,.17]);
+ from.knees=[[-.15,.50,.20],[.15,.50,-.18]];
+ from.feet=[[-.16,.07,.32],[.16,.07,-.34]];
+ from.toes=[[-.16,.045,.46],[.16,.045,-.21]];
+ from.elbows=sides.map(s=>[s*.13,1.65,.27]);
+ from.hands=sides.map(s=>[s*.08,1.42,.09]);
+ const to={...from,hands:sides.map(s=>[s*.09,1.87,.49])};
+ return {from,to,view:62,handle:'rope',anchor:[0,1.84,-.66],gear:[[[0,.04,-.66],[0,1.88,-.66],.07]]};
+}
+
+function cableCurl() {
+ const model=curl(false);
+ delete model.weight;
+ return {...model,view:58,handle:'bar',anchor:[0,.08,.46],gear:[[[0,.04,.50],[0,1.30,.50],.07]]};
+}
+
+// Lying poses share the hip on the floor; chest height sets how far the trunk curls.
+function lying(chest) {
+ const pose=athlete([0,.17,0],chest);
+ pose.knees=sides.map(s=>[s*.13,.46,.30]);
+ pose.feet=sides.map(s=>[s*.13,.07,.55]);
+ pose.toes=sides.map(s=>[s*.13,.045,.68]);
+ return pose;
+}
+
+function crunch() {
+ const from=lying([0,.18,-.50]);
+ from.elbows=sides.map(s=>[s*.38,.26,-.32]);
+ from.hands=sides.map(s=>[s*.07,.34,-.40]);
+ const to=lying([0,.40,-.36]);
+ to.elbows=sides.map(s=>[s*.38,.50,-.18]);
+ to.hands=sides.map(s=>[s*.07,.58,-.25]);
+ return {from,to,view:74,weight:'goblet',gear:[[[0,.013,-.95],[0,.013,.80],.2]]};
+}
+
+function legRaise() {
+ const from=athlete([0,.17,0],[0,.18,-.50]);
+ from.elbows=sides.map(s=>[s*.27,.12,-.25]);
+ from.hands=sides.map(s=>[s*.27,.09,.02]);
+ from.knees=sides.map(s=>[s*.12,.14,.43]);
+ from.feet=sides.map(s=>[s*.12,.12,.87]);
+ from.toes=sides.map(s=>[s*.12,.25,.89]);
+ const to={...from,
+  knees:sides.map(s=>[s*.12,.58,.12]),
+  feet:sides.map(s=>[s*.12,1.01,.22]),
+  toes:sides.map(s=>[s*.12,1.04,.09])
+ };
+ return {from,to,view:74,gear:[[[0,.013,-.95],[0,.013,1.0],.2]]};
+}
+
+function rearFly() {
+ const from=athlete();
+ from.elbows=[from.elbows[0],[.04,1.41,.26]];
+ from.hands=[from.hands[0],[-.24,1.38,.36]];
+ const to={...from,elbows:[from.elbows[0],[.52,1.42,.08]],hands:[from.hands[0],[.80,1.40,.14]]};
+ return {from,to,view:18,anchor:[-.86,1.40,.40],anchorHand:1,gear:[[[-.92,.04,.42],[-.92,1.90,.42],.07]]};
+}
+
 const motionViews = {
  press:()=>benchPress(false,false), row:supportedRow, pulldown:()=>seated('pulldown'),
  fly:()=>benchPress(false,true), curl:()=>curl(false), squat, hinge, calf, birdDog,
  incline:()=>benchPress(true,false), cable:()=>seated('row'),
  machinePress:()=>seated('press'), hammer:()=>curl(true),
- lateral:lateralRaise, pushdown
+ lateral:lateralRaise, pushdown,
+ overhead:overheadExtension, cableCurl, crunch, legRaise, rearFly
 };
 
 function renderMotion(ctx,model,position,angle) {
@@ -256,6 +316,12 @@ function renderMotion(ctx,model,position,angle) {
   if(model.handle==='press'){
    for(let i=0;i<2;i++)line([sides[i]*.43,1.27,-.42],hands[i],.043,'#777078');
   }
+ }
+ // A cable runs from its pulley to the handle, or to one hand for single-arm moves.
+ if(model.anchor){
+  const end=model.anchorHand===undefined?mixPoint(hands[0],hands[1],.5):hands[model.anchorHand];
+  line(model.anchor,end,.013,'#777078');
+  if(model.anchorHand!==undefined)dot(end,.032,'#45424a');
  }
  drawItems();
 }

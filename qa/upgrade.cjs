@@ -94,7 +94,7 @@ async function main() {
   await page.goto(root + '#gym');
   await page.locator('[data-gym="0"]').click();
   assert.match(await press.locator('.set-history').innerText(), /11 reps · 15 kg/);
-  assert.match(await page.locator('[data-program-week]').innerText(), /Program week 2 of 12/);
+  assert.match(await page.locator('[data-program-week]').innerText(), /Program week 2 · /);
   await page.goto(root);
   await page.locator('.targets-card').waitFor();
   await page.getByRole('link',{name:'View progress',exact:true}).click();

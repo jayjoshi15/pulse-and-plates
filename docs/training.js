@@ -1,6 +1,6 @@
 const lifts = {
  press: {
-  name:'Flat dumbbell chest press', focus:'Chest', reps:'2–3 × 8–12', rest:'90–120 sec',
+  name:'Flat dumbbell chest press', focus:'Chest', reps:'3 × 8–12', rest:'90–120 sec',
   steps:[
    'Lie on a flat bench with feet planted. Start with the dumbbells over your chest and wrists above elbows.',
    'Inhale as you lower the weights toward mid-chest. Keep elbows angled slightly inward and stop at a comfortable depth.',
@@ -9,7 +9,7 @@ const lifts = {
   guide:'https://www.strengthlog.com/dumbbell-chest-press/'
  },
  row: {
-  name:'Bench-supported dumbbell row', focus:'Back', reps:'2–3 × 10–12 per side', rest:'90–120 sec after both sides',
+  name:'Bench-supported dumbbell row', focus:'Back', reps:'3 × 10–12 per side', rest:'90–120 sec after both sides',
   steps:[
    'Support one hand and the same-side knee on a flat bench. Plant the other foot and let the dumbbell hang below your shoulder.',
    'Exhale as you pull your elbow toward your hip. Keep your shoulders level and torso steady.',
@@ -18,7 +18,7 @@ const lifts = {
   guide:'https://www.strengthlog.com/dumbbell-row/'
  },
  pulldown: {
-  name:'Lat pulldown', focus:'Back', reps:'2–3 × 10–12', rest:'90–120 sec',
+  name:'Lat pulldown', focus:'Back', reps:'3 × 10–12', rest:'90–120 sec',
   steps:[
    'Sit under the thigh pads with feet grounded. Grip the bar at a comfortable width and lean back slightly.',
    'Exhale and draw your elbows down toward your sides until the bar nears your upper chest.',
@@ -36,7 +36,7 @@ const lifts = {
   guide:'https://www.strengthlog.com/dumbbell-chest-fly/'
  },
  curl: {
-  name:'Dumbbell biceps curl', focus:'Biceps', reps:'2–3 × 10–15', rest:'60–90 sec',
+  name:'Dumbbell biceps curl', focus:'Biceps', reps:'3 × 10–15', rest:'60–90 sec',
   steps:[
    'Stand tall with your elbows beside your ribs and your palms facing forward.',
    'Exhale as you curl the dumbbells. Keep your upper arms and torso steady.',
@@ -81,7 +81,7 @@ const lifts = {
   guide:'https://www.acefitness.org/resources/everyone/exercise-library/14/bird-dog/'
  },
  incline: {
-  name:'Incline dumbbell press', focus:'Upper chest', reps:'2–3 × 8–12', rest:'90–120 sec',
+  name:'Incline dumbbell press', focus:'Upper chest', reps:'3 × 8–12', rest:'90–120 sec',
   steps:[
    'Set the bench to a slight incline, about 15–30 degrees, and ground both feet.',
    'Inhale as the weights come down toward your upper chest. Keep wrists above elbows.',
@@ -90,7 +90,7 @@ const lifts = {
   guide:'https://exrx.net/WeightExercises/PectoralClavicular/DBInclineBenchPress'
  },
  cable: {
-  name:'Seated cable row', focus:'Back', reps:'2–3 × 10–12', rest:'90–120 sec',
+  name:'Seated cable row', focus:'Back', reps:'3 × 10–12', rest:'90–120 sec',
   steps:[
    'Place your feet on the pads with knees slightly bent. Sit tall and hold the handle with arms comfortably extended.',
    'Exhale as you pull the handle toward your lower ribs. Keep your torso steady.',
@@ -108,7 +108,7 @@ const lifts = {
   guide:'https://www.strengthlog.com/machine-chest-press/'
  },
  pushdown: {
-  name:'Cable triceps pushdown', focus:'Triceps', reps:'2–3 × 10–15', rest:'60–90 sec',
+  name:'Cable triceps pushdown', focus:'Triceps', reps:'3 × 10–15', rest:'60–90 sec',
   steps:[
    'Set a rope or straight bar at the top of a cable stack. Stand close with a slight forward lean and elbows tucked by your sides.',
    'Exhale as you push the handle down until your elbows are straight. Keep your upper arms still.',
@@ -117,7 +117,7 @@ const lifts = {
   guide:'https://exrx.net/WeightExercises/Triceps/CBPushdown'
  },
  lateral: {
-  name:'Dumbbell lateral raise', focus:'Side shoulders', reps:'2–3 × 12–20', rest:'60–90 sec',
+  name:'Dumbbell lateral raise', focus:'Side shoulders', reps:'3 × 12–20', rest:'60–90 sec',
   steps:[
    'Stand tall with light dumbbells at your sides, palms facing in and elbows softly bent.',
    'Exhale as you raise your arms out to the sides to about shoulder height. Lead with your elbows and keep your shoulders down.',
@@ -126,13 +126,58 @@ const lifts = {
   guide:'https://exrx.net/WeightExercises/DeltoidLateral/DBLateralRaise'
  },
  hammer: {
-  name:'Dumbbell hammer curl', focus:'Biceps & forearms', reps:'2–3 × 10–15', rest:'60–90 sec',
+  name:'Dumbbell hammer curl', focus:'Biceps & forearms', reps:'3 × 10–15', rest:'60–90 sec',
   steps:[
    'Hold a dumbbell in each hand with palms facing each other and elbows by your ribs.',
    'Exhale as you curl the weights without moving your upper arms.',
    'Inhale as you lower steadily. Keep the same grip throughout.'
   ],
   guide:'https://www.strengthlog.com/hammer-curl/'
+ },
+ overhead: {
+  name:'Overhead cable triceps extension', focus:'Triceps, long head', reps:'3 × 10–15', rest:'60–90 sec',
+  steps:[
+   'Set a rope at the top of a cable stack. Hold it behind your head, turn away from the stack and step into a split stance with a slight forward lean.',
+   'Exhale as you straighten your elbows forward and up until your arms line up with your body. Keep your upper arms still beside your head.',
+   'Inhale as you bend your elbows and let the rope return behind your head for a full stretch.'
+  ],
+  guide:'https://www.strengthlog.com/overhead-cable-triceps-extension-upper-position/'
+ },
+ cableCurl: {
+  name:'Cable biceps curl', focus:'Biceps', reps:'3 × 10–15', rest:'60–90 sec',
+  steps:[
+   'Attach a straight bar to the low pulley. Stand facing the stack and hold the bar with palms up and elbows by your ribs.',
+   'Exhale as you curl the bar toward your shoulders. Keep your upper arms and torso still.',
+   'Inhale as you lower until your arms are straight, keeping tension on the cable.'
+  ],
+  guide:'https://www.strengthlog.com/cable-biceps-workout/'
+ },
+ crunch: {
+  name:'Weighted crunch', focus:'Abs', reps:'3 × 10–15', rest:'60–90 sec',
+  steps:[
+   'Lie on your back with your knees bent, or rest your calves on a bench. Hold a plate or dumbbell on your chest once 15 reps feel easy without it.',
+   'Exhale as you curl your shoulders off the floor, bringing your ribs toward your hips. Keep your lower back on the floor.',
+   'Inhale as you lower slowly. Keep breathing through every rep.'
+  ],
+  guide:'https://www.strengthlog.com/crunch/'
+ },
+ legRaise: {
+  name:'Lying leg raise', focus:'Lower abs', reps:'3 × 8–15', rest:'60–90 sec',
+  steps:[
+   'Lie on your back with your legs straight and your hands by your sides. Press your lower back gently into the floor.',
+   'Exhale as you raise your legs until your hips bend to about 90 degrees. Bend your knees if your lower back starts to lift.',
+   'Inhale as you lower your legs slowly, stopping before your lower back arches.'
+  ],
+  guide:'https://www.strengthlog.com/lying-leg-raise/'
+ },
+ rearFly: {
+  name:'Cable rear delt fly', focus:'Rear shoulders & upper back', reps:'3 × 12–20 per side', rest:'60–90 sec after both sides',
+  steps:[
+   'Set a pulley at shoulder height. Stand side-on to the stack and hold the handle in your far hand, with your arm reaching across your chest.',
+   'Exhale as you sweep your arm out and back to shoulder height with a soft bend in the elbow. Squeeze your shoulder blade toward your spine.',
+   'Inhale as your arm returns across your body under control. Finish the set, then switch sides.'
+  ],
+  guide:'https://www.strengthlog.com/reverse-cable-fly/'
  }
 };
 
@@ -141,7 +186,9 @@ const walk = {
  detail:'Start with 5 minutes at an easy pace. Walk briskly at a pace where you can still talk in sentences. Finish with 5 minutes of easy walking. Walk days are flexible: move them to any day, or split the time into 10–15 minute brisk walks at lunch or after lifting. Work toward about 150 minutes of moderate activity across the week.'
 };
 
-const training = [
+// The schedule changed on scheduleChange. Earlier dates keep the workouts that were logged against them.
+const scheduleChange = '2026-12-08';
+const previousTraining = [
  {name:'Upper A · Chest & arms focus', label:'Chest & arms', duration:'40–50 min', lifts:['press','row','pulldown','fly','curl','pushdown'], note:'Rest after both sides on rows. Rest after each curl and pushdown set.'},
  walk,
  {name:'Legs & core maintenance', label:'Legs & core', duration:'25–35 min', lifts:['squat','hinge','calf','birdDog']},
@@ -150,6 +197,17 @@ const training = [
  walk,
  {name:'Recovery', label:'Recovery', duration:'15–20 min', lifts:[], detail:'Take an easy walk and spend a few minutes moving your shoulders, hips and ankles. Keep the effort comfortable. This is a good day to batch-cook and to take your weekly waist measurement.'}
 ];
+const training = [
+ {name:'Upper A · Chest & arms focus', label:'Chest & arms', duration:'45–55 min', lifts:['press','row','pulldown','fly','curl','pushdown','legRaise'], note:'Rest after both sides on rows. Pair curls with pushdowns: one set of each, then rest. Finish with leg raises.'},
+ walk,
+ {name:'Legs, arms & abs', label:'Legs, arms & abs', duration:'40–50 min', lifts:['squat','hinge','overhead','cableCurl','lateral','crunch'], note:'Keep squats and Romanian deadlifts at two steady sets. Pair triceps extensions with cable curls: one set of each, then rest.'},
+ walk,
+ {name:'Upper B · Back & shoulders focus', label:'Back & shoulders', duration:'45–55 min', lifts:['pulldown','incline','cable','machinePress','lateral','rearFly','hammer'], note:'Pair lateral raises with rear delt flies: one set of each, then rest. Let your breathing settle before hammer curls.'},
+ walk,
+ {name:'Recovery', label:'Recovery', duration:'15–20 min', lifts:[], detail:'Take an easy walk and spend a few minutes moving your shoulders, hips and ankles. Keep the effort comfortable. This is a good day to batch-cook and to take your weekly waist measurement.'}
+];
+// Legs stay at two comfortable sets at a steady load.
+const maintenanceLifts = ['squat','hinge','calf','birdDog'];
 
 const exerciseImages = {
  press: {
@@ -277,6 +335,50 @@ const exerciseImages = {
   frames:[
    {"src": "assets/exercises/hammer-1.webp", "alt": "Dumbbells at the sides with palms facing in", "source": "https://wger.de/media/exercise-images/86/Bicep-hammer-curl-1.png", "width": 247, "height": 550},
    {"src": "assets/exercises/hammer-2.webp", "alt": "Dumbbells curled with palms still facing inward", "source": "https://wger.de/media/exercise-images/86/Bicep-hammer-curl-2.png", "width": 247, "height": 550},
+  ]
+ },
+ overhead: {
+  author: "Franpol",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  frames:[
+   {"src": "assets/exercises/overhead-1.webp", "alt": "Facing away from a high cable with a rope held overhead and arms extended forward", "source": "https://wger.de/media/exercise-images/659/a60452f1-e2ea-43fe-baa6-c1a2208d060c.png", "width": 474, "height": 275},
+  ]
+ },
+ cableCurl: {
+  author: "Everkinetic",
+  license: "CC BY-SA 3.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/",
+  frames:[
+   {"src": "assets/exercises/cableCurl-1.webp", "alt": "Standing at a low cable with the bar at the thighs", "source": "https://wger.de/media/exercise-images/129/Standing-biceps-curl-1.png", "width": 219, "height": 550},
+   {"src": "assets/exercises/cableCurl-2.webp", "alt": "Bar curled up to the chest with elbows by the sides", "source": "https://wger.de/media/exercise-images/129/Standing-biceps-curl-2.png", "width": 219, "height": 550},
+  ]
+ },
+ crunch: {
+  author: "Everkinetic",
+  license: "CC BY-SA 3.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/",
+  frames:[
+   {"src": "assets/exercises/crunch-1.webp", "alt": "Lying with calves on a bench and hands by the head", "source": "https://wger.de/media/exercise-images/91/Crunches-1.png", "width": 720, "height": 321},
+   {"src": "assets/exercises/crunch-2.webp", "alt": "Shoulders curled up off the floor", "source": "https://wger.de/media/exercise-images/91/Crunches-2.png", "width": 720, "height": 321},
+  ]
+ },
+ legRaise: {
+  author: "Everkinetic",
+  license: "CC BY-SA 3.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/",
+  frames:[
+   {"src": "assets/exercises/legRaise-1.webp", "alt": "Lying flat with legs straight", "source": "https://wger.de/media/exercise-images/125/Leg-raises-2.png", "width": 652, "height": 550},
+   {"src": "assets/exercises/legRaise-2.webp", "alt": "Legs raised toward vertical while lying on the back", "source": "https://wger.de/media/exercise-images/125/Leg-raises-1.png", "width": 652, "height": 550},
+  ]
+ },
+ rearFly: {
+  author: "cshep442",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  frames:[
+   {"src": "assets/exercises/rearFly-1.webp", "alt": "Cable handle held across the chest", "source": "https://wger.de/media/exercise-images/822/74affc0d-03b6-4f33-b5f4-a822a2615f68.png", "width": 437, "height": 550},
+   {"src": "assets/exercises/rearFly-2.webp", "alt": "Arm swept out to the side at shoulder height", "source": "https://wger.de/media/exercise-images/822/6a770e5d-cd62-4754-a18c-eebe2103d7c5.png", "width": 437, "height": 550},
   ]
  },
 };

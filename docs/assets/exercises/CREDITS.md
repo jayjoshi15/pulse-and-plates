@@ -26,3 +26,12 @@ These images were resized and encoded as WebP. Each exercise illustration is ava
 | `machinePress-1.webp` | roneydya, [Chest Press](https://wger.de/media/exercise-images/129/b263c968-e067-4750-916a-d8758a7df23e.webp) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `hammer-1.webp` | Everkinetic, [Hammer Curls](https://wger.de/media/exercise-images/86/Bicep-hammer-curl-1.png) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | `hammer-2.webp` | Everkinetic, [Hammer Curls](https://wger.de/media/exercise-images/86/Bicep-hammer-curl-2.png) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `overhead-1.webp` | Franpol, [Triceps Extensions on Cable](https://wger.de/media/exercise-images/659/a60452f1-e2ea-43fe-baa6-c1a2208d060c.png) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `cableCurl-1.webp` | Everkinetic, [Biceps Curl With Cable](https://wger.de/media/exercise-images/129/Standing-biceps-curl-1.png) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `cableCurl-2.webp` | Everkinetic, [Biceps Curl With Cable](https://wger.de/media/exercise-images/129/Standing-biceps-curl-2.png) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `crunch-1.webp` | Everkinetic, [Crunches](https://wger.de/media/exercise-images/91/Crunches-1.png) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `crunch-2.webp` | Everkinetic, [Crunches](https://wger.de/media/exercise-images/91/Crunches-2.png) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `legRaise-1.webp` | Everkinetic, [Leg Raises, Lying](https://wger.de/media/exercise-images/125/Leg-raises-2.png) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `legRaise-2.webp` | Everkinetic, [Leg Raises, Lying](https://wger.de/media/exercise-images/125/Leg-raises-1.png) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `rearFly-1.webp` | cshep442, [Cable Rear Delt Fly](https://wger.de/media/exercise-images/822/74affc0d-03b6-4f33-b5f4-a822a2615f68.png) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `rearFly-2.webp` | cshep442, [Cable Rear Delt Fly](https://wger.de/media/exercise-images/822/6a770e5d-cd62-4754-a18c-eebe2103d7c5.png) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |

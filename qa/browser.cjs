@@ -113,7 +113,7 @@ async function walkThrough(page){
  await page.getByRole('button',{name:'Dismiss',exact:true}).click();
  assert.equal(await page.locator('#rest-timer').isVisible(),false);
 
- for(const [day,key] of [[0,'pushdown'],[4,'lateral']]){
+ for(const [day,key] of [[0,'pushdown'],[2,'overhead'],[2,'crunch'],[4,'rearFly'],[4,'lateral']]){
   await page.locator('[data-gym="'+day+'"]').click();
   const lift=page.locator('[data-lift="'+key+'"]');
   await lift.locator('summary').first().click();
@@ -125,10 +125,10 @@ async function walkThrough(page){
   await lift.locator('.reference-photos summary').click();
   await page.waitForFunction(selector=>Array.from(document.querySelectorAll(selector+' img')).every(img=>img.complete&&img.naturalWidth>0),'[data-lift="'+key+'"]');
  }
- assert.equal(await page.locator('[data-lift]').count(),6);
+ assert.equal(await page.locator('[data-lift]').count(),7);
  await page.locator('[data-gym="2"]').click();
- assert.equal(await page.locator('.workout-heading h2').innerText(),'Legs & core maintenance');
- assert.equal(await page.locator('[data-lift]').count(),4);
+ assert.equal(await page.locator('.workout-heading h2').innerText(),'Legs, arms & abs');
+ assert.equal(await page.locator('[data-lift]').count(),6);
  await page.locator('[data-gym="4"]').click();
  assert.match(await page.locator('.workout-heading h2').innerText(),/Back & shoulders/);
  await page.screenshot({path:path.join(root,'screenshots/gym-routine.png')});

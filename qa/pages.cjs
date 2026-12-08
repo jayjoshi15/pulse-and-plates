@@ -156,7 +156,11 @@ async function main() {
   await page.locator('[data-gym="4"]').click();
   for (const lift of await page.locator('[data-lift]').all()) await lift.evaluate(element => { element.open = true; element.querySelector('.how-to').open = true; element.querySelector('.reference-photos').open = true; element.querySelectorAll('img').forEach(img => { img.loading = 'eager'; }); });
   await page.waitForFunction(() => Array.from(document.querySelectorAll('.exercise-frames img')).every(img => img.complete && img.naturalWidth > 0));
-  assert.equal(await page.locator('.exercise-frames img').count(), 10);
+  assert.equal(await page.locator('.exercise-frames img').count(), 12);
+  // Every new exercise image is served from the offline cache.
+  const offlineImages = await page.evaluate(async () => Promise.all(['overhead-1','cableCurl-1','cableCurl-2','crunch-1','crunch-2','legRaise-1','legRaise-2','rearFly-1','rearFly-2']
+   .map(name => fetch('assets/exercises/' + name + '.webp').then(response => response.ok, () => false))));
+  assert.ok(offlineImages.every(Boolean), JSON.stringify(offlineImages));
   await context.setOffline(false);
 
   // Reject structurally invalid backups before changing any saved records.
@@ -215,7 +219,7 @@ async function main() {
   await page.goto(root + '#gym');
   await page.reload();
   await page.locator('[data-gym="0"]').click();
-  assert.match(await page.locator('[data-program-week]').innerText(), /Program week 1 of 12/);
+  assert.match(await page.locator('[data-program-week]').innerText(), /Program week 1 · Two sets per lift/);
   assert.match(await press.locator('.set-history').innerText(), /9 reps · 14 kg/);
   await page.getByRole('button', {name: 'Open in calendar'}).click();
   assert.equal(await page.getByRole('button', {name: 'Mark lunch missed', exact: true}).getAttribute('aria-pressed'), 'true');
@@ -235,8 +239,10 @@ async function main() {
   await starter.clock.setFixedTime(new Date('2026-12-08T12:00:00Z'));
   await starter.goto(root);
   await starter.getByRole('button', {name:'Start today',exact:true}).tap();
-  assert.match(await starter.locator('[data-program-week]').innerText(), /Program week 1 of 12/);
+  assert.match(await starter.locator('[data-program-week]').innerText(), /Program week 1 · Two sets per lift/);
   assert.match(await starter.locator('.workout-heading').innerText(), /Upper A.*Tuesday, December 8 ·/s);
+  assert.equal(await starter.locator('[data-lift]').count(), 7);
+  assert.match(await starter.locator('[data-lift="legRaise"] summary').first().innerText(), /Lying leg raise\s+2 × 8–15/);
   assert.match(await starter.locator('[data-gym="0"]').innerText(), /Moved to Tue/);
   const firstLift = starter.locator('[data-lift="press"]');
   await firstLift.getByLabel('Reps', {exact:true}).fill('8');
@@ -251,7 +257,22 @@ async function main() {
   await starter.getByRole('button', {name:'View workout',exact:true}).click();
   assert.match(await firstLift.locator('.set-history').innerText(), /8 reps · 12 kg/);
   await starter.goto(root + '#settings');
-  assert.match(await starter.getByText(/^Started /).innerText(), /Started Tuesday, December 8, 2026\./);
+  assert.match(await starter.getByText(/^Started /).innerText(), /Started Tuesday, December 8, 2026 · week 1\. Review your progress every 12 weeks\./);
+  // Choosing Lean out applies trimmed portions and the protein bowl, and survives a reload.
+  await starter.getByLabel('Goal', {exact:true}).selectOption('lean');
+  assert.match(await starter.locator('#goal-status').innerText(), /Lean-out portions and the protein dahi bowl are on/);
+  await starter.reload();
+  assert.equal(await starter.getByLabel('Goal', {exact:true}).inputValue(), 'lean');
+  await starter.goto(root + '#plan');
+  assert.match(await starter.locator('.menu-line').innerText(), /lean-out portions · with add-on/);
+  assert.match(await starter.locator('.daily-meals').innerText(), /Jeera dahi protein bowl/);
+  assert.equal(await starter.getByLabel('Daily add-on', {exact:true}).inputValue(), 'bowl');
+  await starter.goto(root);
+  assert.match(await starter.locator('.today-sub').innerText(), /Program week 1 · Lean out/);
+  // The Wednesday after a Tuesday start keeps the arm work light.
+  await starter.goto(root + '#gym');
+  await starter.locator('[data-gym="2"]').click();
+  await starter.locator('[data-light-arms]').waitFor();
   assert.deepEqual(starterErrors, []);
   await starter.close();
 

@@ -51,7 +51,7 @@ assert.match(home.node('#main').innerHTML,/id="checkin" open>/);
 assert.equal(home.run("route.call(null,location.hash='#more')"),'more');
 home.run("location.hash=''");
 const app=setup('#plan');
-assert.equal(app.run('Object.keys(recipes).length'),31);
+assert.equal(app.run('Object.keys(recipes).length'),32);
 assert.equal(app.run('readyRecipes.length'),3);
 app.run(`
  for(const recipe of Object.values(recipes)){
@@ -66,13 +66,20 @@ app.run(`
  }
  if(training.length!==7||training.filter(day=>day.lifts.length).length!==3)throw Error('Weekly schedule');
  if(!training[0].lifts.includes('pushdown')||!training[4].lifts.includes('lateral'))throw Error('Arm and shoulder work');
- for(const day of training)for(const key of day.lifts){
+ if(!['overhead','cableCurl','lateral','crunch'].every(key=>training[2].lifts.includes(key))||!training[4].lifts.includes('rearFly')||!training[0].lifts.includes('legRaise'))throw Error('Arms, shoulders and abs');
+ for(const day of training.concat(previousTraining))for(const key of day.lifts){
   if(!lifts[key]?.guide||!exerciseImages[key]?.frames.length||!motionViews[key])throw Error('Missing exercise guide '+key);
   const motion=motionViews[key]();
   if(JSON.stringify(motion.from)===JSON.stringify(motion.to))throw Error('Movement has identical poses');
  }
- if(!training[2].lifts.every(key=>lifts[key].reps.startsWith('2 ×')))throw Error('Maintenance sets');
+ if(!maintenanceLifts.every(key=>lifts[key].reps.startsWith('2 ×')))throw Error('Maintenance sets');
+ if(Object.values(lifts).some(lift=>!/^[23] × \\d+–\\d+/.test(lift.reps)))throw Error('Set counts');
 `);
+const weeklySets=JSON.parse(app.run(`const sets={};for(const day of training)for(const key of day.lifts){const group={press:'chest',fly:'chest',incline:'chest',machinePress:'chest',row:'back',pulldown:'back',cable:'back',curl:'biceps',cableCurl:'biceps',hammer:'biceps',pushdown:'triceps',overhead:'triceps',lateral:'side delts',rearFly:'rear delts',crunch:'abs',legRaise:'abs',squat:'legs',hinge:'legs'}[key];sets[group]=(sets[group]||0)+Number(lifts[key].reps[0])}JSON.stringify(sets)`));
+assert.deepEqual(weeklySets,{chest:10,back:12,biceps:9,triceps:6,'side delts':6,'rear delts':3,abs:6,legs:4});
+assert.equal(app.run("workoutForDate(dateFrom('2026-12-02'))===previousTraining[2]"),true);
+assert.equal(app.run("workoutForDate(dateFrom('2026-12-09'))===training[2]"),true);
+assert.equal(app.run("workoutForDate(dateFrom('2026-12-07')).lifts.includes('legRaise')"),false);
 assert.equal((app.node('#main').innerHTML.match(/class="meal" /g)||[]).length,3);
 app.click({week:'0'});
 app.click({day:'0'});
@@ -95,6 +102,41 @@ assert.equal(JSON.stringify(app.run("applyLabelValues({});recipes.lemonquinoa.nu
 storage.set('ff-labels',JSON.stringify({tofu:{2:10}}));
 assert.equal(setup('#plan').run('recipes.crispquinoa.nutrition[1]'),33);
 storage.delete('ff-labels');
+// Lean out trims cooked grain and oil, adds the protein bowl, raises the protein target and aims 500 kcal below burn.
+const savedAddOn=storage.get('ff-addon');
+const lean=setup('#settings');
+lean.listeners.change({target:{dataset:{},id:'goal-select',value:'lean'}});
+assert.equal(lean.run('bodyGoal'),'lean');
+assert.equal(storage.get('ff-goal'),'"lean"');
+assert.equal(lean.run('addOn'),'bowl');
+assert.equal(JSON.stringify(lean.run("recipes.lemonquinoa.items.filter(([key])=>['quinoa','oil','paneer','masoor'].includes(key))")),'[["masoor",190],["paneer",65],["quinoa",105],["oil",9]]');
+assert.equal(JSON.stringify(lean.run('recipes.nutsdahi.nutrition')),'[537,35,212]');
+assert.equal(JSON.stringify(lean.run('recipes.dahibowl.nutrition')),'[268,28,96]');
+const leanDays=JSON.parse(lean.run("const leanTotals=[];for(let w=0;w<4;w++)for(let d=0;d<7;d++)leanTotals.push(sums(menus[w].sets[cycle[d]].concat(addOnIds())));JSON.stringify(leanTotals)"));
+assert.ok(leanDays.every(([kcal,protein])=>kcal>=1950&&kcal<=2250&&protein>=139&&protein<=151),JSON.stringify(leanDays));
+assert.match(lean.node('#main').innerHTML,/<option value="lean" selected>Lean out<\/option>[\s\S]*Lose about 0\.5 kg a week/);
+const leanPlan=setup('#plan');
+assert.equal(leanPlan.run('bodyGoal'),'lean');
+assert.match(leanPlan.node('#main').innerHTML,/North Indian classics · lean-out portions · with add-on/);
+assert.match(leanPlan.node('#main').innerHTML,/Jeera dahi protein bowl/);
+assert.match(leanPlan.node('#main').innerHTML,/Lean-out portions trim cooked quinoa and rice/);
+leanPlan.run("today='2026-12-07';calorieLog={'2026-12-06':{intake:2000,burn:2600}};profile={weight:75,height:null};checkins={}");
+assert.match(leanPlan.run('plan()'),/about 143 g per day \(1\.9 g\/kg\)/);
+assert.match(leanPlan.run('planCalories(idsFor(0,1),2080)'),/Your lean-out target is about 2,100 kcal, 500 kcal below it\. This plan has 2,080 kcal\. That matches the target\./);
+assert.match(leanPlan.run('planCalories(idsFor(0,1),2400)'),/That is 300 kcal above the target\./);
+leanPlan.run("checkins={'2026-11-28':{weight:75.4},'2026-11-30':{weight:75.4},'2026-12-05':{weight:74.8},'2026-12-06':{weight:74.8}}");
+assert.match(leanPlan.run('trendText()'),/on pace for a steady lean-out/);
+leanPlan.run("checkins['2026-12-05'].weight=75.4;checkins['2026-12-06'].weight=75.3");
+assert.match(leanPlan.run('trendText()'),/not losing yet.*Keep the protein bowl/);
+leanPlan.run("checkins['2026-12-05'].weight=74;checkins['2026-12-06'].weight=74.1");
+assert.match(leanPlan.run('trendText()'),/faster than about 1 kg a week/);
+lean.listeners.change({target:{dataset:{},id:'goal-select',value:'steady'}});
+assert.equal(JSON.stringify(lean.run('recipes.lemonquinoa.nutrition')),'[716,42,68]');
+assert.equal(lean.run('addOn'),'bowl');
+lean.listeners.change({target:{dataset:{},id:'goal-select',value:'bulk'}});
+assert.equal(lean.run('bodyGoal'),'steady');
+storage.delete('ff-goal');
+storage.set('ff-addon',savedAddOn);
 // The meal-plan anchor cannot start the lifting program.
 assert.equal(app.run("programWeek(dateFrom('2027-03-01'))"),null);
 const settings=setup('#settings');
@@ -149,13 +191,16 @@ assert.match(prepReload.node('#main').innerHTML,/data-grocery="dahi" checked/);
 const gym=setup('#gym');
 gym.run("gymMonday=dateFrom('2026-12-07')");
 gym.click({gym:'2'});
-assert.match(gym.node('#main').innerHTML,/Legs & core maintenance/);
+assert.match(gym.node('#main').innerHTML,/Legs, arms & abs/);
 assert.match(gym.node('#main').innerHTML,/Goblet squat/);
 assert.match(gym.node('#main').innerHTML,/2 × 8–12/);
+for(const name of ['Overhead cable triceps extension','Cable biceps curl','Dumbbell lateral raise','Weighted crunch'])assert.match(gym.node('#main').innerHTML,new RegExp(name+' <span>2 × '));
+assert.doesNotMatch(gym.node('#main').innerHTML,/data-light-arms/);
 gym.click({gym:'0'});
 assert.match(gym.node('#main').innerHTML,/Upper A · Chest &amp; arms focus|Upper A · Chest & arms focus/);
 assert.match(gym.node('#main').innerHTML,/Cable triceps pushdown/);
-assert.match(gym.node('#main').innerHTML,/Program week 1 of 12/);
+assert.match(gym.node('#main').innerHTML,/Program week 1 · Two sets per lift/);
+assert.doesNotMatch(gym.node('#main').innerHTML,/Lying leg raise/);
 assert.match(gym.node('#main').innerHTML,/top number is above 160 or your bottom number is above 100/);
 assert.match(gym.node('#main').innerHTML,/Dumbbell biceps curl/);
 assert.match(gym.node('#main').innerHTML,/Cable triceps pushdown <span>2 × 10–15/);
@@ -164,6 +209,7 @@ assert.match(gym.node('#main').innerHTML,/Upper B · Back & shoulders focus/);
 assert.match(gym.node('#main').innerHTML,/Dumbbell lateral raise/);
 assert.match(gym.node('#main').innerHTML,/Dumbbell lateral raise <span>2 × 12–20/);
 assert.match(gym.node('#main').innerHTML,/Dumbbell hammer curl/);
+assert.match(gym.node('#main').innerHTML,/Cable rear delt fly <span>2 × 12–20 per side/);
 assert.match(gym.node('#main').innerHTML,/Play rep/);
 assert.match(gym.node('#main').innerHTML,/Save set/);
 // Logging comes first in each lift; the how-to, guide and full safety text are folded, with a short safety line visible.
@@ -174,6 +220,30 @@ assert.match(gymHtml,/<p class="safety-line"><strong>Train safely\.<\/strong> Sk
 assert.match(gymHtml,/<details class="fold" id="gym-guide"><summary>Training guide<\/summary>/);
 assert.doesNotMatch(gymHtml,/id="gym-guide" open/);
 
+// From week 3 the listed sets apply; the count keeps going past week 12 with a review every 12 weeks.
+gym.run("gymMonday=dateFrom('2026-12-21')");
+gym.click({gym:'0'});
+assert.match(gym.node('#main').innerHTML,/Program week 3 · Do the sets listed/);
+assert.match(gym.node('#main').innerHTML,/Flat dumbbell chest press <span>3 × 8–12/);
+assert.match(gym.node('#main').innerHTML,/Dumbbell chest fly <span>2 × 12–15/);
+assert.match(gym.node('#main').innerHTML,/Lying leg raise <span>3 × 8–15/);
+gym.run("gymMonday=dateFrom('2027-02-22')");
+gym.click({gym:'0'});
+assert.match(gym.node('#main').innerHTML,/Program week 12 · Do the sets listed\. Add reps first, then load\. Review your last 12 weeks/);
+gym.run("gymMonday=dateFrom('2027-03-01')");
+gym.click({gym:'0'});
+assert.match(gym.node('#main').innerHTML,/Program week 13 · /);
+assert.doesNotMatch(gym.node('#main').innerHTML,/complete|of 12/);
+// Dates before the schedule change keep the workout they were logged against.
+gym.run("gymMonday=dateFrom('2026-11-30')");
+gym.click({gym:'2'});
+assert.match(gym.node('#main').innerHTML,/Legs & core maintenance/);
+assert.match(gym.node('#main').innerHTML,/Bird dog/);
+// After a Tuesday start, the Wednesday arm work stays light.
+gym.run("tuesdayStarts=['2026-12-08'];gymMonday=dateFrom('2026-12-07')");
+gym.click({gym:'2'});
+assert.match(gym.node('#main').innerHTML,/data-light-arms/);
+gym.run("tuesdayStarts=[]");
 const oldDate='2026-12-04';
 storage.set('ff-log',JSON.stringify({[oldDate]:{2:'done',3:'missed'}}));
 const old=setup('#tracker');
@@ -259,6 +329,7 @@ assert.equal(today.run("log['2026-12-09'][0]"),'done');
 assert.equal(today.run("JSON.stringify(todayTargets().map(target=>[target.value,target.goal]))"),
  JSON.stringify([[1,3],[today.run("recipes[dayPlan(today).ids[0]].nutrition[1]"),today.run("sums(dayPlan(today).ids)[1]")],[45,150]]));
 assert.equal(today.run("profile.weight=80;todayTargets()[1].goal"),128);
+assert.equal(today.run("bodyGoal='lean';const leanTarget=todayTargets()[1].goal;bodyGoal='steady';leanTarget"),152);
 today.run('profile.weight=null');
 assert.match(today.node('#main').innerHTML,/aria-label="Breakfast done" aria-pressed|data-today-task="0" aria-pressed="true"/);
 today.click({todayTask:'0'});
@@ -292,6 +363,7 @@ assert.doesNotMatch(today.run("progressHint('press','2026-12-09')"),/make the sm
 today.run("workoutSets['2026-12-02'].press.push({reps:12,kg:10})");
 assert.doesNotMatch(today.run("progressHint('press','2026-12-09')"),/make the smallest load increase/);
 assert.match(today.run("progressHint('squat','2026-12-09')"),/steady load/);
+assert.match(today.run("progressHint('overhead','2026-12-09')"),/First log for this lift.*10 clean reps/);
 assert.match(today.run("progressHint('row','2026-12-09')"),/10 clean reps/);
 assert.equal(today.run("lastSetFor('row','2026-12-09')"),null);
 // Charts: a one-axis line chart with a table view, and the minutes chart with the 150-minute goal.
@@ -312,6 +384,7 @@ assert.doesNotMatch(today.run('progress()'),/measure-grid/);
 assert.match(today.run('progress()'),/Weight, 1 reading in the last 4 weeks/);
 today.run("checkins=kept");
 assert.match(today.run('settings()'),/<details class="fold" id="labels"><summary>Food label values<\/summary>/);
+assert.match(today.run('settings()'),/<h2>Goal and program<\/h2>[\s\S]*<option value="steady" selected>Hold weight steady/);
 assert.match(today.run('supplements()'),/<details class="fold" id="supp-creatine"><summary>Creatine monohydrate<\/summary>/);
 // The shopping list counts checked items.
 today.run("week=0;prepDays=3;groceries={}");
@@ -331,7 +404,7 @@ today.run(`today='2026-12-09';addOn='nuts';programStart='2026-11-30';profile={we
 const shared=today.run('claudeSummary(14)');
 assert.match(shared,/^Pulse & Plates summary, Nov 26 to Dec 9 \(14 days\)/);
 assert.match(shared,/Keep these personal details out of the public app repository/);
-assert.match(shared,/Plan: meal week \d of 4 \([^)]+\), program week 2 of 12, daily add-on: nuts & banana, profile weight 72 kg\./);
+assert.match(shared,/Plan: meal week \d of 4 \([^)]+\), program week 2, goal: hold weight steady, daily add-on: nuts & banana, profile weight 72 kg\./);
 assert.match(shared,/Weight: 4 weigh-ins, latest 71\.9 kg on Dec 8, first 72\.4 kg on Nov 30\. 7-day average 72\.0 kg, 0\.4 kg lower than the week before\./);
 assert.match(shared,/Waist 85\.4 cm on Dec 5 \(−0\.6 cm since Nov 30\); Chest 98 cm on Dec 8\./);
 assert.match(shared,/Blood pressure: 3 readings, average 141\/87 mm Hg, latest 126\/80 on Dec 8 \(stage 1 range\)\. 1 above the lifting limit of 160\/100\./);
@@ -394,4 +467,4 @@ resumed.run("today='2026-12-01';selectedDate=today;document.visibilityState='vis
 resumed.listeners.visibilitychange();
 assert.equal(resumed.run('today'),resumed.run('dateKey(new Date())'));
 assert.equal(resumed.run('selectedDate'),resumed.run('today'));
-console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, workout details, offline assets, legacy logs, the Ask Claude summary and the five-tab layout with folded guidance.');
+console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, the lean-out goal, the weekly set volume and schedule change, ongoing program weeks, workout details, offline assets, legacy logs, the Ask Claude summary and the five-tab layout with folded guidance.');

@@ -3,7 +3,10 @@ const shortDate=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric'})
 const slots=['Breakfast','Lunch','Snack','Dinner'];
 const plannedSlots=[0,1,3];
 const workoutSlot=4;
-const addOnSlots={nutstopup:5,milktopup:6};
+const addOnSlots={nutstopup:5,milktopup:6,dahibowl:7};
+// Lean out: trimmed grain and oil, the protein bowl and a calorie target below burn. Hold steady: full portions.
+const goals={lean:'Lean out',steady:'Hold weight steady'};
+const leanDeficit=500;
 const cycle=[0,0,1,1,2,2,0];
 const icons={
  today:'<path d="M3 12h4l2.5-5 4 10 2.5-5H21"/>',
@@ -71,7 +74,7 @@ function validSet(set){
 function validCalendarField(field,value){
  if(field==='scheduleVersion')return value===2;
  if(field==='breakfastId')return validBreakfast(value);
- return /^[0-6]$/.test(field)&&(value==='done'||value==='missed');
+ return /^[0-7]$/.test(field)&&(value==='done'||value==='missed');
 }
 const recordChecks={
  'ff-anchor':validDate,
@@ -79,6 +82,7 @@ const recordChecks={
  'ff-profile':value=>everyEntry(value,(key,number)=>['weight','height'].includes(key)&&
   (number===null||(Number.isFinite(number)&&number>0))),
  'ff-addon':value=>typeof value==='string'&&Object.hasOwn(addOnPlans,value),
+ 'ff-goal':value=>typeof value==='string'&&Object.hasOwn(goals,value),
  'ff-labels':value=>everyEntry(value,(food,fields)=>labelFoods.includes(food)&&
   everyEntry(fields,(field,number)=>['1','2','3'].includes(field)&&nonnegative(number))),
  'ff-ready-breakfasts':value=>everyEntry(value,(slot,id)=>/^[0-3]:[0-6]$/.test(slot)&&validBreakfast(id)),
@@ -147,7 +151,10 @@ let log=read('ff-log',{}), groceries=read('ff-groceries',{});
 let calorieLog=read('ff-calories',{});
 let checkins=read('ff-checkin',{});
 let labelValues=read('ff-labels',{});
+let bodyGoal=read('ff-goal','steady');
+applyPortions(bodyGoal==='lean');
 applyLabelValues(labelValues);
+const proteinPerKg=()=>bodyGoal==='lean'?1.9:1.6;
 let addOn=read('ff-addon','none');
 const addOnIds=()=>addOnPlans[addOn];
 const savedProgram=read('ff-program-start',null);
@@ -159,7 +166,8 @@ function programWeek(date){
  const start=mondayOf(dateFrom(programStart));
  return Math.floor((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(start.getFullYear(),start.getMonth(),start.getDate()))/604800000)+1;
 }
-const workoutForDate=date=>training[tuesdayStarts.includes(dateKey(date))?0:dayOf(date)];
+const scheduleFor=date=>dateKey(date)<scheduleChange?previousTraining:training;
+const workoutForDate=date=>scheduleFor(date)[tuesdayStarts.includes(dateKey(date))?0:dayOf(date)];
 let breakfastSwaps=read('ff-ready-breakfasts',{});
 let workoutSets=read('ff-workout-sets',{});
 const readyRecipes=Object.values(recipes).filter(recipe=>recipe.ready&&!recipe.addon);
@@ -175,7 +183,7 @@ function idsFor(w,d){
  return [validBreakfast(swap)?swap:breakfast,lunch,dinner];
 }
 const sums=ids=>[0,1,2].map(i=>ids.reduce((sum,id)=>sum+recipes[id].nutrition[i],0));
-const addOnLabels={none:'None',nuts:'Nuts & banana',milk:'Milk & nuts',both:'Both'};
+const addOnLabels={none:'None',nuts:'Nuts & banana',milk:'Milk & nuts',both:'Nuts, banana & milk',bowl:'Protein dahi bowl',bowlnuts:'Protein bowl & nuts'};
 const kcalText=value=>value.toLocaleString()+' kcal';
 // Planned meals for a calendar date. Older entries use four meal slots; keep their recipe titles and saved marks.
 function dayPlan(key){
@@ -262,9 +270,14 @@ function trendText(){
  if(trend?.change==null)return '';
  const size=Math.abs(trend.change), steady=size<0.25;
  const compared=steady?'about the same as':size.toFixed(1)+' kg '+(trend.change<0?'lower':'higher')+' than';
- const advice=steady?'That’s steady, so keep your current portions.':trend.change<0
+ let advice=steady?'That’s steady, so keep your current portions.':trend.change<0
   ?'If you want to hold your weight steady, add a top-up or a little more grain.'
   :'If you want to hold your weight steady, drop a top-up or trim grain portions.';
+ // Leaning out aims for roughly 0.25–0.75 kg a week, judged over two weeks.
+ if(bodyGoal==='lean')advice=trend.change>-0.2
+  ?'You’re not losing yet. If that holds for two weeks, trim grain by a spoonful at each meal or skip any nut or milk top-up. Keep the protein bowl.'
+  :trend.change<-1?'That’s faster than about 1 kg a week. Add the nuts top-up on lifting days so your strength holds.'
+  :'That’s on pace for a steady lean-out, so keep your current portions.';
  return '<p data-weight-trend>Your 7-day average weight is '+kgText(trend.now)+', '+compared+' the week before. '+advice+'</p>';
 }
 function planCalories(ids,kcal){
@@ -272,11 +285,14 @@ function planCalories(ids,kcal){
  const days=completedCalories().filter(entry=>entry.burn!==null);
  const link='<a href="#tracker">Log calories in the calendar</a>.';
  if(!days.length)return trend+'<p>Compare your planned intake with completed days from Apple Fitness. '+link+'</p>';
- const burn=averageCalories(days,'burn');
- const choices=Object.entries(addOnPlans).map(([id,extras])=>({id,total:sums(ids.concat(extras))[0]}));
- const closest=choices.reduce((best,choice)=>Math.abs(choice.total-burn)<Math.abs(best.total-burn)?choice:best);
+ const burn=averageCalories(days,'burn'), lean=bodyGoal==='lean', target=lean?burn-leanDeficit:burn;
+ // While leaning out, only suggest add-ons that keep the protein bowl.
+ const choices=Object.entries(addOnPlans).filter(([,extras])=>!lean||extras.includes('dahibowl')).map(([id,extras])=>({id,total:sums(ids.concat(extras))[0]}));
+ const closest=choices.reduce((best,choice)=>Math.abs(choice.total-target)<Math.abs(best.total-target)?choice:best);
  const suggestion=closest.id===addOn?'':(closest.id==='none'?' The three meals alone':' The '+addOnLabels[closest.id].toLowerCase()+' add-on')+' gets closest at '+kcalText(closest.total)+'.';
- return trend+'<p data-plan-calories>Average daily burn over '+days.length+' of the last 7 completed days is '+kcalText(burn)+'. This plan has '+kcalText(kcal)+'. '+balanceText(kcal,burn)+suggestion+' '+link+
+ const gap=kcal-target, aim=lean?' Your lean-out target is about '+kcalText(target)+', '+leanDeficit+' kcal below it.':'';
+ const comparison=lean?(Math.abs(gap)<50?'That matches the target.':'That is '+kcalText(Math.abs(gap))+(gap>0?' above':' below')+' the target.'):balanceText(kcal,burn);
+ return trend+'<p data-plan-calories>Average daily burn over '+days.length+' of the last 7 completed days is '+kcalText(burn)+'.'+aim+' This plan has '+kcalText(kcal)+'. '+comparison+suggestion+' '+link+
   ' Wrist devices can misjudge daily burn by 20% or more, so let your weight trend decide portion changes. <a href="https://pubmed.ncbi.nlm.nih.gov/28538708/">Wearable accuracy study</a></p>';
 }
 // Page title with an optional action or segmented control.
@@ -298,16 +314,19 @@ function card(id,slot){
 }
 function plan(){
  const ids=idsFor(week,day), extras=addOnIds(), [kcal,protein,sodium]=sums(ids.concat(extras));
- const weight=bodyWeight();
- const proteinReference=weight?'about '+Math.round(weight*1.6)+' g per day (1.6 g/kg)':'about 1.6 g per kg of body weight per day';
+ const weight=bodyWeight(), perKg=proteinPerKg(), lean=bodyGoal==='lean';
+ const proteinReference=weight?'about '+Math.round(weight*perKg)+' g per day ('+perKg+' g/kg)':'about '+perKg+' g per kg of body weight per day';
+ const portionNote=lean
+  ?'Lean-out portions trim cooked quinoa and rice by about a third and oil by 30%, and keep every protein food the same. Average three morning weigh-ins each week and compare two-week trends: about 0.25–0.75 kg less per week is a steady pace. If your weight stops falling for two weeks, trim grain a little more. If it falls faster than 1 kg a week, add the nuts top-up on lifting days.'
+  :'Food labels, recipes and wearables give estimates. Average three morning weigh-ins each week and compare two-week trends. If your weight is dropping and you want to hold it steady, use an add-on or increase grain portions. If it rises beyond your intended trend, step back down.';
  return head('Meals',segments('plan'))+
  '<section id="weekly"><div class="picker">'+weekButtons()+dayButtons('day',day)+'</div>'+
- '<p class="secondary menu-line">'+menus[week].name+(extras.length?' · with add-on':'')+'</p>'+
+ '<p class="secondary menu-line">'+menus[week].name+(lean?' · lean-out portions':'')+(extras.length?' · with add-on':'')+'</p>'+
  '<div class="stats"><div class="stat"><strong data-energy>'+kcal.toLocaleString()+'</strong><small>kcal</small></div><div class="stat"><strong>'+protein+' g</strong><small>protein</small></div><div class="stat"><strong>'+sodium+' mg</strong><small>sodium</small></div></div>'+
  '<div class="meal-grid daily-meals">'+ids.map((id,i)=>card(id,slots[plannedSlots[i]])).join('')+extras.map(id=>card(id,'Daily add-on')).join('')+'</div>'+
  '<div class="meal-options"><div><label for="breakfast-swap">Breakfast</label><select id="breakfast-swap">'+readyRecipes.map(r=>'<option value="'+r.id+'" '+(ids[0]===r.id?'selected':'')+'>'+r.name+'</option>').join('')+'</select></div>'+
  '<div><label for="addon-select">Daily add-on</label><select id="addon-select">'+Object.keys(addOnPlans).map(key=>'<option value="'+key+'" '+(addOn===key?'selected':'')+'>'+addOnLabels[key]+(key==='none'?'':' · +'+sums(addOnPlans[key])[0]+' kcal')+'</option>').join('')+'</select></div></div></section>'+
- fold('portions','Portions and calories',planCalories(ids,kcal)+'<p>Food labels, recipes and wearables give estimates. Average three morning weigh-ins each week and compare two-week trends. If your weight is dropping and you want to hold it steady, use an add-on or increase grain portions. If it rises beyond your intended trend, step back down.</p><p>For resistance training, '+proteinReference+' is a practical reference. Gains tend to level off around that intake. If you have kidney disease, ask your clinician what protein intake suits you. Replace the generic dahi, paneer, tofu, milk and roasted edamame values with your own labels in <a href="#settings">Settings</a>.</p><p>Sodium excludes added salt. A quarter teaspoon of salt adds about 580 mg of sodium. <a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">Protein and resistance training review</a> · <a href="https://www.heart.org/en/healthy-living/healthy-eating/eat-smart/sodium/how-much-sodium-should-i-eat-per-day">AHA sodium guidance</a></p>');
+ fold('portions','Portions and calories',planCalories(ids,kcal)+'<p>'+portionNote+'</p><p>For resistance training'+(lean?' while losing fat':'')+', '+proteinReference+' is a practical reference. '+(lean?'A higher intake helps you keep muscle in a calorie deficit.':'Gains tend to level off around that intake.')+' If you have kidney disease, ask your clinician what protein intake suits you. Replace the generic dahi, paneer, tofu, milk and roasted edamame values with your own labels in <a href="#settings">Settings</a>.</p><p>Sodium excludes added salt. A quarter teaspoon of salt adds about 580 mg of sodium. <a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">Protein and resistance training review</a> · <a href="https://www.heart.org/en/healthy-living/healthy-eating/eat-smart/sodium/how-much-sodium-should-i-eat-per-day">AHA sodium guidance</a></p>');
 }
 function library(){
  return head('Meals',segments('plan'))+'<input id="search" class="filter" type="search" aria-label="Find a recipe or ingredient" placeholder="Search recipes or ingredients"><div id="recipe-results" class="meal-grid" aria-live="polite"></div>';
@@ -353,7 +372,7 @@ function progressHint(key,date){
  const range=repRange(key);
  if(!range)return '';
  const [low,high]=range, sessions=sessionsBefore(key,date);
- if(training[2].lifts.includes(key))return '<p class="hint" data-progress-hint>Keep two comfortable working sets at a steady load, with at least four reps left.</p>';
+ if(maintenanceLifts.includes(key))return '<p class="hint" data-progress-hint>Keep two comfortable working sets at a steady load, with at least four reps left.</p>';
  if(!sessions.length)return '<p class="hint" data-progress-hint>First log for this lift. Choose a load you can lift for '+low+' clean reps with 3–4 left in reserve.</p>';
  const setsOn=day=>workoutSets[day][key].filter(validSet);
  const topLoad=day=>{
@@ -387,7 +406,7 @@ function gateBanner(key,lifting){
 }
 function liftCard(key,date,open,twoSets){
  const lift=lifts[key], media=exerciseImages[key], previous=lastSetFor(key,date);
- const target=twoSets?lift.reps.replace('2–3','2'):lift.reps;
+ const target=twoSets?lift.reps.replace(/^3 ×/,'2 ×'):lift.reps;
  return '<details class="lift" data-lift="'+key+'"'+(open?' open':'')+'><summary>'+lift.name+' <span>'+target+'</span></summary>'+
  '<div class="lift-content"><div class="set-record">'+progressHint(key,date)+'<form class="set-form" data-set-lift="'+key+'" data-workout-date="'+date+'">'+
  '<label>Reps<input name="reps" type="number" inputmode="numeric" min="1" max="100" step="1" required placeholder="'+(previous?.reps??'')+'"></label>'+
@@ -413,21 +432,21 @@ function gym(){
   return '<button class="day workout-day" type="button" data-gym="'+i+'" aria-pressed="'+(i===gymDay)+'"><strong>'+name+' '+date.getDate()+'</strong><span>'+(shifted?'Moved to Tue':session.label)+'</span></button>';
  }).join('');
  const week12=programWeek(date);
- let phase='Start your 12-week program on <a href="#today">Today</a>.';
+ let phase='Start your program on <a href="#today">Today</a> or in <a href="#settings">Settings</a>.';
  if(week12!==null){
   if(week12<1)phase='Your program starts on '+shortDate.format(dateFrom(programStart))+'.';
-  else if(week12<=12)phase='Program week '+week12+' of 12 · '+(week12<=2?'Leave 3–4 clean reps in reserve.':'Add reps first, then a third set where listed.');
-  else phase='Program complete. Use the 12-week check in the training guide, then start a new block in Settings.';
+  else phase='Program week '+week12+' · '+(week12<=2?'Two sets per lift, with 3–4 clean reps in reserve.':'Do the sets listed. Add reps first, then load.')+(week12%12===0?' Review your last 12 weeks with the training guide.':'');
  }
  return head('Gym','<button class="button" data-workout-today>Today</button>')+
  '<p class="secondary page-lead" data-program-week>Week of '+shortDate.format(gymMonday)+' · '+phase+'</p><div class="workout-week" aria-label="Weekly workouts">'+weekCards+'</div>'+
  '<div class="section-title workout-heading"><div><h2>'+workout.name+'</h2><p class="secondary">'+dayDate.format(date)+' · '+workout.duration+(workout.lifts.length?' · <span data-set-count>'+setCount(dateId)+' sets logged</span>':'')+'</p></div>'+
  '<div class="actions"><button class="button" data-log-workout="'+dateId+'">Open in calendar</button><button class="button primary" data-finish-workout="'+dateId+'" '+(done?'disabled':'')+'>'+(done?'Workout done':'Mark workout done')+'</button></div></div>'+
  (tuesdayStarts.includes(dateId)?'<p class="hint">Upper A is scheduled for this Tuesday to start your program.</p>':'')+
+ (tuesdayStarts.includes(dateKey(offset(date,-1)))&&workout.lifts.includes('cableCurl')?'<p class="hint" data-light-arms>You trained Upper A yesterday, so keep today’s arm sets light, with 3–4 reps in reserve.</p>':'')+
  gateBanner(dateId,workout.lifts.length>0)+(workout.lifts.length?(workout.note?'<p class="secondary">'+workout.note+'</p>':'')+workout.lifts.map((key,i)=>liftCard(key,dateId,i===0,week12===null||week12<=2)).join(''):'<section class="panel"><p>'+workout.detail+'</p></section>')+
  '<p class="safety-line"><strong>Train safely.</strong> Skip lifting if your resting reading is above 160/100 mm Hg and skip exercise above 180/110. Stop if you feel dizzy. Call emergency services for chest pain or stroke symptoms.</p>'+
- fold('gym-guide','Training guide','<h3>12-week progression</h3><p>Warm up with 5–10 minutes of easy walking and a light set for your first press and pull. Cool down gradually. Enter load per dumbbell or as shown on the machine, and leave it blank for a body-weight set.</p><p><strong>Weeks 1–2.</strong> Do two working sets per exercise on each upper-body day. Start at the low end of the range with 3–4 clean reps left.</p><p><strong>Weeks 3–12.</strong> Add reps first. Add a third set where listed if you’re recovering well. When every set reaches the top of the range twice with 2–3 reps left, make the smallest weight increase and start at the low end again.</p><p><strong>Wednesday maintenance.</strong> Keep two comfortable sets at a steady load. Leave at least four reps in reserve. Build toward 150 minutes of moderate activity weekly. Walks can move to any day or be split into 10–15 minute blocks.</p>'+
- '<h3>Track progress</h3><p>Average three morning weigh-ins a week. Measure your waist at the navel once a week after breathing out. Log loads and reps for each lift. Every four weeks, measure your relaxed upper arm and chest and take photos in the same light.</p><p><strong>12-week check.</strong> If your goal is a steady weight, aim for an average within about 1 kg of your start, a steady or smaller waist, and more reps or load on presses, rows, pulldowns and curls. Visible upper-body changes usually take several months.</p>'+
+ fold('gym-guide','Training guide','<h3>Progression</h3><p>Warm up with 5–10 minutes of easy walking and a light set for your first press and pull. Cool down gradually. Enter load per dumbbell or as shown on the machine, and leave it blank for a body-weight set.</p><p><strong>Weeks 1–2.</strong> Do two working sets per exercise. Start at the low end of the range with 3–4 clean reps left.</p><p><strong>From week 3.</strong> Do the sets listed for each lift. Add reps first. When every set reaches the top of the range twice with 2–3 reps left, make the smallest weight increase and start at the low end again. Finish arm, shoulder and ab sets 1–2 reps short of failure, never holding your breath.</p><p><strong>Legs on Wednesday.</strong> Keep squats and Romanian deadlifts at two comfortable sets at a steady load, with at least four reps left. Build toward 150 minutes of moderate activity weekly. Walks can move to any day or be split into 10–15 minute blocks. While leaning out, aim for 8,000–10,000 steps a day.</p>'+
+ '<h3>Track progress</h3><p>Average three morning weigh-ins a week. Measure your waist at the navel once a week after breathing out. Log loads and reps for each lift. Every four weeks, measure your relaxed upper arm and chest and take photos in the same light.</p><p><strong>Every 12 weeks.</strong> Compare your average weight, waist, photos and lifts with 12 weeks earlier. While leaning out, expect about 0.25–0.75 kg less each week, a smaller waist and the same or better reps and loads on presses, rows, pulldowns and curls. If you’re holding steady, aim for an average within about 1 kg of your start. Then choose your goal for the next 12 weeks in <a href="#settings">Settings</a>. Visible upper-body changes usually take several months.</p>'+
  '<h3>Train safely</h3><p>If you have high blood pressure, heart or kidney disease, or take blood pressure medicine, ask your clinician about a suitable effort and resting blood pressure limits before you start. Exhale during the effort and inhale as you return. Finish each set with reps in reserve. If you take a beta-blocker, use reps in reserve for lifting and the talk test for walking.</p><p><strong>Skip lifting and contact your clinician</strong> if your resting top number is above 160 or your bottom number is above 100 mm Hg. Skip exercise if your top number is above 180 or your bottom number is above 110. Stop if you feel dizzy or notice a racing or irregular heartbeat. <strong>Call emergency services</strong> for chest pain or pressure, severe shortness of breath, fainting, or stroke symptoms such as sudden weakness or trouble speaking.</p><a href="https://www.heart.org/en/health-topics/high-blood-pressure/changes-you-can-make-to-manage-high-blood-pressure/getting-active-to-control-high-blood-pressure">AHA exercise guidance</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/17638929/">AHA resistance exercise statement</a>');
 }
 function supplements(){
@@ -549,7 +568,7 @@ function todayTargets(){
  const addOns=datedAddOns(today,previousPlan), eaten=ids.filter((_,i)=>done[i]).concat(addOns.filter(id=>entry[addOnSlots[id]]==='done'));
  return [
   {key:'meals',label:'Meals',value:done.filter(Boolean).length,goal:mealSlots.length,unit:''},
-  {key:'protein',label:'Protein',value:sums(eaten)[1],goal:weight?Math.round(weight*1.6):sums(ids.concat(addOns))[1],unit:' g'},
+  {key:'protein',label:'Protein',value:sums(eaten)[1],goal:weight?Math.round(weight*proteinPerKg()):sums(ids.concat(addOns))[1],unit:' g'},
   {key:'move',label:'Active this week',value:weekMinutes(mondayOf(dateFrom(today))),goal:150,unit:' min'}
  ];
 }
@@ -575,7 +594,7 @@ function tile(icon,tone,title,value,caption,action){
 function summary(){
  const date=dateFrom(today), part=partOfDay(new Date().getHours()), week12=programWeek(date);
  const {ids,mealSlots,previousPlan}=dayPlan(today), entry=log[today]||{}, workout=workoutForDate(date);
- const sub=[menus[weekOf(date)].name,week12>=1&&week12<=12?'Program week '+week12+' of 12':null].filter(Boolean).join(' · ');
+ const sub=[menus[weekOf(date)].name,week12>=1?'Program week '+week12:null,bodyGoal==='lean'?'Lean out':null].filter(Boolean).join(' · ');
  const trend=weightTrend(), bp=latest('systolic'), days=streak();
  const yesterday=dateKey(offset(date,-1));
  const relative=key=>key===today?'today':key===yesterday?'yesterday':shortDate.format(dateFrom(key));
@@ -588,7 +607,7 @@ function summary(){
  const tiles=[
   tile('scale','neutral','Weight',trend?kgText(trend.now):'—',weightCaption,'data-focus-checkin="weight"'),
   tile('heart',category?category[0]:'neutral','Blood pressure',bp?bp.entry.systolic+'/'+bp.entry.diastolic:'—',bp?category[1]+' · '+relative(bp.date):'Log a resting reading','data-focus-checkin="systolic"'),
-  tile('flame','meals','Calories',balance===null?'—':(balance>0?'+':balance<0?'−':'')+kcalText(Math.abs(balance)),balance===null?'Log yesterday’s totals':'Average vs estimated burn','data-open-date="'+yesterday+'"'),
+  tile('flame','meals','Calories',balance===null?'—':(balance>0?'+':balance<0?'−':'')+kcalText(Math.abs(balance)),balance===null?'Log yesterday’s totals':bodyGoal==='lean'?'vs burn · aim for about −'+leanDeficit:'Average vs estimated burn','data-open-date="'+yesterday+'"'),
   tile('streak','protein','Meal streak',days+' day'+(days===1?'':'s'),'Every meal marked done','#tracker')
  ];
  return '<header class="today-head sky-'+part+'"><div><p class="eyebrow">'+dayDate.format(date)+'</p><h1>'+greetings[part]+'</h1><p class="today-sub">'+sub+'</p>'+
@@ -786,7 +805,7 @@ function claudeSummary(count){
  const keys=rangeKeys(count), date=dateFrom(today), week12=programWeek(date), when=key=>shortDate.format(dateFrom(key));
  const lines=['Pulse & Plates summary, '+when(keys[0])+' to '+when(today)+' ('+count+' days)','',
   'Please review these records against my meal and training plan and suggest what to adjust. Keep these personal details out of the public app repository.',''];
- const plan=['meal week '+(weekOf(date)+1)+' of 4 ('+menus[weekOf(date)].name+')',week12>=1&&week12<=12?'program week '+week12+' of 12':null,'daily add-on: '+addOnLabels[addOn].toLowerCase(),
+ const plan=['meal week '+(weekOf(date)+1)+' of 4 ('+menus[weekOf(date)].name+')',week12>=1?'program week '+week12:null,'goal: '+goals[bodyGoal].toLowerCase(),'daily add-on: '+addOnLabels[addOn].toLowerCase(),
   profile.weight&&'profile weight '+profile.weight+' kg',profile.height&&'height '+profile.height+' cm'].filter(Boolean);
  lines.push('Plan: '+plan.join(', ')+'.','','Body');
  const weights=readings('weight',count), trend=weightTrend();
@@ -815,7 +834,7 @@ function claudeSummary(count){
  }else lines.push('- Blood pressure: no readings logged.');
  let planned=0, eaten=0, empty=0, workouts=0, strength=0, strengthDone=0, minutes=0;
  for(const key of keys){
-  const {mealSlots}=dayPlan(key), entry=log[key]||{}, day=training[dayOf(dateFrom(key))];
+  const {mealSlots}=dayPlan(key), entry=log[key]||{}, day=workoutForDate(dateFrom(key));
   planned+=mealSlots.length;
   eaten+=mealSlots.filter(slot=>entry[slot]==='done').length;
   if(!log[key]&&!checkins[key]&&!calorieLog[key]&&!setCount(key))empty++;
@@ -886,7 +905,9 @@ function settings(){
  '<form id="profile-form"><div class="field-grid"><label>Weight in kg<input id="weight" name="weight" type="number" inputmode="decimal" min="0.1" step="0.1" value="'+(profile.weight??'')+'"></label>'+
  '<label>Height in cm<input id="height" name="height" type="number" inputmode="decimal" min="0.1" step="0.1" value="'+(profile.height??'')+'"></label></div>'+
  '<button class="button primary" type="submit">Save profile</button><p id="profile-status" class="fine" role="status"></p></form></section>'+
- '<section class="panel"><h2>12-week program</h2><p class="secondary">'+(programStart?'Started '+longDate.format(dateFrom(programStart))+'.':'Start on the day you begin lifting.')+'</p><button class="button" type="button" data-restart-program>'+(programStart?'Restart week 1 today':'Start week 1 today')+'</button><p id="program-status" class="fine" role="status"></p></section>'+
+ '<section class="panel"><h2>Goal and program</h2><div class="inline-select"><label for="goal-select">Goal</label><select id="goal-select">'+Object.entries(goals).map(([key,label])=>'<option value="'+key+'"'+(bodyGoal===key?' selected':'')+'>'+label+'</option>').join('')+'</select></div>'+
+ '<p class="secondary" data-goal-text>'+(bodyGoal==='lean'?'Lose about 0.5 kg a week with lean-out portions, the protein dahi bowl and about 1.9 g of protein per kg.':'Hold your weight within about 1 kg with full portions and about 1.6 g of protein per kg.')+'</p><p id="goal-status" class="fine" role="status"></p>'+
+ '<p class="secondary">'+(programStart?'Started '+longDate.format(dateFrom(programStart))+(programWeek(dateFrom(today))>=1?' · week '+programWeek(dateFrom(today)):'')+'. Review your progress every 12 weeks.':'Start on the day you begin lifting.')+'</p><button class="button" type="button" data-restart-program>'+(programStart?'Restart at week 1 today':'Start week 1 today')+'</button><p id="program-status" class="fine" role="status"></p></section>'+
  '<section class="panel"><h2>Backup</h2><p class="secondary">Records stay on this device. Safari and the Home Screen app keep separate data, so save a backup now and then.</p><div class="actions"><button class="button primary" type="button" data-export>Save a backup</button><input id="import-file" class="visually-hidden" type="file" accept="application/json,.json"><label class="button" for="import-file">Restore a backup</label></div><p id="backup-status" class="fine" role="status"></p></section></div>'+
  '<div class="fold-list">'+fold('labels','Food label values','<p class="fine">Enter values per 100 g from your own labels. Leave a box blank to keep the generic value shown. Totals, recipes and groceries update everywhere. For homemade dahi, use your milk label and batch yield.</p>'+
  '<form id="label-form" class="label-form">'+labelFoods.map(key=>'<fieldset><legend>'+defaultFoods[key][0]+'</legend>'+labelField(key,1,'kcal')+labelField(key,2,'Protein g')+labelField(key,3,'Sodium mg')+'</fieldset>').join('')+
@@ -1104,6 +1125,18 @@ document.addEventListener('change',e=>{
   if(save('ff-ready-breakfasts',next))breakfastSwaps=next;
   else warn('Your browser could not save this meal swap.');
   render(false,'#breakfast-swap');
+ }
+ if(e.target.id==='goal-select'&&Object.hasOwn(goals,e.target.value)){
+  const next=e.target.value, saved=save('ff-goal',next);
+  if(saved){
+   bodyGoal=next;
+   applyPortions(bodyGoal==='lean');
+   applyLabelValues(labelValues);
+   // Leaning out starts with the protein bowl; the add-on can still be changed on the meal plan.
+   if(bodyGoal==='lean'&&!addOnIds().includes('dahibowl')&&save('ff-addon','bowl'))addOn='bowl';
+  }else warn('Your browser could not save your goal.');
+  render(false,'#goal-select');
+  if(saved)document.querySelector('#goal-status').textContent=bodyGoal==='lean'?'Lean-out portions and the protein dahi bowl are on. Meal totals and groceries use them now.':'Full portions are back. Your daily add-on stays as you chose it.';
  }
  if(e.target.id==='addon-select'&&Object.hasOwn(addOnPlans,e.target.value)){
   if(save('ff-addon',e.target.value))addOn=e.target.value;

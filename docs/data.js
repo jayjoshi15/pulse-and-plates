@@ -14,7 +14,18 @@ const recipes={};
 const nutritionOf=items=>[1,2,3].map(index=>Math.round(items.reduce((sum,[key,g])=>sum+foods[key][index]*g/100,0)));
 function add(id, name, time, ingredients, steps, ready=false) {
  const items=ingredients.split(' ').map(item=>[item.replace(/[\d.]/g,''),Number(item.match(/[\d.]+/)[0])]);
- recipes[id]={id,name,time,items,steps:steps.split('|'),nutrition:nutritionOf(items),ready};
+ recipes[id]={id,name,time,items,baseItems:items,steps:steps.split('|'),nutrition:nutritionOf(items),ready};
+}
+// Lean-out portions trim the cooked grain and oil in lunches and dinners. Protein foods stay the same.
+const leanTrim={quinoa:.65,rice:.65,oil:.7};
+function applyPortions(lean) {
+ for(const recipe of Object.values(recipes)){
+  recipe.items=recipe.baseItems.map(([key,g])=>{
+   if(!lean||recipe.ready||!leanTrim[key])return [key,g];
+   return [key,key==='oil'?Math.round(g*leanTrim[key]):Math.round(g*leanTrim[key]/5)*5];
+  });
+  recipe.nutrition=nutritionOf(recipe.items);
+ }
 }
 function applyLabelValues(values={}) {
  for(const key of labelFoods){
@@ -52,11 +63,13 @@ add('lemonquinoa','Lemon masoor, paneer & quinoa',20,'masoor190 paneer65 quinoa1
 add('crispquinoa','Air-fried achari tofu & quinoa',25,'tofu125 chana70 quinoa160 dahi55 pepper100 cucumber90 paprika2 cumin2 mustard2 oil12 lemon18','Pat firm tofu dry and cut it into cubes. Toss with oil, paprika, cumin and ground mustard seeds. Air-fry at 195°C for 14–18 minutes in one layer, shaking halfway.|Warm the cooked quinoa and drained chana. Slice bell pepper and cucumber. Stir the lemon juice into dahi.|Add the crisp tofu to the quinoa and chana. Serve with the vegetables and lemon dahi.');
 add('mintquinoa','Tamarind chole quinoa bowl',20,'chana185 quinoa190 dahi145 tomato100 onion45 ginger8 cumin2 coriander2 oil14 mint6 lemon18 tamarind8','Soften tamarind in a splash of warm water, mash and strain. Heat oil and sauté chopped onion, ginger and cumin for 3 minutes.|Add diced tomato and coriander. Cook until the tomato softens, then add drained cooked chana, tamarind and a splash of water. Simmer for 8 minutes.|Serve over warm quinoa. Stir chopped mint and lemon into the dahi and spoon it over the bowl.');
 add('gingerquinoa','Chilli tofu & quinoa stir-fry',20,'tofu140 quinoa180 peas75 carrot90 cabbage95 garlic8 ginger8 chilli3 sesame9 oil12 lemon20','Dry and cube the tofu. Stir-fry it in half the oil over medium-high heat for about 8 minutes, turning until golden, then transfer to a plate.|Add remaining oil, sliced cabbage and carrot, peas, ginger, garlic and chilli. Stir-fry for 4–5 minutes until tender-crisp and the peas are hot.|Return the tofu and toss to heat through. Finish with sesame and lemon. Spoon over hot cooked quinoa.');
-// Optional measured add-ons for keeping weight steady. They sit alongside the three meals and are not breakfast swaps.
+// Optional add-ons sit alongside the three meals and are not breakfast swaps: measured top-ups for holding weight,
+// and a protein bowl that lifts protein while leaning out.
 add('nutstopup','Nuts & banana top-up',2,'almond8 walnut8 cashew8 banana110','Weigh 24 g of unsalted almonds, walnuts and cashews into a small dry container.|Eat them with the banana alongside breakfast, at work or after training. A 150 g apple works instead of the banana.',true);
 add('milktopup','Milk & measured nuts top-up',2,'milk250 almond8 walnut8 cashew8','Pour a 250 ml glass of chilled plain milk.|Have it with 24 g of unsalted almonds, walnuts and cashews. Keep the milk cold until you drink it.',true);
-recipes.nutstopup.addon=recipes.milktopup.addon=true;
-const addOnPlans={none:[],nuts:['nutstopup'],milk:['milktopup'],both:['nutstopup','milktopup']};
+add('dahibowl','Jeera dahi protein bowl',3,'dahi250 dryedamame15 cucumber80 cumin1 mint3 lemon8 chilli2','Spoon strained dahi into a bowl. Stir in lemon juice, chopped mint, green chilli and roasted cumin.|Top with diced cucumber and the roasted edamame just before eating. Have it as an afternoon snack or after training.',true);
+recipes.nutstopup.addon=recipes.milktopup.addon=recipes.dahibowl.addon=true;
+const addOnPlans={none:[],nuts:['nutstopup'],milk:['milktopup'],both:['nutstopup','milktopup'],bowl:['dahibowl'],bowlnuts:['dahibowl','nutstopup']};
 const menus=[
  {name:'North Indian classics',note:'Lemon masoor, mint dahi and smoky rajma.',
   sets:[['nutsdahi','lemonquinoa','crispquinoa'],['chanadahi','rajma','mintquinoa'],['edamamedahi','mintquinoa','palak']],
