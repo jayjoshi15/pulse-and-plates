@@ -27,7 +27,9 @@ Four tabs keep each screen short: **Today**, **Meals** (Plan, Recipes and Grocer
 - Cook mode keeps the screen on, ticks off ingredients, runs a timer for any step that names minutes, and says when to eat batch-cooked portions by.
 - Rotate four high-protein vegetarian menus with one ready-to-eat meal and two cooked meals each day. Swaps update the totals and the grocery list.
 - Swap breakfast for another ready-to-eat bowl or a cooked dal chilla with paneer: moong (544 kcal, 45 g protein), masoor (551 kcal, 45 g) or toor (541 kcal, 43 g). Each takes about 25 minutes after soaking the dal and comes with a side of strained dahi.
-- Groceries follow your swaps, add-ons and trimmed days. Items are grouped by aisle, **Have at home** moves an item out of the list, and **Share list** sends it as plain text.
+- Groceries follow your swaps, add-ons and trimmed days. Make a list for Mon–Wed, one menu week, or a month covering all four menu weeks; the month list keeps its own ticks. Items are grouped by aisle, cooked grains and beans show how much to buy dry, **Have at home** moves an item out of the list, and **Share list** sends it as plain text.
+- Log **Extras** eaten outside the plan, such as chai, a banana or coffee, with one tap, or enter anything else with its calories and protein. Extras count toward the day's rings, the calendar estimate and the Ask Claude summary.
+- Recipes and cook mode list cooked grains and beans with their approximate dry weight.
 - Replace the generic dahi, paneer, tofu, milk and roasted edamame values with the ones on your own labels.
 
 ### Calorie target

@@ -1,5 +1,5 @@
 // Bump version together with the ?v= query strings in index.html whenever an asset changes.
-const version = '20';
+const version = '21';
 const cachePrefix = 'pulse-and-plates:' + self.registration.scope + ':';
 const cacheName = cachePrefix + version;
 const root = self.registration.scope;

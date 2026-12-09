@@ -112,7 +112,7 @@ const recordChecks={
  'ff-labels':value=>everyEntry(value,(food,fields)=>labelFoods.includes(food)&&
   everyEntry(fields,(field,number)=>['1','2','3'].includes(field)&&nonnegative(number))),
  'ff-ready-breakfasts':value=>everyEntry(value,(slot,id)=>/^[0-3]:[0-6]$/.test(slot)&&validBreakfast(id)),
- 'ff-groceries':value=>everyEntry(value,(week,items)=>/^[0-3]$/.test(week)&&
+ 'ff-groceries':value=>everyEntry(value,(week,items)=>/^([0-3]|month)$/.test(week)&&
   everyEntry(items,(food,checked)=>Object.hasOwn(foods,food)&&typeof checked==='boolean')),
  'ff-log':value=>everyEntry(value,(date,entry)=>validDate(date)&&everyEntry(entry,validCalendarField)),
  'ff-calories':value=>everyEntry(value,(date,entry)=>validDate(date)&&validCalories(entry)),
@@ -339,10 +339,11 @@ function streak(){
  return count;
 }
 // Groceries follow each day's swaps and trims, plus the daily add-on.
+// count is 3 (Mon–Wed), 7 (one menu week) or 28 (a month: all four menu weeks).
 function groceryTotals(w,count){
  const totals={}, target=calorieTarget()?.target;
- for(let d=0;d<count;d++){
-  const menu=dayMenu(w,d,target);
+ for(let n=0;n<count;n++){
+  const menu=dayMenu(count===28?Math.floor(n/7):w,n%7,target);
   for(const id of menu.ids.concat(menu.extras))for(const [key,g] of mealItems(id,menu.trim))totals[key]=(totals[key]||0)+g;
  }
  return totals;
@@ -560,6 +561,10 @@ const aisles=[
 const aisleOf=key=>(aisles.find(([,keys])=>keys.includes(key))||aisles[aisles.length-1])[0];
 const dryNote=(key,g)=>dryGrams(key,g)?' (about '+dryGrams(key,g)+' g '+dryFoods[key][1]+')':'';
 const groceryLabel=(key,g)=>foods[key][0]+' · '+g+' g'+(dryGrams(key,g)?' (buy about '+dryGrams(key,g)+' g '+dryFoods[key][1]+')':'')+(key==='dahi'?' (start with about '+(Math.round(g*2/100)*100).toLocaleString()+' g curd)':'');
+// The month list keeps its own ticks, so ticking it does not tick a week's list.
+const groceryKey=()=>prepDays===28?'month':week;
+const periodText=count=>count===28?'month, all 4 menu weeks':count===7?'full week':'Mon–Wed';
+const listName=()=>prepDays===28?'Month':menus[week].name;
 function groceryList(){
  const totals=groceryTotals(week,prepDays);
  const items=Object.entries(totals).sort((a,b)=>foods[a[0]][0].localeCompare(foods[b[0]][0]));
@@ -567,27 +572,27 @@ function groceryList(){
 }
 function groceryText(){
  const {toBuy}=groceryList();
- return ['Groceries · '+menus[week].name+' · '+(prepDays===7?'full week':'Mon–Wed'),...aisles.flatMap(([name])=>{
+ return ['Groceries · '+listName()+' · '+periodText(prepDays),...aisles.flatMap(([name])=>{
   const list=toBuy.filter(([key])=>aisleOf(key)===name);
   return list.length?['',name,...list.map(([key,g])=>'- '+groceryLabel(key,g))]:[];
  })].join('\n');
 }
 function prep(){
- const count=prepDays, checked=groceries[week]||{}, {toBuy,home}=groceryList();
+ const count=prepDays, checked=groceries[groceryKey()]||{}, {toBuy,home}=groceryList();
  let weeklyDahi=0, breakfastDahi=0;
- for(let d=0;d<7;d++)idsFor(week,d).forEach((id,i)=>{const grams=recipes[id].items.find(([key])=>key==='dahi')?.[1]||0;weeklyDahi+=grams;if(!i)breakfastDahi+=grams});
+ for(let n=0;n<(count===28?28:7);n++)idsFor(count===28?Math.floor(n/7):week,n%7).forEach((id,i)=>{const grams=recipes[id].items.find(([key])=>key==='dahi')?.[1]||0;weeklyDahi+=grams;if(!i)breakfastDahi+=grams});
  const row=([key,g])=>'<li class="grocery'+(pantry[key]?' at-home':'')+'"><label><input type="checkbox" data-grocery="'+key+'" '+(checked[key]?'checked':'')+'> <span>'+groceryLabel(key,g)+'</span></label>'+
   '<button type="button" class="chip" data-pantry="'+key+'" aria-pressed="'+Boolean(pantry[key])+'">'+(pantry[key]?'At home':'Have at home')+'</button></li>';
- const trimmedDays=Array.from({length:count},(_,d)=>dayMenu(week,d).trim).filter(Boolean).length;
+ const trimmedDays=Array.from({length:count},(_,n)=>dayMenu(count===28?Math.floor(n/7):week,n%7).trim).filter(Boolean).length;
  return head('Meals',segments('plan'))+
- '<div class="picker">'+weekButtons()+'<div class="inline-select"><label for="prep-days">List for</label><select id="prep-days"><option value="3" '+(count===3?'selected':'')+'>Mon–Wed</option><option value="7" '+(count===7?'selected':'')+'>Full week</option></select></div></div>'+
+ '<div class="picker">'+(count===28?'':weekButtons())+'<div class="inline-select"><label for="prep-days">List for</label><select id="prep-days"><option value="3" '+(count===3?'selected':'')+'>Mon–Wed</option><option value="7" '+(count===7?'selected':'')+'>Week</option><option value="28" '+(count===28?'selected':'')+'>Month</option></select></div></div>'+
  '<section class="card grocery-card"><div class="card-head"><h2>Shopping list</h2><span class="fine" data-grocery-count>'+groceryCount(toBuy.filter(([key])=>checked[key]).length,toBuy.length)+'</span></div>'+
- '<p class="secondary">'+menus[week].name+' · '+(count===7?'full week':'Mon–Wed')+' · one person · follows your swaps'+(trimmedDays?' and '+trimmedDays+' trimmed day'+(trimmedDays===1?'':'s'):'')+'</p>'+
+ '<p class="secondary">'+(count===28?'All 4 menu weeks, 28 days':menus[week].name+' · '+periodText(count))+' · one person · follows your swaps'+(trimmedDays?' and '+trimmedDays+' trimmed day'+(trimmedDays===1?'':'s'):'')+'</p>'+
  '<div class="actions"><button type="button" class="button" data-share-list>'+svg('share')+'Share list</button></div><p class="fine" id="list-status" role="status"></p>'+
  aisles.map(([name])=>{const list=toBuy.filter(([key])=>aisleOf(key)===name);return list.length?'<h3 class="aisle">'+name+'</h3><ul class="checklist">'+list.map(row).join('')+'</ul>':''}).join('')+
  (home.length?'<details class="at-home-list"><summary>At home · '+home.length+' item'+(home.length===1?'':'s')+'</summary><ul class="checklist">'+home.map(row).join('')+'</ul></details>':'')+'</section>'+
  fold('prep-guide','Batch-cooking plan','<p>Grains and beans listed as cooked are weighed after cooking, and each shows about how much to buy and cook dry. The list shows strained dahi yield and includes your daily add-on.</p><ol><li><strong>Sunday.</strong> Rinse quinoa and cook it using the packet directions. Weigh it cooked and portion it for the first few lunches and dinners. Batch the dal or rajma and use no-salt-added canned beans when time is tight. Measure any salt you add.</li><li><strong>Pack breakfast as you go.</strong> Portion plain dahi and fruit. Pack the almonds, walnuts and cashews together, or measure the roasted edamame into a separate dry container. Add the topping just before eating. If you carry dahi, milk or chana to work, use an insulated bag with an ice pack.</li><li><strong>Chill cooked meals promptly.</strong> Refrigerate in shallow containers within two hours at 4°C or colder, or within one hour when the room is above 32°C. Cool rice promptly and freeze portions you won’t eat within a day. Freeze other cooked portions you won’t use within 3–4 days.</li><li><strong>Wednesday.</strong> Batch grains or beans for the rest of the week. Reheat cooked leftovers to 74°C. Air-fry or stir-fry your tofu when you want crisp edges.</li></ol><a href="https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/leftovers-and-food-safety">USDA leftovers guidance</a>')+
- fold('dahi-guide','Homemade strained dahi','<p>This menu week uses about '+(Math.round(weeklyDahi/100)/10).toLocaleString()+' kg of strained dahi, or roughly '+(Math.round(weeklyDahi*2/1000*2)/2).toLocaleString()+' kg of curd before straining. To cut prep, use plain Greek yogurt or skyr for the breakfasts (about '+(Math.round(breakfastDahi/100)/10).toLocaleString()+' kg) and keep homemade dahi for the cooked meals.</p><ol><li>To set curd, warm pasteurized or boiled milk until lukewarm, stir in a spoonful of plain curd with active cultures and leave it covered at room temperature for 6–10 hours until set. This step is meant to happen at room temperature. Refrigerate the curd as soon as it sets. Discard a batch that smells off or shows pink, orange or fuzzy growth.</li><li>For thick dahi, start with about 750 g of fully chilled curd. Use clean equipment.</li><li>Set the clean strainer over a bowl with room for the liquid. Add the curd, cover it and refrigerate at 4°C or below.</li><li>Drain 4–8 hours for thick dahi. Weigh the yield and repeat as needed. For a realistic estimate, use your milk label and record your batch yield. Straining also removes some protein in the whey.</li><li>Store covered in the fridge, use within 3–4 days of making the curd and scoop with a clean spoon. Stir in mint, roasted cumin or lemon when serving.</li></ol>');
+ fold('dahi-guide','Homemade strained dahi','<p>'+(count===28?'This month uses':'This menu week uses')+' about '+(Math.round(weeklyDahi/100)/10).toLocaleString()+' kg of strained dahi, or roughly '+(Math.round(weeklyDahi*2/1000*2)/2).toLocaleString()+' kg of curd before straining. To cut prep, use plain Greek yogurt or skyr for the breakfasts (about '+(Math.round(breakfastDahi/100)/10).toLocaleString()+' kg) and keep homemade dahi for the cooked meals.</p><ol><li>To set curd, warm pasteurized or boiled milk until lukewarm, stir in a spoonful of plain curd with active cultures and leave it covered at room temperature for 6–10 hours until set. This step is meant to happen at room temperature. Refrigerate the curd as soon as it sets. Discard a batch that smells off or shows pink, orange or fuzzy growth.</li><li>For thick dahi, start with about 750 g of fully chilled curd. Use clean equipment.</li><li>Set the clean strainer over a bowl with room for the liquid. Add the curd, cover it and refrigerate at 4°C or below.</li><li>Drain 4–8 hours for thick dahi. Weigh the yield and repeat as needed. For a realistic estimate, use your milk label and record your batch yield. Straining also removes some protein in the whey.</li><li>Store covered in the fridge, use within 3–4 days of making the curd and scoop with a clean spoon. Stir in mint, roasted cumin or lemon when serving.</li></ol>');
 }
 const groceryCount=(done,total)=>done+' of '+total+' checked';
 function setCount(date){
@@ -1029,14 +1034,16 @@ function extrasCard(key){
  '<div class="actions"><button class="button" type="submit">Add extra</button></div></form></details>'+
  '<p class="fine" role="status" data-extras-status></p></section>';
 }
+const extrasStatus=message=>{const status=document.querySelector('[data-extras-status]');if(status)status.textContent=message};
 function saveExtras(key,items,focus,message){
+ // Stored days hold at most 40 entries; refuse more rather than save a record that would fail its check on reload.
+ if(items.length>40)return extrasStatus('That day has 40 extras, the most it can hold. Remove one to add another.');
  const next={...extraLog};
  if(items.length)next[key]=items;else delete next[key];
  if(!save('ff-extras',next))return warn('Your browser could not save this extra.');
  extraLog=next;
  render(false,focus);
- const status=document.querySelector('[data-extras-status]');
- if(status)status.textContent=message;
+ extrasStatus(message);
 }
 function caloriePanel(planned){
  const entry=calorieLog[selectedDate]??{intake:null,burn:null};
@@ -2052,13 +2059,13 @@ document.addEventListener('change',e=>{
  }
  if(e.target.id==='import-file'&&e.target.files?.[0])importBackup(e.target);
  if(grocery){
-  const next={...groceries,[week]:{...groceries[week],[grocery]:e.target.checked}};
+  const listKey=groceryKey(), next={...groceries,[listKey]:{...groceries[listKey],[grocery]:e.target.checked}};
   if(save('ff-groceries',next)){
    groceries=next;
    const boxes=[...main.querySelectorAll('.grocery:not(.at-home) [data-grocery]')], count=main.querySelector('[data-grocery-count]');
    if(count)count.textContent=groceryCount(boxes.filter(box=>box.checked).length,boxes.length);
   }else{
-   e.target.checked=Boolean(groceries[week]?.[grocery]);
+   e.target.checked=Boolean(groceries[listKey]?.[grocery]);
    warn('Your browser could not save this checklist.');
   }
  }
@@ -2083,7 +2090,7 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   const key=e.target.dataset.extraForm, values=new FormData(e.target);
   const item={name:String(values.get('name')||'').trim(),kcal:Math.round(Number(values.get('kcal'))),protein:Math.round(Number(values.get('protein')||0)*10)/10};
-  if(!validDate(key)||!validExtra(item)){const status=document.querySelector('[data-extras-status]');if(status)status.textContent='Enter a name, calories from 0 to 3,000 and protein from 0 to 300 g.';return}
+  if(!validDate(key)||!validExtra(item))return extrasStatus('Enter a name, calories from 0 to 3,000 and protein from 0 to 300 g.');
   saveExtras(key,[...(extraLog[key]||[]),item],'[data-extra-form="'+key+'"] input[name=name]','Added '+item.name+'.');
   return;
  }
@@ -2303,7 +2310,8 @@ document.addEventListener('click',e=>{
  }
  if(ds.extraAdd&&Object.hasOwn(extraFoods,ds.extraAdd)&&validDate(ds.extraDate)){
   const key=ds.extraDate, items=(extraLog[key]||[]).map(item=>({...item})), same=items.find(item=>item.food===ds.extraAdd);
-  if(same)same.n=Math.min(20,(same.n??1)+1);else items.push({food:ds.extraAdd});
+  if(same&&(same.n??1)>=20)return extrasStatus('20 servings is the most for one item.');
+  if(same)same.n=(same.n??1)+1;else items.push({food:ds.extraAdd});
   saveExtras(key,items,'[data-extra-add="'+ds.extraAdd+'"][data-extra-date="'+key+'"]','Added '+extraFoods[ds.extraAdd][0].toLowerCase()+'.');
   return;
  }
