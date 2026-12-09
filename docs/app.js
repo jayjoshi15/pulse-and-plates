@@ -120,6 +120,7 @@ const recordChecks={
  'ff-workout-sets':value=>everyEntry(value,(date,sets)=>validDate(date)&&
   everyEntry(sets,(lift,items)=>Object.hasOwn(lifts,lift)&&Array.isArray(items)&&items.every(validSet))),
  'ff-health':value=>everyEntry(value,(date,entry)=>validDate(date)&&validHealth(entry)),
+ 'ff-extras':value=>everyEntry(value,(date,items)=>validDate(date)&&Array.isArray(items)&&items.length<=40&&items.every(validExtra)),
  'ff-equipment':value=>everyEntry(value,(type,step)=>Object.hasOwn(equipmentSteps,type)&&Number.isFinite(step)&&step>0&&step<=20),
  'ff-lift-swaps':value=>everyEntry(value,(date,swaps)=>validDate(date)&&
   everyEntry(swaps,(from,to)=>Object.hasOwn(lifts,from)&&swapOptions(from).includes(to))),
@@ -131,6 +132,14 @@ const recordChecks={
  'ff-load-unit':value=>value==='kg'||value==='lb',
  'ff-equipment-lb':value=>everyEntry(value,(type,step)=>Object.hasOwn(equipmentStepsLb,type)&&Number.isFinite(step)&&step>0&&step<=45)
 };
+// An extra is a listed food and a number of servings, or a food you describe with its calories and protein.
+function validExtra(item){
+ if(!item||typeof item!=='object'||Array.isArray(item))return false;
+ const servings=item.n===undefined||(Number.isFinite(item.n)&&item.n>0&&item.n<=20&&Math.round(item.n*2)===item.n*2);
+ if(item.food!==undefined)return Object.keys(item).every(key=>['food','n'].includes(key))&&typeof item.food==='string'&&Object.hasOwn(extraFoods,item.food)&&servings;
+ return Object.keys(item).every(key=>['name','kcal','protein','n'].includes(key))&&typeof item.name==='string'&&item.name.trim().length>0&&item.name.length<=60&&
+  Number.isInteger(item.kcal)&&item.kcal>=0&&item.kcal<=3000&&Number.isFinite(item.protein)&&item.protein>=0&&item.protein<=300&&servings;
+}
 function parseRecord(key,raw){
  if(typeof raw!=='string'||!Object.hasOwn(recordChecks,key))return undefined;
  try{
@@ -218,6 +227,7 @@ let activeRecipe=null, portions=1, opener;
 let shareDays=14, changeRequest='';
 const swapKey=(w,d)=>w+':'+d;
 let healthLog=read('ff-health',{});
+let extraLog=read('ff-extras',{});
 let equipment=read('ff-equipment',{});
 let equipmentLb=read('ff-equipment-lb',{});
 let loadUnit=read('ff-load-unit','kg');
@@ -461,7 +471,7 @@ function mealCard({id,slot,label},trim,index,count){
   '<div class="face back"'+(open?'':' inert')+'><div class="back-head"><span class="kicker">'+label+' · '+kcal+' kcal · '+protein+' g protein</span>'+
   '<button type="button" class="icon-button" data-flip="'+key+'" aria-label="Back to the front of the card">'+svg('close')+'</button></div><h3>'+r.name+'</h3>'+
   (trims(id,trim)?'<p class="fine">Trimmed for your target: half the grain and oil.</p>':'')+
-  '<h4>Ingredients</h4><ul class="ingredients compact">'+mealItems(id,trim).map(([food,g])=>'<li><span>'+foods[food][0]+'</span><span>'+g+' g</span></li>').join('')+'</ul>'+
+  '<h4>Ingredients</h4><ul class="ingredients compact">'+mealItems(id,trim).map(([food,g])=>'<li><span>'+foods[food][0]+'</span><span>'+g+' g'+(dryGrams(food,g)?'<small class="dry">'+dryGrams(food,g)+' g dry</small>':'')+'</span></li>').join('')+'</ul>'+
   '<h4>Method</h4><ol class="steps compact">'+r.steps.map(step=>'<li>'+step+'</li>').join('')+'</ol>'+photoCredit(id)+'</div></div></article>';
 }
 function mealCarousel(meals,trim,start){
@@ -548,7 +558,8 @@ const aisles=[
  ['Spices and pantry',['oil','cumin','turmeric','paprika','coriander','garam','tamarind','cinnamon','cardamom','cocoa','mustard']]
 ];
 const aisleOf=key=>(aisles.find(([,keys])=>keys.includes(key))||aisles[aisles.length-1])[0];
-const groceryLabel=(key,g)=>foods[key][0]+' · '+g+' g'+(key==='dahi'?' (start with about '+(Math.round(g*2/100)*100).toLocaleString()+' g curd)':'');
+const dryNote=(key,g)=>dryGrams(key,g)?' (about '+dryGrams(key,g)+' g '+dryFoods[key][1]+')':'';
+const groceryLabel=(key,g)=>foods[key][0]+' · '+g+' g'+(dryGrams(key,g)?' (buy about '+dryGrams(key,g)+' g '+dryFoods[key][1]+')':'')+(key==='dahi'?' (start with about '+(Math.round(g*2/100)*100).toLocaleString()+' g curd)':'');
 function groceryList(){
  const totals=groceryTotals(week,prepDays);
  const items=Object.entries(totals).sort((a,b)=>foods[a[0]][0].localeCompare(foods[b[0]][0]));
@@ -575,7 +586,7 @@ function prep(){
  '<div class="actions"><button type="button" class="button" data-share-list>'+svg('share')+'Share list</button></div><p class="fine" id="list-status" role="status"></p>'+
  aisles.map(([name])=>{const list=toBuy.filter(([key])=>aisleOf(key)===name);return list.length?'<h3 class="aisle">'+name+'</h3><ul class="checklist">'+list.map(row).join('')+'</ul>':''}).join('')+
  (home.length?'<details class="at-home-list"><summary>At home · '+home.length+' item'+(home.length===1?'':'s')+'</summary><ul class="checklist">'+home.map(row).join('')+'</ul></details>':'')+'</section>'+
- fold('prep-guide','Batch-cooking plan','<p>Grains and beans listed as cooked are weighed after cooking. The list shows strained dahi yield and includes your daily add-on.</p><ol><li><strong>Sunday.</strong> Rinse quinoa and cook it using the packet directions. Weigh it cooked and portion it for the first few lunches and dinners. Batch the dal or rajma and use no-salt-added canned beans when time is tight. Measure any salt you add.</li><li><strong>Pack breakfast as you go.</strong> Portion plain dahi and fruit. Pack the almonds, walnuts and cashews together, or measure the roasted edamame into a separate dry container. Add the topping just before eating. If you carry dahi, milk or chana to work, use an insulated bag with an ice pack.</li><li><strong>Chill cooked meals promptly.</strong> Refrigerate in shallow containers within two hours at 4°C or colder, or within one hour when the room is above 32°C. Cool rice promptly and freeze portions you won’t eat within a day. Freeze other cooked portions you won’t use within 3–4 days.</li><li><strong>Wednesday.</strong> Batch grains or beans for the rest of the week. Reheat cooked leftovers to 74°C. Air-fry or stir-fry your tofu when you want crisp edges.</li></ol><a href="https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/leftovers-and-food-safety">USDA leftovers guidance</a>')+
+ fold('prep-guide','Batch-cooking plan','<p>Grains and beans listed as cooked are weighed after cooking, and each shows about how much to buy and cook dry. The list shows strained dahi yield and includes your daily add-on.</p><ol><li><strong>Sunday.</strong> Rinse quinoa and cook it using the packet directions. Weigh it cooked and portion it for the first few lunches and dinners. Batch the dal or rajma and use no-salt-added canned beans when time is tight. Measure any salt you add.</li><li><strong>Pack breakfast as you go.</strong> Portion plain dahi and fruit. Pack the almonds, walnuts and cashews together, or measure the roasted edamame into a separate dry container. Add the topping just before eating. If you carry dahi, milk or chana to work, use an insulated bag with an ice pack.</li><li><strong>Chill cooked meals promptly.</strong> Refrigerate in shallow containers within two hours at 4°C or colder, or within one hour when the room is above 32°C. Cool rice promptly and freeze portions you won’t eat within a day. Freeze other cooked portions you won’t use within 3–4 days.</li><li><strong>Wednesday.</strong> Batch grains or beans for the rest of the week. Reheat cooked leftovers to 74°C. Air-fry or stir-fry your tofu when you want crisp edges.</li></ol><a href="https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/leftovers-and-food-safety">USDA leftovers guidance</a>')+
  fold('dahi-guide','Homemade strained dahi','<p>This menu week uses about '+(Math.round(weeklyDahi/100)/10).toLocaleString()+' kg of strained dahi, or roughly '+(Math.round(weeklyDahi*2/1000*2)/2).toLocaleString()+' kg of curd before straining. To cut prep, use plain Greek yogurt or skyr for the breakfasts (about '+(Math.round(breakfastDahi/100)/10).toLocaleString()+' kg) and keep homemade dahi for the cooked meals.</p><ol><li>To set curd, warm pasteurized or boiled milk until lukewarm, stir in a spoonful of plain curd with active cultures and leave it covered at room temperature for 6–10 hours until set. This step is meant to happen at room temperature. Refrigerate the curd as soon as it sets. Discard a batch that smells off or shows pink, orange or fuzzy growth.</li><li>For thick dahi, start with about 750 g of fully chilled curd. Use clean equipment.</li><li>Set the clean strainer over a bowl with room for the liquid. Add the curd, cover it and refrigerate at 4°C or below.</li><li>Drain 4–8 hours for thick dahi. Weigh the yield and repeat as needed. For a realistic estimate, use your milk label and record your batch yield. Straining also removes some protein in the whey.</li><li>Store covered in the fridge, use within 3–4 days of making the curd and scoop with a clean spoon. Stir in mint, roasted cumin or lemon when serving.</li></ol>');
 }
 const groceryCount=(done,total)=>done+' of '+total+' checked';
@@ -999,6 +1010,34 @@ function calorieWeek(){
   '<div class="calorie-row"><span>'+label+'</span><span class="calorie-bar" aria-hidden="true"><i style="width:'+Math.round(value/max*100)+'%"></i></span><strong>'+kcalText(value)+'</strong></div>'
  ).join('')+'</div><p class="fine">'+balanceText(intake,burn)+'</p>';
 }
+const extraName=item=>item.food?extraFoods[item.food][0]:item.name;
+const extraValues=item=>{const n=item.n??1, [kcal,protein]=item.food?extraFoods[item.food].slice(2):[item.kcal,item.protein];return [Math.round(kcal*n),Math.round(protein*n*10)/10]};
+const extraSums=key=>(extraLog[key]||[]).reduce(([kcal,protein],item)=>{const [k,p]=extraValues(item);return [kcal+k,Math.round((protein+p)*10)/10]},[0,0]);
+const gramsText=value=>numberText(value,value%1?1:0)+' g protein';
+function extrasCard(key){
+ const items=extraLog[key]||[], [kcal,protein]=extraSums(key);
+ return '<section class="card extras-card" aria-labelledby="extras-title-'+key+'"><div class="card-head"><h2 id="extras-title-'+key+'">Extras</h2><span class="fine" data-extras-total>'+(items.length?kcalText(kcal)+' · '+gramsText(protein):'Food outside the plan')+'</span></div>'+
+ (items.length?'<ul class="extras-list">'+items.map((item,i)=>{const [k,p]=extraValues(item), n=item.n??1;
+  return '<li><span><strong>'+escapeHtml(extraName(item))+(n===1?'':' × '+n)+'</strong><small>'+kcalText(k)+' · '+gramsText(p)+'</small></span>'+
+  '<button type="button" class="icon-button" data-extra-remove="'+i+'" data-extra-date="'+key+'" aria-label="Remove '+escapeHtml(extraName(item))+'">'+svg('close')+'</button></li>'}).join('')+'</ul>':'')+
+ '<div class="chip-row" role="group" aria-label="Add an extra">'+Object.entries(extraFoods).map(([id,[name,serving,k]])=>
+  '<button type="button" class="chip" data-extra-add="'+id+'" data-extra-date="'+key+'" aria-label="Add '+name+', '+serving+', '+k+' kcal">+ '+name+'</button>').join('')+'</div>'+
+ '<details class="tips"><summary>Something else</summary><form class="extra-form" data-extra-form="'+key+'"><div class="field-grid">'+
+ '<label>Food<input name="name" type="text" maxlength="60" required autocomplete="off"></label>'+
+ '<label>Calories (kcal)<input name="kcal" type="number" min="0" max="3000" step="1" inputmode="numeric" required></label>'+
+ '<label>Protein (g)<input name="protein" type="number" min="0" max="300" step="0.1" inputmode="decimal" value="0"></label></div>'+
+ '<div class="actions"><button class="button" type="submit">Add extra</button></div></form></details>'+
+ '<p class="fine" role="status" data-extras-status></p></section>';
+}
+function saveExtras(key,items,focus,message){
+ const next={...extraLog};
+ if(items.length)next[key]=items;else delete next[key];
+ if(!save('ff-extras',next))return warn('Your browser could not save this extra.');
+ extraLog=next;
+ render(false,focus);
+ const status=document.querySelector('[data-extras-status]');
+ if(status)status.textContent=message;
+}
 function caloriePanel(planned){
  const entry=calorieLog[selectedDate]??{intake:null,burn:null};
  return '<section id="calorie-panel" class="panel" tabindex="-1" aria-labelledby="calorie-title"><div class="card-head"><h2 id="calorie-title">Calories</h2><span class="fine">'+shortDate.format(dateFrom(selectedDate))+'</span></div>'+
@@ -1017,7 +1056,7 @@ function tracker(){
  const date=dateFrom(selectedDate), current=log[selectedDate]||{};
  const {ids,mealSlots,previousPlan,w}=dayPlan(selectedDate);
  const addOns=datedAddOns(selectedDate,previousPlan);
- const planned=sums(ids.concat(addOns))[0];
+ const planned=sums(ids.concat(addOns))[0]+extraSums(selectedDate)[0];
  const monthLogs=Object.entries(log).filter(([key])=>key.slice(0,7)===dateKey(first).slice(0,7)).flatMap(([,entry])=>Object.values(entry));
  let cells=days.map(name=>'<span class="cal-head">'+name+'</span>').join('')+'<span></span>'.repeat(dayOf(first));
  for(let i=1;i<=last.getDate();i++){
@@ -1036,7 +1075,7 @@ function tracker(){
  '<div class="tracker-layout"><section class="panel"><div class="section-title"><h2>'+fmt.format(month)+'</h2><div class="actions"><button class="button" data-month="-1" aria-label="Previous month">‹</button><button class="button" data-today>Today</button><button class="button" data-month="1" aria-label="Next month">›</button></div></div><div class="calendar">'+cells+'</div>'+
  '<p class="fine cal-legend"><span class="month-summary">'+monthDone+' done · '+monthMissed+' missed</span><span aria-hidden="true"><i class="red"></i>Missed</span><span aria-hidden="true"><i class="calorie-mark"></i>Calories</span><span aria-hidden="true"><i class="checkin-mark"></i>Check-in</span></p></section>'+
  '<section class="panel"><h2>'+dayDate.format(date)+'</h2><p class="secondary">Week '+(w+1)+' · '+menus[w].name+'</p><div class="tracker-items">'+tasks.map(([i,slot,title])=>'<div class="tracker-item"><div><small class="secondary">'+slot+'</small><strong>'+title+'</strong></div><div class="actions"><button class="status" data-task="'+i+'" data-status="done" aria-label="Mark '+slot.toLowerCase()+' done" aria-pressed="'+(current[i]==='done')+'">Done</button><button class="status" data-task="'+i+'" data-status="missed" aria-label="Mark '+slot.toLowerCase()+' missed" aria-pressed="'+(current[i]==='missed')+'">Missed</button></div></div>').join('')+'</div>'+
- '<div class="actions day-actions"><button class="button" data-open-workout="'+selectedDate+'">View workout</button><button class="button" data-calorie-panel>Log calories</button></div></section></div>'+caloriePanel(planned)+
+ '<div class="actions day-actions"><button class="button" data-open-workout="'+selectedDate+'">View workout</button><button class="button" data-calorie-panel>Log calories</button></div></section></div>'+extrasCard(selectedDate)+caloriePanel(planned)+
  fold('day-checkin','Check-in','<div>'+checkinForm(selectedDate)+'</div>','<small>'+checkinSummary(selectedDate)+'</small>');
 }
 function checkinForm(key){
@@ -1097,7 +1136,8 @@ function ringData(){
  const {ids,mealSlots,previousPlan,trim}=dayPlan(today), entry=log[today]||{}, date=dateFrom(today);
  const addOns=datedAddOns(today,previousPlan);
  const eaten=ids.filter((_,i)=>entry[mealSlots[i]]==='done').concat(addOns.filter(id=>entry[addOnSlots[id]]==='done'));
- const [kcal,protein]=menuSums(eaten,trim), planned=menuSums(ids.concat(addOns),trim), goal=calorieTarget();
+ const [mealKcal,mealProtein]=menuSums(eaten,trim), [extraKcal,extraProtein]=extraSums(today), planned=menuSums(ids.concat(addOns),trim), goal=calorieTarget();
+ const kcal=mealKcal+extraKcal, protein=Math.round(mealProtein+extraProtein);
  const workout=workoutForDate(date), keys=liftsFor(today,workout), week12=programWeek(date);
  let move;
  if(entry[workoutSlot]==='done')move={label:'Workout',value:1,goal:1,text:'Done'};
@@ -1253,7 +1293,7 @@ function summary(){
   ids.map((id,i)=>{const slot=mealSlots[i], r=recipes[id], [kcal,protein]=mealNutrition(id,trim);return taskRow(slot,slots[slot],r.name,kcal+' kcal · '+protein+' g protein','data-recipe="'+id+'"'+(trims(id,trim)?' data-trim':''),entry[slot]==='done')}).join('')+
   taskRow(workoutSlot,'Workout',workout.name,workout.duration,'data-open-workout="'+today+'"',entry[workoutSlot]==='done')+
   datedAddOns(today,previousPlan).map(id=>{const r=recipes[id];return taskRow(addOnSlots[id],'Add-on',r.name,r.nutrition[0]+' kcal · '+r.nutrition[1]+' g protein','data-recipe="'+id+'"',entry[addOnSlots[id]]==='done')}).join('')+'</ul></section></div>'+
-  proteinTip(data[2])+
+  proteinTip(data[2])+extrasCard(today)+
   '<div class="tile-grid">'+tiles.join('')+'</div>'+
   backupReminder()+'<div class="dash-pair">'+weeklyCheckin()+healthCard()+'</div>'+
   '<details class="fold checkin-card" id="checkin"'+openAttr('checkin')+'><summary>Daily check-in<small>'+checkinSummary(today)+'</small></summary><div class="fold-body">'+checkinForm(today)+'</div></details>';
@@ -1566,6 +1606,10 @@ function claudeSummary(count){
   '- Active minutes logged: '+minutes+' in total; '+weekMinutes(mondayOf(date))+' of 150 so far this week.');
  const finished=keys.filter(key=>key<today).map(key=>calorieLog[key]).filter(Boolean);
  const intakes=finished.filter(entry=>entry.intake!==null), burns=finished.filter(entry=>entry.burn!==null);
+ const extraDays=keys.filter(key=>extraLog[key]?.length);
+ lines.push('','Extras (outside the plan)');
+ if(extraDays.length)for(const key of extraDays){const [k,p]=extraSums(key);lines.push('- '+when(key)+': '+extraLog[key].map(item=>extraName(item)+((item.n??1)===1?'':' × '+item.n)).join(', ')+' ('+kcalText(k)+', '+gramsText(p)+').')}
+ else lines.push('- None logged.');
  lines.push('','Calories (completed days)');
  if(intakes.length||burns.length){
   if(intakes.length)lines.push('- Intake: average '+kcalText(averageCalories(intakes,'intake'))+' over '+intakes.length+' day'+(intakes.length===1?'':'s')+'.');
@@ -1766,8 +1810,15 @@ function flipCard(key){
  card.querySelector('.back').inert=!open;
  card.querySelector('.face-hit').setAttribute('aria-expanded',String(open));
  // The face being shown stays hidden until the card is edge-on (see .face in styles.css), so move focus after that.
+// On a busy device the face can become visible a few frames late, so keep trying briefly until focus lands.
  const target=open?card.querySelector('.back .icon-button'):card.querySelector('.face-hit');
- setTimeout(()=>{if(card.isConnected&&card.classList.contains('flipped')===open)target.focus({preventScroll:true})},reduceMotion()?0:320);
+ let tries=0;
+ const move=()=>{
+  if(!card.isConnected||card.classList.contains('flipped')!==open)return;
+  target.focus({preventScroll:true});
+  if(document.activeElement!==target&&++tries<20)setTimeout(move,50);
+ };
+ setTimeout(move,reduceMotion()?0:320);
 }
 function recipeContent(){
  const r=recipes[activeRecipe], [kcal,protein,sodium]=mealNutrition(activeRecipe,activeTrim), items=mealItems(activeRecipe,activeTrim);
@@ -1776,13 +1827,13 @@ function recipeContent(){
  content.innerHTML=(photoOf(activeRecipe)?'<div class="recipe-photo">'+mealArt(activeRecipe)+'</div>':'')+'<div class="kicker">'+(r.ready?'Ready to eat':'Full recipe')+'</div><h2 id="recipe-title">'+r.name+'</h2><p class="secondary">'+r.time+' min active · '+kcal+' kcal · '+protein+' g protein · '+sodium+' mg sodium per serving'+(trims(activeRecipe,activeTrim)?' · trimmed for your target':'')+'</p>'+
  '<div class="actions"><button class="button" data-portion="-1" aria-label="Fewer servings" '+(portions===1?'disabled':'')+'>−</button><span class="pill" aria-live="polite">'+portions+' '+(portions===1?'serving':'servings')+'</span><button class="button" data-portion="1" aria-label="More servings" '+(portions===8?'disabled':'')+'>+</button>'+
  '<button class="button primary" type="button" data-cook-start>'+svg('cook')+'Cook mode</button></div>'+
- '<h3 class="recipe-heading">Ingredients</h3><ul class="ingredients">'+items.map(([key,g])=>'<li>'+g*portions+' g '+foods[key][0]+'</li>').join('')+'</ul><h3>Method</h3>'+(portions>1&&!r.ready?'<p class="fine">Scale recipe water and piece counts by '+portions+'. Cook in batches to avoid crowding, and check doneness.</p>':'')+'<ol>'+r.steps.map(step=>'<li>'+step+'</li>').join('')+'</ol><p class="fine">Nutrition is approximate, especially for homemade dahi and paneer. Sodium excludes added salt. Use labels for packaged foods. All recipes are egg-free and contain no protein supplements.</p>'+photoCredit(activeRecipe);
+ '<h3 class="recipe-heading">Ingredients</h3><ul class="ingredients">'+items.map(([key,g])=>'<li>'+g*portions+' g '+foods[key][0]+dryNote(key,g*portions)+'</li>').join('')+'</ul><h3>Method</h3>'+(portions>1&&!r.ready?'<p class="fine">Scale recipe water and piece counts by '+portions+'. Cook in batches to avoid crowding, and check doneness.</p>':'')+'<ol>'+r.steps.map(step=>'<li>'+step+'</li>').join('')+'</ol><p class="fine">Nutrition is approximate, especially for homemade dahi and paneer. Sodium excludes added salt. Use labels for packaged foods. All recipes are egg-free and contain no protein supplements.</p>'+photoCredit(activeRecipe);
 }
 // Cook mode keeps the screen on, ticks off ingredients and runs a timer for any step that names minutes.
 function cookContent(r,items){
  const eatBy=r.ready||r.breakfast?'':'<p class="eat-by">'+svg('timer')+'<span>Batch-cooking? Chill portions within 2 hours and eat them by <strong>'+dayDate.format(offset(dateFrom(today),3))+'</strong>, 3–4 days at most. Freeze the rest.</span></p>';
  return '<div class="kicker">Cook mode · screen stays on</div><h2 id="recipe-title">'+r.name+'</h2>'+eatBy+
- '<h3>Ingredients <small class="fine">'+cookTicks.size+' of '+items.length+' ready</small></h3><ul class="tick-list">'+items.map(([key,g],i)=>'<li><label><input type="checkbox" data-cook-tick="'+i+'"'+(cookTicks.has(i)?' checked':'')+'> <span>'+g*portions+' g '+foods[key][0]+'</span></label></li>').join('')+'</ul>'+
+ '<h3>Ingredients <small class="fine">'+cookTicks.size+' of '+items.length+' ready</small></h3><ul class="tick-list">'+items.map(([key,g],i)=>'<li><label><input type="checkbox" data-cook-tick="'+i+'"'+(cookTicks.has(i)?' checked':'')+'> <span>'+g*portions+' g '+foods[key][0]+dryNote(key,g*portions)+'</span></label></li>').join('')+'</ul>'+
  '<h3>Steps</h3><ol class="cook-steps">'+r.steps.map((step,i)=>{
   const match=step.match(/(\d+)(?:–\d+)?\s*(?:minutes|min)\b/);
   return '<li><p>'+step+'</p>'+(match?'<div class="cook-timer"><button type="button" class="chip" data-cook-timer="'+Number(match[1])*60+'" data-step-index="'+i+'">'+svg('timer')+'Start '+match[1]+'-minute timer</button><span class="cook-time" data-timer-for="'+i+'" role="timer"></span></div>':'')+'</li>';
@@ -2028,6 +2079,14 @@ document.addEventListener('change',e=>{
  }
 });
 document.addEventListener('submit', e => {
+ if(e.target.dataset.extraForm){
+  e.preventDefault();
+  const key=e.target.dataset.extraForm, values=new FormData(e.target);
+  const item={name:String(values.get('name')||'').trim(),kcal:Math.round(Number(values.get('kcal'))),protein:Math.round(Number(values.get('protein')||0)*10)/10};
+  if(!validDate(key)||!validExtra(item)){const status=document.querySelector('[data-extras-status]');if(status)status.textContent='Enter a name, calories from 0 to 3,000 and protein from 0 to 300 g.';return}
+  saveExtras(key,[...(extraLog[key]||[]),item],'[data-extra-form="'+key+'"] input[name=name]','Added '+item.name+'.');
+  return;
+ }
  const key=e.target.dataset.setLift;
  if(key&&lifts[key]){
   e.preventDefault();
@@ -2240,6 +2299,19 @@ document.addEventListener('click',e=>{
   const panel=document.querySelector('#calorie-panel');
   panel.scrollIntoView();
   panel.focus({preventScroll:true});
+  return;
+ }
+ if(ds.extraAdd&&Object.hasOwn(extraFoods,ds.extraAdd)&&validDate(ds.extraDate)){
+  const key=ds.extraDate, items=(extraLog[key]||[]).map(item=>({...item})), same=items.find(item=>item.food===ds.extraAdd);
+  if(same)same.n=Math.min(20,(same.n??1)+1);else items.push({food:ds.extraAdd});
+  saveExtras(key,items,'[data-extra-add="'+ds.extraAdd+'"][data-extra-date="'+key+'"]','Added '+extraFoods[ds.extraAdd][0].toLowerCase()+'.');
+  return;
+ }
+ if(ds.extraRemove!==undefined&&validDate(ds.extraDate)){
+  const key=ds.extraDate, items=(extraLog[key]||[]).slice(), i=Number(ds.extraRemove);
+  if(!items[i])return;
+  const [removed]=items.splice(i,1);
+  saveExtras(key,items,'[data-extra-date="'+key+'"]','Removed '+extraName(removed).toLowerCase()+'.');
   return;
  }
  if(ds.usePlan){

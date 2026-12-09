@@ -298,7 +298,32 @@ async function todayFlow(browser){
  assert.equal(await page.getByRole('button',{name:'Breakfast done',exact:true}).getAttribute('aria-pressed'),'true');
  assert.match(await ring('calories').innerText(),/^[1-9][\d,]* of [\d,]+ kcal$/);
  assert.match(await ring('protein').innerText(),/^[1-9]\d* of \d+ g$/);
+
  assert.equal(await page.evaluate(()=>document.activeElement.dataset.todayTask),'0');
+ // Extras: a quick pick counts in the calorie ring, a second tap adds a serving, a described food adds its values, and remove takes it out.
+ const kcalOf=async()=>Number((await ring('calories').innerText()).split(' ')[0].replace(/,/g,''));
+ const beforeExtras=await kcalOf();
+ const extrasCard=page.locator('.extras-card');
+ await extrasCard.getByRole('button',{name:/^Add Chai with milk and sugar/}).click();
+ assert.equal(await kcalOf(),beforeExtras+85);
+ assert.match(await page.locator('[data-extras-status]').innerText(),/Added chai with milk and sugar\./);
+ assert.equal(await page.evaluate(()=>document.activeElement?.dataset.extraAdd),'chai');
+ await page.locator('.extras-card').getByRole('button',{name:/^Add Chai with milk and sugar/}).click();
+ assert.match(await page.locator('.extras-list').innerText(),/Chai with milk and sugar × 2\s+170 kcal · 5 g protein/);
+ await page.locator('.extras-card summary').filter({hasText:'Something else'}).click();
+ const extraForm=page.locator('.extras-card form');
+ await extraForm.getByLabel('Food').fill('Masala peanuts');
+ await extraForm.getByLabel('Calories (kcal)').fill('170');
+ await extraForm.getByLabel('Protein (g)').fill('7');
+ await extraForm.getByRole('button',{name:'Add extra'}).click();
+ assert.equal(await kcalOf(),beforeExtras+340);
+ assert.match(await page.locator('[data-extras-total]').innerText(),/^340 kcal · 12 g protein$/);
+ await page.locator('.extras-card').getByRole('button',{name:'Remove Masala peanuts'}).click();
+ await page.locator('.extras-card').getByRole('button',{name:'Remove Chai with milk and sugar'}).click();
+ assert.equal(await kcalOf(),beforeExtras);
+ assert.equal(await page.locator('.extras-list').count(),0);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('ff-extras')),'{}');
+ assert.ok(await fits(page));
  assert.equal(await page.locator('.week-strip .strip-day').count(),7);
  assert.equal(await page.locator('.week-strip [aria-current="date"]').count(),1);
  const checkin=page.locator('#checkin');

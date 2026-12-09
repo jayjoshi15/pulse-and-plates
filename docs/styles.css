@@ -777,3 +777,12 @@ main[data-enter=true]>:nth-child(n+6){animation-delay:.2s}
  .health-stats strong{font-size:1.2rem}
  .stepper-row button{width:42px;height:42px}
 }
+/* Extras: food outside the plan, on Today and each calendar date. */
+.extras-card .chip-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.extras-list{list-style:none;margin:6px 0 0;padding:0}
+.extras-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--sep)}
+.extras-list li span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.extras-list strong{overflow-wrap:anywhere}
+.extras-list small{color:var(--muted)}
+.extras-card .extra-form .actions{margin-top:10px}
+.ingredients.compact .dry{display:block;color:var(--muted);font-size:.78rem;text-align:right}

@@ -207,6 +207,35 @@ assert.match(addOnDay.node('#main').innerHTML,/Nuts (&amp;|&) banana add-on/);
 assert.doesNotMatch(addOnDay.node('#main').innerHTML,/Milk (&amp;|&) nuts add-on/);
 assert.equal(addOnDay.run("setsLogged(1)"),'1 set logged');
 assert.equal(addOnDay.run("setsLogged(3)"),'3 sets logged');
+// Uncooked weights: cooked grains and legumes show the dry amount in recipes, cook mode, meal cards and groceries.
+assert.equal(app.run("dryGrams('masoor',230)"),75);
+assert.equal(app.run("dryGrams('rice',165)"),55);
+assert.equal(app.run("dryGrams('chana',230)"),100);
+assert.equal(app.run("dryGrams('edamame',100)"),null);
+assert.equal(app.run("dryGrams('paneer',100)"),null);
+assert.equal(app.run("groceryLabel('quinoa',300)"),'Cooked quinoa, unsalted · 300 g (buy about 100 g dry quinoa)');
+assert.equal(app.run("dryNote('rajma',220)"),' (about 85 g dried rajma)');
+// Extras: listed foods by servings or described foods, validated, counted in the rings, the plan estimate and the summary.
+for(const [value,valid] of [['{"2026-12-09":[{"food":"chai"},{"food":"banana","n":2}]}',true],['{"2026-12-09":[{"name":"Samosa","kcal":260,"protein":4.5}]}',true],
+ ['{"2026-12-09":[{"food":"pizza"}]}',false],['{"2026-12-09":[{"food":"chai","n":0}]}',false],['{"2026-12-09":[{"food":"chai","n":1.3}]}',false],
+ ['{"2026-12-09":[{"name":"","kcal":10,"protein":0}]}',false],['{"2026-12-09":[{"name":"Cake","kcal":-5,"protein":0}]}',false],
+ ['{"2026-12-09":[{"name":"Cake","kcal":300,"protein":2,"extra":1}]}',false],['{"bad":[]}',false]])
+ assert.equal(app.run("parseRecord('ff-extras',"+JSON.stringify(value)+")!==undefined"),valid,value);
+const extraDay=setup('#today');
+extraDay.run("log={};extraLog={[today]:[{food:'chai'},{food:'banana',n:2},{name:'Samosa',kcal:260,protein:4.5}]};render()");
+assert.deepEqual(JSON.parse(extraDay.run("JSON.stringify(extraSums(today))")),[555,9.6]);
+assert.match(extraDay.run("JSON.stringify(ringData()[0])"),/"value":555/);
+assert.match(extraDay.run("JSON.stringify(ringData()[2])"),/"value":10/);
+assert.match(extraDay.node('#main').innerHTML,/<h2 id="extras-title-[\d-]+">Extras<\/h2><span class="fine" data-extras-total>555 kcal · 9.6 g protein/);
+assert.match(extraDay.node('#main').innerHTML,/Banana × 2<\/strong><small>210 kcal · 2.6 g protein/);
+assert.match(extraDay.node('#main').innerHTML,/data-extra-add="chai"/);
+assert.match(extraDay.run("claudeSummary(7)"),/Extras \(outside the plan\)\n- [A-Z][a-z]{2} \d+: Chai with milk and sugar, Banana × 2, Samosa \(555 kcal, 9.6 g protein\)\./);
+extraDay.run("location.hash='#tracker';selectedDate=today;render()");
+assert.match(extraDay.node('#main').innerHTML,/class="card extras-card"/);
+const planEstimate=Number(extraDay.run("document.querySelector('[data-use-plan]')?.dataset.usePlan??0"))||Number((extraDay.node('#main').innerHTML.match(/data-use-plan="(\d+)"/)||[])[1]);
+assert.equal(planEstimate,Number(extraDay.run("sums(dayPlan(today).ids.concat(datedAddOns(today,false)))[0]"))+555);
+extraDay.run("extraLog={};render()");
+assert.match(extraDay.run("claudeSummary(7)"),/Extras \(outside the plan\)\n- None logged\./);
 // The meal-plan anchor cannot start the lifting program.
 assert.equal(app.run("programWeek(dateFrom('2027-03-01'))"),null);
 const settings=setup('#settings');

@@ -81,6 +81,17 @@ add('nutstopup','Nuts & banana top-up',2,'almond8 walnut8 cashew8 banana110','We
 add('milktopup','Milk & measured nuts top-up',2,'milk250 almond8 walnut8 cashew8','Pour a 250 ml glass of chilled plain milk.|Have it with 24 g of unsalted almonds, walnuts and cashews. Keep the milk cold until you drink it.',true);
 add('dahibowl','Jeera dahi protein bowl',3,'dahi250 dryedamame15 cucumber80 cumin1 mint3 lemon8 chilli2','Spoon strained dahi into a bowl. Stir in lemon juice, chopped mint, green chilli and roasted cumin.|Top with diced cucumber and the roasted edamame just before eating. Have it as an afternoon snack or after training.',true);
 recipes.nutstopup.addon=recipes.milktopup.addon=recipes.dahibowl.addon=true;
+// Uncooked weights for foods listed cooked. Each entry is the dry food's kcal per 100 g and its name, so
+// dry grams = cooked grams × cooked kcal ÷ dry kcal. Frozen edamame and peas are weighed as they are.
+const dryFoods={chana:[378,'dried chickpeas'],rajma:[333,'dried rajma'],lobia:[336,'dried lobia'],masoor:[358,'dry masoor dal'],rice:[367,'dry brown rice'],quinoa:[368,'dry quinoa']};
+const dryGrams=(key,g)=>Object.hasOwn(dryFoods,key)?Math.max(5,Math.round(g*foods[key][1]/dryFoods[key][0]/5)*5):null;
+// Extras: foods and drinks eaten outside the plan, one serving each: [name, serving, kcal, protein g].
+// Log them on Today or on a calendar date. New foods are added here as they come up.
+const extraFoods={
+ chai:['Chai with milk and sugar','1 cup, 150 ml',85,2.5],
+ banana:['Banana','1 medium, about 120 g',105,1.3],
+ coffee:['Coffee with a splash of milk','1 mug, no sugar',20,1]
+};
 const addOnPlans={none:[],nuts:['nutstopup'],milk:['milktopup'],both:['nutstopup','milktopup'],bowl:['dahibowl'],bowlnuts:['dahibowl','nutstopup']};
 const menus=[
  {name:'North Indian classics',note:'Lemon masoor, mint dahi and smoky rajma.',
