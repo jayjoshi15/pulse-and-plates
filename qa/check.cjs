@@ -199,6 +199,14 @@ lean.listeners.change({target:{dataset:{},id:'goal-select',value:'bulk'}});
 assert.equal(lean.run('bodyGoal'),'steady');
 storage.delete('ff-goal');
 storage.set('ff-addon',savedAddOn);
+// The calendar names each add-on by its own label, and one logged set reads in the singular.
+const addOnDay=setup('#tracker');
+addOnDay.run("addOn='bowlnuts';log={};render()");
+assert.match(addOnDay.node('#main').innerHTML,/Protein dahi bowl add-on/);
+assert.match(addOnDay.node('#main').innerHTML,/Nuts (&amp;|&) banana add-on/);
+assert.doesNotMatch(addOnDay.node('#main').innerHTML,/Milk (&amp;|&) nuts add-on/);
+assert.equal(addOnDay.run("setsLogged(1)"),'1 set logged');
+assert.equal(addOnDay.run("setsLogged(3)"),'3 sets logged');
 // The meal-plan anchor cannot start the lifting program.
 assert.equal(app.run("programWeek(dateFrom('2027-03-01'))"),null);
 const settings=setup('#settings');
@@ -792,11 +800,19 @@ for(const [value,valid] of [['{"2026-12-07":{"steps":8000,"restingHR":60}}',true
 storage.delete('ff-health');storage.delete('ff-checkin');
 // Today: three rings, the week strip, the weekly check-in and a backup reminder when records exist without a recent backup.
 const rings=setup('#today');
-rings.run("checkins={};log={};calorieLog={};workoutSets={};backupAt=null;render()");
+rings.run("checkins={};log={};calorieLog={};workoutSets={};backupAt=null;savedRings=programStart;programStart=null;render()");
 assert.equal((rings.node('#main').innerHTML.match(/class="ring-track ring-/g)||[]).length,3);
 assert.match(rings.node('#main').innerHTML,/<nav class="week-strip" aria-label="This week">/);
 assert.match(rings.node('#main').innerHTML,/class="strip-day is-today"[^>]*aria-current="date"/);
-assert.match(rings.node('#main').innerHTML,/<h2 id="weekly-title">Weekly check-in<\/h2>/);
+assert.match(rings.node('#main').innerHTML,/<h2 id="weekly-title">Last week<\/h2>/);
+// Last week's review leaves out days before the program and hides when the program starts this week.
+rings.run("programStart=dateKey(offset(mondayOf(dateFrom(today)),-3));render()");
+assert.match(rings.node('#main').innerHTML,/Workouts<\/dt><dd>0 of 1</);
+assert.match(rings.node('#main').innerHTML,/Meals done<\/dt><dd>0 of 9</);
+assert.match(rings.node('#main').innerHTML,/Aim for every lifting day this week\./);
+rings.run("programStart=today;render()");
+assert.doesNotMatch(rings.node('#main').innerHTML,/weekly-title/);
+rings.run("programStart=savedRings;render()");
 assert.doesNotMatch(rings.node('#main').innerHTML,/data-backup-reminder/);
 rings.run("log={[today]:{scheduleVersion:2,0:'done'}};render()");
 assert.match(rings.node('#main').innerHTML,/data-backup-reminder[\s\S]*You haven’t saved a backup yet/);

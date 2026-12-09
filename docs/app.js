@@ -787,6 +787,7 @@ function pullUpPicker(date){
   '<ol class="type-steps">'+pullUpTypes[type].steps.map(step=>'<li>'+step+'</li>').join('')+'</ol>'+
   '<p class="fine">'+(locked?'Undo today’s sets to change the type. ':'')+'Band and slow-lowering sets stay separate, so they never change your assistance records.</p>';
 }
+const setsLogged=n=>n+(n===1?' set':' sets')+' logged';
 const posterThumb=key=>'<img class="lift-thumb" src="assets/figures/'+key+'.webp" width="96" height="48" alt="" loading="lazy" decoding="async">';
 function liftCard(key,date,open,sets,keys,original){
  const lift=lifts[key], previous=lastSetFor(key,date), advice=key==='pullUp'?null:liftAdvice(key,date);
@@ -829,7 +830,7 @@ function gym(){
  return head('Gym','<button class="button" data-workout-today>Today</button>')+
  '<p class="secondary page-lead" data-program-week>Week of '+shortDate.format(gymMonday)+' · '+phase+'</p><div class="workout-week" aria-label="Weekly workouts">'+weekCards+'</div>'+
  '<section class="workout-hero'+(keys.length?'':' easy-day')+'" aria-labelledby="workout-title"><div class="hero-text"><span class="kicker">'+dayDate.format(date)+'</span><h2 id="workout-title">'+workout.name+'</h2>'+
- '<p>'+workout.duration+(keys.length?' · '+keys.length+' exercises · <span data-set-count>'+setCount(dateId)+' sets logged</span> of '+planned:'')+'</p></div>'+
+ '<p>'+workout.duration+(keys.length?' · '+keys.length+' exercises · <span data-set-count>'+setsLogged(setCount(dateId))+'</span> of '+planned:'')+'</p></div>'+
  (keys.length?'<button type="button" class="play-button" data-focus-start="'+dateId+'" aria-label="Start Focus Mode">'+svg('play')+'</button>':'<span class="hero-icon" aria-hidden="true">'+svg('walk')+'</span>')+
  '<div class="hero-actions"><button class="button" data-log-workout="'+dateId+'">Open in calendar</button><button class="button primary" data-finish-workout="'+dateId+'" '+(done?'disabled':'')+'>'+(done?'Workout done':'Mark workout done')+'</button></div></section>'+
  (tuesdayStarts.includes(dateId)?'<p class="hint">Upper A is scheduled for this Tuesday to start your program.</p>':'')+
@@ -1029,7 +1030,7 @@ function tracker(){
    '<span class="day-num'+(key>today?' future':'')+'" style="--p:'+Math.round(requiredDone/requiredSlots.length*100)+'">'+i+'</span><span class="marks" aria-hidden="true">'+(missed?'<i class="red"></i>':'')+(calorieLog[key]?'<i class="calorie-mark"></i>':'')+(checkins[key]?'<i class="checkin-mark"></i>':'')+'</span></button>';
  }
  const tasks=[...ids.map((id,i)=>[mealSlots[i],slots[mealSlots[i]],recipes[id].name]),[workoutSlot,'Workout',workoutForDate(date).name],
-  ...addOns.map(id=>[addOnSlots[id],addOnLabels[id==='nutstopup'?'nuts':'milk']+' add-on',recipes[id].name])];
+  ...addOns.map(id=>[addOnSlots[id],addOnLabels[{nutstopup:'nuts',milktopup:'milk',dahibowl:'bowl'}[id]]+' add-on',recipes[id].name])];
  const monthDone=monthLogs.filter(s=>s==='done').length, monthMissed=monthLogs.filter(s=>s==='missed').length;
  return head('Progress',segments('progress'))+
  '<div class="tracker-layout"><section class="panel"><div class="section-title"><h2>'+fmt.format(month)+'</h2><div class="actions"><button class="button" data-month="-1" aria-label="Previous month">‹</button><button class="button" data-today>Today</button><button class="button" data-month="1" aria-label="Next month">›</button></div></div><div class="calendar">'+cells+'</div>'+
@@ -1141,20 +1142,23 @@ function proteinTip(protein){
 }
 function weeklyCheckin(){
  const start=offset(mondayOf(dateFrom(today)),-7), keys=Array.from({length:7},(_,i)=>dateKey(offset(start,i)));
- const lifting=keys.filter(key=>workoutForDate(dateFrom(key)).lifts.length), lifted=lifting.filter(key=>log[key]?.[workoutSlot]==='done'||setCount(key)>0);
+ // Last week is the review. Before the program started there is nothing to review, so leave the card out.
+ if(programStart&&programStart>keys[6])return '';
+ const lifting=keys.filter(key=>(!programStart||key>=programStart)&&workoutForDate(dateFrom(key)).lifts.length), lifted=lifting.filter(key=>log[key]?.[workoutSlot]==='done'||setCount(key)>0);
  const minutes=weekMinutes(start,keys[6]);
  const weights=keys.map(key=>checkins[key]?.weight).filter(Number.isFinite);
  const before=Array.from({length:7},(_,i)=>checkins[dateKey(offset(start,i-7))]?.weight).filter(Number.isFinite);
  const waists=keys.map(key=>checkins[key]?.waist).filter(Number.isFinite);
- const meals=keys.reduce((sum,key)=>sum+dayPlan(key).mealSlots.filter(slot=>log[key]?.[slot]==='done').length,0);
+ const counted=keys.filter(key=>!programStart||key>=programStart);
+ const meals=counted.reduce((sum,key)=>sum+dayPlan(key).mealSlots.filter(slot=>log[key]?.[slot]==='done').length,0);
  const change=weights.length&&before.length?mean(weights)-mean(before):null;
  const goal=calorieTarget();
- const advice=lifted.length<lifting.length?'Aim for all '+lifting.length+' lifting days this week.':minutes<150?'Add '+(150-minutes)+' minutes of brisk walking this week.':'Strong week. Keep the same plan.';
+ const advice=lifted.length<lifting.length?'Aim for every lifting day this week.':minutes<150?'Add '+(150-minutes)+' minutes of brisk walking this week.':'Strong week. Keep the same plan.';
  const row=(label,value,note='')=>'<div><dt>'+label+'</dt><dd>'+value+(note?'<small>'+note+'</small>':'')+'</dd></div>';
- return '<section class="card weekly-card" aria-labelledby="weekly-title"><div class="card-head"><h2 id="weekly-title">Weekly check-in</h2><span class="fine">Week of '+shortDate.format(start)+'</span></div><dl class="weekly-grid">'+
+ return '<section class="card weekly-card" aria-labelledby="weekly-title"><div class="card-head"><h2 id="weekly-title">Last week</h2><span class="fine">'+shortDate.format(start)+' – '+shortDate.format(dateFrom(keys[6]))+'</span></div><dl class="weekly-grid">'+
   row('Workouts',lifted.length+' of '+lifting.length)+row('Active',minutes+' min','of 150')+
   row('Weight',weights.length?kgText(mean(weights)):'—',change===null?weights.length?'7-day average':'No weigh-ins':(Math.abs(change)<.25?'steady':(change<0?'↓ ':'↑ ')+Math.abs(change).toFixed(1)+' kg'))+
-  row('Waist',waists.length?numberText(waists[waists.length-1],1)+' cm':'—')+row('Meals done',meals+' of 21')+
+  row('Waist',waists.length?numberText(waists[waists.length-1],1)+' cm':'—')+row('Meals done',meals+' of '+counted.length*3)+
   row('Target',goal?goal.target.toLocaleString()+' kcal':'—',goal?goal.source==='trend'?'from your trend':'from logged burn':'Log calories')+'</dl>'+
   '<p class="weekly-advice">'+advice+'</p><div class="actions"><button type="button" class="button" data-focus-checkin="waist">Log waist</button><a class="button" href="#progress">See trends</a></div></section>';
 }
@@ -1831,7 +1835,7 @@ function saveSets(detail,date,key,sets){
  const history=detail?.querySelector('.set-history');
  if(history)history.innerHTML=setHistory(date,key);
  const count=document.querySelector('[data-set-count]');
- if(count)count.textContent=setCount(date)+' sets logged';
+ if(count)count.textContent=setsLogged(setCount(date));
  if(detail){
   const logged=(workoutSets[date]?.[key]||[]).length, dots=detail.querySelector('.set-dots');
   dots?.querySelectorAll('i').forEach((dot,i)=>dot.classList.toggle('on',i<logged));
