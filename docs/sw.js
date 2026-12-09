@@ -54,6 +54,7 @@ const assets = new Set([
   './assets/meals/lemonquinoa.webp',
   './assets/meals/lobia.webp',
   './assets/meals/mango.webp',
+  './assets/meals/masoor.webp',
   './assets/meals/masoorchilla.webp',
   './assets/meals/mintquinoa.webp',
   './assets/meals/moong.webp',
@@ -65,7 +66,9 @@ const assets = new Set([
   './assets/meals/paratha.webp',
   './assets/meals/peas.webp',
   './assets/meals/pepper.webp',
+  './assets/meals/ragi.webp',
   './assets/meals/rajma.webp',
+  './assets/meals/tawa.webp',
   './assets/meals/tikka.webp',
   './assets/meals/toorchilla.webp',
 ].map(file => new URL(file, root).href));

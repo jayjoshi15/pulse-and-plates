@@ -164,7 +164,7 @@ async function main() {
   assert.equal(await page.locator('.figure-stage img').count(), await page.locator('[data-lift]').count());
   const offlineFiles = ['figures', 'meals'].flatMap(folder => fs.readdirSync(path.join(docs, 'assets', folder)).filter(name => name.endsWith('.webp')).map(name => 'assets/' + folder + '/' + name));
   const offlineImages = await page.evaluate(async files => Promise.all(files.map(file => fetch(file).then(response => response.ok, () => false))), offlineFiles);
-  assert.equal(offlineFiles.length, 62);
+  assert.equal(offlineFiles.length, 65);
   assert.ok(offlineImages.every(Boolean), JSON.stringify(offlineImages));
   await context.setOffline(false);
 
