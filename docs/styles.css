@@ -305,6 +305,10 @@ input[type=checkbox]:checked{border-color:var(--accent);background:var(--accent)
 .meal-card{flex:0 0 min(84%,330px);aspect-ratio:4/5;perspective:1400px;scroll-snap-align:center}
 .flip-inner{position:relative;height:100%;transform-style:preserve-3d;transition:transform .6s var(--ease)}
 .meal-card.flipped .flip-inner{transform:rotateY(180deg)}
+/* Safari draws the frosted glass panel on its own layer and ignores backface-visibility, so the turned-away face
+   would show through mirrored. Hide it outright at the halfway point, when the card is edge-on. */
+.face{transition:visibility 0s linear .3s}
+.meal-card.flipped .front,.meal-card:not(.flipped) .back{visibility:hidden}
 .face{position:absolute;inset:0;overflow:hidden;border-radius:26px;background:var(--card);box-shadow:var(--shadow);-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .face.front{background:var(--raised)}
 .face.back{transform:rotateY(180deg);display:flex;flex-direction:column;padding:16px 18px 18px;overflow-y:auto;overscroll-behavior:contain}
@@ -710,6 +714,7 @@ main[data-enter=true]>:nth-child(n+6){animation-delay:.2s}
 @media (prefers-reduced-motion:reduce){
  *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
  :is(button,.tile,.list-row,.tabbar a,label.button):active:not([disabled]){transform:none}
+ .face{transition-delay:0s!important}
  .rest-timer[data-state=done],.focus-rest[data-state=done]{box-shadow:inset 0 0 0 2px var(--coral),var(--glass-shadow)}
 }
 

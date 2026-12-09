@@ -83,9 +83,17 @@ async function walkThrough(page){
  // Flip a card for ingredients and method, then flip it back.
  await breakfast.locator('.face-hit').click();
  assert.match(await breakfast.getAttribute('class'),/flipped/);
+ // Safari ignores backface-visibility under the glass panel, so the turned-away face must be hidden outright.
+ const faces=()=>breakfast.evaluate(card=>['.front','.back'].map(s=>getComputedStyle(card.querySelector(s)).visibility).join(','));
+ await page.waitForFunction(card=>getComputedStyle(card.querySelector('.front')).visibility==='hidden',await breakfast.elementHandle());
+ assert.equal(await faces(),'hidden,visible');
  assert.match(await breakfast.locator('.back').innerText(),/Unsalted roasted edamame\s+28 g/);
+ await page.waitForFunction(()=>document.activeElement?.matches('.back .icon-button'));
  await breakfast.getByRole('button',{name:'Back to the front of the card'}).click();
  assert.doesNotMatch(await breakfast.getAttribute('class'),/flipped/);
+ await page.waitForFunction(card=>getComputedStyle(card.querySelector('.back')).visibility==='hidden',await breakfast.elementHandle());
+ assert.equal(await faces(),'visible,hidden');
+ await page.waitForFunction(()=>document.activeElement?.matches('.face-hit'));
 
  // Swap lunch for another main, then back to the planned one.
  const lunch=carousel.locator('.meal-card').nth(1);

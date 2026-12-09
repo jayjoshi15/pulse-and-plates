@@ -1765,7 +1765,9 @@ function flipCard(key){
  card.querySelector('.front').inert=open;
  card.querySelector('.back').inert=!open;
  card.querySelector('.face-hit').setAttribute('aria-expanded',String(open));
- (open?card.querySelector('.back .icon-button'):card.querySelector('.face-hit')).focus({preventScroll:true});
+ // The face being shown stays hidden until the card is edge-on (see .face in styles.css), so move focus after that.
+ const target=open?card.querySelector('.back .icon-button'):card.querySelector('.face-hit');
+ setTimeout(()=>{if(card.isConnected&&card.classList.contains('flipped')===open)target.focus({preventScroll:true})},reduceMotion()?0:320);
 }
 function recipeContent(){
  const r=recipes[activeRecipe], [kcal,protein,sodium]=mealNutrition(activeRecipe,activeTrim), items=mealItems(activeRecipe,activeTrim);
