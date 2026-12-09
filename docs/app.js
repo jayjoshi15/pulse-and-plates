@@ -94,7 +94,7 @@ function validCalendarField(field,value){
 const validHealth=entry=>isRecord(entry)&&Object.keys(entry).length>0&&Object.entries(entry).every(([key,value])=>
  (key==='steps'&&Number.isInteger(value)&&value>=0&&value<=100000)||(key==='restingHR'&&Number.isInteger(value)&&value>=25&&value<=220));
 // Lunch and dinner swaps pick from the cooked meals in this and the earlier menus.
-const mainChoices=[...new Set(menus.flatMap(menu=>[...menu.sets.flatMap(set=>set.slice(1)),...menu.previousSets.flatMap(set=>[set[1],set[3]])]))];
+const mainChoices=[...new Set([...menus.flatMap(menu=>[...menu.sets.flatMap(set=>set.slice(1)),...menu.previousSets.flatMap(set=>[set[1],set[3]])]),...swapOnlyMains])];
 const validMain=id=>typeof id==='string'&&mainChoices.includes(id);
 const pullUpTypes={
  machine:{label:'Machine',steps:['Kneel or stand on the assistance pad and set the weight. More weight means more help.','Pull your elbows down toward your ribs until your chin clears the bar.','Lower all the way to straight arms. Enter the assistance as the load.']},
@@ -554,7 +554,7 @@ function results(){
 const aisles=[
  ['Produce',['onion','tomato','cucumber','spinach','pepper','carrot','cabbage','peas','mango','apple','banana','lemon','ginger','garlic','chilli','mint','cilantro']],
  ['Dairy and tofu',['dahi','milk','paneer','tofu']],
- ['Beans, grains and flour',['chana','rajma','lobia','masoor','moong','masoordal','toor','edamame','quinoa','rice','oats','atta','besan','ragi']],
+ ['Beans, grains and flour',['chana','rajma','lobia','masoor','mixdal','moong','masoordal','toor','edamame','quinoa','rice','oats','atta','besan','ragi']],
  ['Nuts and seeds',['almond','walnut','cashew','peanut','pumpkin','sesame','dryedamame']],
  ['Spices and pantry',['oil','cumin','turmeric','paprika','coriander','garam','tamarind','cinnamon','cardamom','cocoa','mustard']]
 ];

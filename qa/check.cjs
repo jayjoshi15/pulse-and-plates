@@ -58,7 +58,7 @@ assert.match(home.node('#main').innerHTML,/id="checkin" open>/);
 assert.equal(home.run("route.call(null,location.hash='#more')"),'more');
 home.run("location.hash=''");
 const app=setup('#plan');
-assert.equal(app.run('Object.keys(recipes).length'),35);
+assert.equal(app.run('Object.keys(recipes).length'),36);
 assert.equal(app.run('Object.values(recipes).filter(r=>r.ready&&!r.addon).length'),3);
 assert.equal(app.run('breakfastRecipes.length'),6);
 app.run(`
@@ -295,6 +295,14 @@ prep.listeners.change({target:{dataset:{grocery:'dahi'},checked:true}});
 const prepReload=setup('#prep');
 prepReload.click({week:'0'});
 assert.match(prepReload.node('#main').innerHTML,/data-grocery="dahi" checked/);
+// Mixed dal is offered only as a swap: valid, listed in the lunch and dinner sheets, and never on a set menu.
+assert.ok(prepReload.run("validMain('mixeddal')&&!menus.some(m=>m.sets.flat().includes('mixeddal'))"));
+assert.deepStrictEqual(JSON.parse(prepReload.run("JSON.stringify(recipes.mixeddal.nutrition)")),[824,48,86]);
+assert.match(prepReload.run("mealSwapSheet(1)"),/data-choose-meal="mixeddal"/);
+assert.match(prepReload.run("mealSwapSheet(3)"),/Tomato mixed dal with paneer and rice/);
+assert.equal(prepReload.run("dryGrams('mixdal',230)"),80);
+assert.equal(prepReload.run("aisleOf('mixdal')"),'Beans, grains and flour');
+assert.ok(prepReload.run("recordChecks['ff-meal-swaps']({'0:2:1':'mixeddal'})"));
 // Month: all four menu weeks, no week picker, its own ticks, and totals equal the four weeks added up.
 prepReload.listeners.change({target:{id:'prep-days',value:'28',dataset:{}}});
 const monthHtml=prepReload.node('#main').innerHTML;
@@ -884,7 +892,7 @@ vm.runInContext(fs.readFileSync(path.join(docs,'sw.js'),'utf8'),worker);
 const cached=vm.runInContext('Array.from(assets)',worker);
 // Every exercise poster and meal photo exists and is cached for offline use; meal photos carry their credit.
 const images=JSON.parse(app.run("JSON.stringify(Object.keys(lifts).map(key=>'assets/figures/'+key+'.webp').concat(Object.keys(mealPhotos).map(id=>'assets/meals/'+id+'.webp')))"));
-assert.equal(images.length,app.run('Object.keys(lifts).length')+33);
+assert.equal(images.length,app.run('Object.keys(lifts).length')+34);
 assert.equal(app.run("Object.entries(mealPhotos).every(([id,photo])=>recipes[id]&&photo.alt&&photo.author&&/^(CC0|CC BY(-SA)? [0-9.]+)$/.test(photo.license)&&/^https:\\/\\/creativecommons\\.org\\//.test(photo.licenseUrl)&&/^https:\\/\\/commons\\.wikimedia\\.org\\/wiki\\/File:/.test(photo.source))"),true);
 assert.match(app.run("photoCredit('palak')"),/Photo of a similar dish by <a href="https:\/\/commons\.wikimedia\.org\/wiki\/File:[^"]+" target="_blank" rel="noopener">[^<]+<\/a>, <a href="https:\/\/creativecommons\.org\/licenses\/by-sa\/4\.0" target="_blank" rel="noopener">CC BY-SA 4\.0<\/a>\. Cropped\./);
 assert.equal(app.run("photoCredit('milktopup')"),'');
