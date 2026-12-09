@@ -884,7 +884,7 @@ vm.runInContext(fs.readFileSync(path.join(docs,'sw.js'),'utf8'),worker);
 const cached=vm.runInContext('Array.from(assets)',worker);
 // Every exercise poster and meal photo exists and is cached for offline use; meal photos carry their credit.
 const images=JSON.parse(app.run("JSON.stringify(Object.keys(lifts).map(key=>'assets/figures/'+key+'.webp').concat(Object.keys(mealPhotos).map(id=>'assets/meals/'+id+'.webp')))"));
-assert.equal(images.length,app.run('Object.keys(lifts).length')+12);
+assert.equal(images.length,app.run('Object.keys(lifts).length')+30);
 assert.equal(app.run("Object.entries(mealPhotos).every(([id,photo])=>recipes[id]&&photo.alt&&photo.author&&/^(CC0|CC BY(-SA)? [0-9.]+)$/.test(photo.license)&&/^https:\\/\\/creativecommons\\.org\\//.test(photo.licenseUrl)&&/^https:\\/\\/commons\\.wikimedia\\.org\\/wiki\\/File:/.test(photo.source))"),true);
 assert.match(app.run("photoCredit('palak')"),/Photo of a similar dish by <a href="https:\/\/commons\.wikimedia\.org\/wiki\/File:[^"]+" target="_blank" rel="noopener">[^<]+<\/a>, <a href="https:\/\/creativecommons\.org\/licenses\/by-sa\/4\.0" target="_blank" rel="noopener">CC BY-SA 4\.0<\/a>\. Cropped\./);
 assert.equal(app.run("photoCredit('milktopup')"),'');

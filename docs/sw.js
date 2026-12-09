@@ -1,5 +1,5 @@
 // Bump version together with the ?v= query strings in index.html whenever an asset changes.
-const version = '21';
+const version = '22';
 const cachePrefix = 'pulse-and-plates:' + self.registration.scope + ':';
 const cacheName = cachePrefix + version;
 const root = self.registration.scope;
@@ -38,18 +38,36 @@ const assets = new Set([
   './assets/figures/smithPress.webp',
   './assets/figures/splitSquat.webp',
   './assets/figures/squat.webp',
+  './assets/meals/chaased.webp',
+  './assets/meals/chaat.webp',
   './assets/meals/chanadahi.webp',
+  './assets/meals/chilla.webp',
+  './assets/meals/chole.webp',
+  './assets/meals/cocoa.webp',
   './assets/meals/crispquinoa.webp',
   './assets/meals/dahibowl.webp',
   './assets/meals/edamamedahi.webp',
   './assets/meals/gingerquinoa.webp',
+  './assets/meals/kadai.webp',
+  './assets/meals/kadhi.webp',
+  './assets/meals/lassi.webp',
   './assets/meals/lemonquinoa.webp',
+  './assets/meals/lobia.webp',
+  './assets/meals/mango.webp',
+  './assets/meals/masoorchilla.webp',
   './assets/meals/mintquinoa.webp',
+  './assets/meals/moong.webp',
+  './assets/meals/moongchilla.webp',
   './assets/meals/nutsdahi.webp',
   './assets/meals/nutstopup.webp',
+  './assets/meals/oats.webp',
   './assets/meals/palak.webp',
+  './assets/meals/paratha.webp',
+  './assets/meals/peas.webp',
   './assets/meals/pepper.webp',
   './assets/meals/rajma.webp',
+  './assets/meals/tikka.webp',
+  './assets/meals/toorchilla.webp',
 ].map(file => new URL(file, root).href));
 
 self.addEventListener('install', event => {
