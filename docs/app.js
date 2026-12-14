@@ -222,7 +222,13 @@ function programWeek(date){
  return Math.floor((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(start.getFullYear(),start.getMonth(),start.getDate()))/604800000)+1;
 }
 const scheduleFor=date=>dateKey(date)<scheduleChange?previousTraining:training;
-const workoutForDate=date=>scheduleFor(date)[tuesdayStarts.includes(dateKey(date))?0:dayOf(date)];
+// When week 1 starts on a Tuesday, its Monday is a day off unless a workout was already logged on it.
+function workoutForDate(date){
+ const key=dateKey(date), schedule=scheduleFor(date);
+ if(dayOf(date)===0&&tuesdayStarts.includes(dateKey(offset(date,1)))&&log[key]?.[workoutSlot]!=='done')
+  return {...schedule[6],name:'Day off',label:'Day off',detail:'Your program starts tomorrow with Upper A. Rest today: take an easy walk and get to bed early.'};
+ return schedule[tuesdayStarts.includes(key)?0:dayOf(date)];
+}
 // Swaps are saved per menu era, so earlier swaps keep describing earlier days and do not replace the new menus.
 const swapStores={true:['ff-ready-breakfasts','ff-meal-swaps'],false:['ff-breakfasts-2','ff-meal-swaps-2']};
 const swaps={true:{breakfast:read('ff-ready-breakfasts',{}),main:read('ff-meal-swaps',{})},false:{breakfast:read('ff-breakfasts-2',{}),main:read('ff-meal-swaps-2',{})}};

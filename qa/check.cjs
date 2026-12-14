@@ -354,6 +354,13 @@ assert.ok(prepReload.run("recordChecks['ff-meal-swaps']({'0:2:1':'mixeddal'})"))
  assert.match(restart.node('#main').innerHTML,/<h2 id="day-off-title">Day off<\/h2><p class="secondary">Week 1 starts Tuesday, December 15/);
  assert.equal(restart.run('programWeek(dateFrom("2026-12-14"))'),0);
  assert.equal(restart.run('programWeek(dateFrom("2026-12-15"))'),1);
+ // The Monday before a Tuesday start is a day off in Gym and on Today, not Upper A.
+ assert.equal(restart.run("workoutForDate(dateFrom('2026-12-14')).name"),'Day off');
+ assert.equal(restart.run("workoutForDate(dateFrom('2026-12-15')).name"),restart.run('training[0].name'));
+ assert.doesNotMatch(restart.node('#main').innerHTML,/of 16 sets/);
+ restart.run("location.hash='#gym';gymMonday=dateFrom('2026-12-14');gymDay=0;render()");
+ assert.match(restart.node('#main').innerHTML,/Day off/);
+ assert.doesNotMatch(restart.node('#main').innerHTML,/Upper A · Chest/);
  restart.run("location.hash='#settings';render()");
  assert.match(restart.node('#main').innerHTML,/Week 1 starts Tuesday, December 15/);
  assert.match(restart.node('#main').innerHTML,/data-restart-program="tomorrow">Restart tomorrow/);
