@@ -60,9 +60,9 @@ assert.match(home.node('#main').innerHTML,/id="checkin" open>/);
 assert.equal(home.run("route.call(null,location.hash='#more')"),'more');
 home.run("location.hash=''");
 const app=setup('#plan');
-assert.equal(app.run('Object.keys(recipes).length'),45);
+assert.equal(app.run('Object.keys(recipes).length'),42);
 assert.equal(app.run('Object.values(recipes).filter(r=>r.ready&&!r.addon).length'),3);
-assert.equal(app.run('breakfastRecipes.length'),9);
+assert.equal(app.run('breakfastRecipes.length'),8);
 app.run(`
  for(const recipe of Object.values(recipes)){
   if(recipe.items.some(([id,g])=>!foods[id]||g<=0)||recipe.steps.length<2||recipe.nutrition.some(n=>!Number.isFinite(n)||n<=0))throw Error(recipe.id);
@@ -112,7 +112,7 @@ app.click({day:'0'});
 assert.match(app.node('#main').innerHTML,/Almond, walnut & cashew dahi/);
 app.click({swapBreakfast:''});
 assert.match(app.node('#sheet-content').innerHTML,/Swap breakfast/);
-assert.equal((app.node('#sheet-content').innerHTML.match(/data-choose-breakfast="/g)||[]).length,9);
+assert.equal((app.node('#sheet-content').innerHTML.match(/data-choose-breakfast="/g)||[]).length,8);
 app.click({chooseBreakfast:'edamamedahi'});
 assert.equal(app.node('#sheet').open,false);
 assert.match(app.node('#main').innerHTML,/Roasted edamame & mint dahi/);
@@ -129,7 +129,7 @@ assert.equal(setup('#plan').run('idsFor(0,0)[0]'),'edamamedahi');
  chilla.click({day:'2'});
  chilla.click({swapBreakfast:''});
  const sheet=chilla.node('#sheet-content').innerHTML;
- assert.equal((sheet.match(/data-choose-breakfast="/g)||[]).length,9);
+ assert.equal((sheet.match(/data-choose-breakfast="/g)||[]).length,8);
  assert.match(sheet,/Dal chillas take about 25 minutes plus soaking/);
  assert.match(sheet,/Toor dal paneer chilla<\/strong><small>541 kcal · 43 g protein · Cooked/);
  assert.match(sheet,/Lemon chana dahi chaat<\/strong><small>556 kcal · 38 g protein · Ready to eat/);
@@ -307,23 +307,25 @@ assert.match(prepReload.run("mealSwapSheet(3)"),/Tomato mixed dal with paneer an
 assert.equal(prepReload.run("dryGrams('mixdal',230)"),80);
 assert.equal(prepReload.run("aisleOf('mixdal')"),'Beans, grains and flour');
 assert.ok(prepReload.run("recordChecks['ff-meal-swaps']({'0:2:1':'mixeddal'})"));
-// From 14 December 2026 the Gujarati menus apply. Earlier days keep their earlier menus and swaps.
+// From 14 December 2026 the quick Gujarati-style menus apply. Earlier days keep their earlier menus and swaps.
 {
  const guj=setup('#plan');
  guj.run("today='2026-12-15';week=weekOf(dateFrom(today));day=dayOf(dateFrom(today));render()");
  assert.equal(guj.run('week'),0);
- assert.equal(guj.run('currentMenus()[0].name'),'Gujarati ghar nu jaman');
- assert.deepStrictEqual(JSON.parse(guj.run('JSON.stringify(idsFor(0,1))')),['thepla','khichdikadhi','ringanolo']);
- assert.match(guj.node('#main').innerHTML,/Methi paneer thepla with dahi/);
- assert.match(guj.node('#main').innerHTML,/Gujarati ghar nu jaman/);
- // Every menu has Gujarati meals: all nine dishes appear somewhere in the four weeks.
+ assert.equal(guj.run('currentMenus()[0].name'),'Gujarati-style quick week');
+ assert.deepStrictEqual(JSON.parse(guj.run('JSON.stringify(idsFor(0,1))')),['khaman','khichdikadhi','tametapaneer']);
+ assert.match(guj.node('#main').innerHTML,/Quick microwave khaman with mint dahi/);
+ assert.match(guj.node('#main').innerHTML,/Gujarati-style quick week/);
+ // Every menu has Gujarati-style meals, all six new dishes appear, and nothing takes over 30 minutes.
  const used=JSON.parse(guj.run('JSON.stringify([...new Set(menus.flatMap(m=>m.sets.flat()))])'));
- for(const id of ['thepla','khaman','handvo','khichdikadhi','daldhokli','magshaak','undhiyu','ringanolo','dalbhaat'])assert.ok(used.includes(id),id);
- assert.ok(JSON.parse(guj.run("JSON.stringify(menus.map(m=>m.sets.flat().filter(id=>['thepla','khaman','handvo','khichdikadhi','daldhokli','magshaak','undhiyu','ringanolo','dalbhaat'].includes(id)).length))")).every(n=>n>=2));
+ for(const id of ['khaman','bhurji','khichdikadhi','magpaneer','dalpaneer','tametapaneer'])assert.ok(used.includes(id),id);
+ assert.ok(guj.run('[...new Set(menus.flatMap(m=>m.sets.flat()))].every(id=>recipes[id].time<=30)'));
+ for(const id of ['thepla','handvo','undhiyu','daldhokli','ringanolo'])assert.equal(guj.run(`'${id}' in recipes`),false);
+ assert.ok(JSON.parse(guj.run("JSON.stringify(menus.map(m=>m.sets.flat().filter(id=>['khaman','khichdikadhi','magpaneer','dalpaneer','tametapaneer'].includes(id)).length))")).every(n=>n>=2));
  // An earlier day keeps its earlier menu, name and swaps.
  guj.run("log={'2026-12-09':{scheduleVersion:2,1:'done'}}");
- assert.equal(guj.run("dayPlan('2026-12-09').ids.includes('thepla')"),false);
- assert.equal(guj.run("dayPlan('2026-12-16').ids[0]"),'handvo');
+ assert.equal(guj.run("dayPlan('2026-12-09').ids.includes('bhurji')"),false);
+ assert.equal(guj.run("dayPlan('2026-12-16').ids[0]"),'bhurji');
  // Swaps made now go to the new store, so earlier swaps never cover the Gujarati menus.
  const earlierSwaps=storage.get('ff-meal-swaps');
  guj.click({chooseMeal:'mixeddal',slot:'1'});
@@ -334,12 +336,12 @@ assert.ok(prepReload.run("recordChecks['ff-meal-swaps']({'0:2:1':'mixeddal'})"))
  assert.equal(storage.get('ff-meal-swaps-2'),'{}');
  guj.click({chooseBreakfast:'khaman'});
  assert.equal(storage.get('ff-breakfasts-2'),'{"0:1":"khaman"}');
- assert.ok(guj.run("recordChecks['ff-breakfasts-2']({'0:1':'handvo'})&&!recordChecks['ff-breakfasts-2']({'0:1':'dalbhaat'})"));
+ assert.ok(guj.run("recordChecks['ff-breakfasts-2']({'0:1':'bhurji'})&&!recordChecks['ff-breakfasts-2']({'0:1':'dalpaneer'})"));
  storage.delete('ff-breakfasts-2');storage.delete('ff-meal-swaps-2');
- // Fruit salt carries the dhokla and handvo sodium; new produce and flours sit in their aisles.
+ // Fruit salt carries the khaman sodium; new pantry items sit in their aisles.
  assert.ok(guj.run('recipes.khaman.nutrition[2]')>=500);
- assert.equal(guj.run("['methi','lauki','eggplant','okra','papdi','sweetpotato'].every(k=>aisleOf(k)==='Produce')&&aisleOf('bajra')==='Beans, grains and flour'&&aisleOf('eno')==='Spices and pantry'"),true);
- assert.equal(guj.run("dryGrams('mag',240)"),75);
+ assert.equal(guj.run("aisleOf('mag')==='Beans, grains and flour'&&aisleOf('jaggery')==='Spices and pantry'&&aisleOf('eno')==='Spices and pantry'"),true);
+ assert.equal(guj.run("dryGrams('mag',200)"),60);
 }
 // Week 1 can start tomorrow: today becomes a day off and the start shows in Settings.
 {

@@ -548,7 +548,7 @@ function mealSwapSheet(slot){
 }
 function breakfastSheet(){
  const current=idsFor(week,day)[0];
- return '<h2 id="sheet-title">Swap breakfast</h2><p class="secondary">Breakfasts for '+days[day]+'. Dal chillas take about 25 minutes plus soaking. Thepla, handvo and khaman keep 2–3 days, so cook a batch.</p><div class="option-list">'+
+ return '<h2 id="sheet-title">Swap breakfast</h2><p class="secondary">Breakfasts for '+days[day]+'. Dal chillas take about 25 minutes plus soaking. Khaman and paneer bhurji take about 15 minutes.</p><div class="option-list">'+
   breakfastRecipes.map(r=>optionRow(r.id,'data-choose-breakfast="'+r.id+'"',r.id===current,r.ready?'Ready to eat':'Cooked')).join('')+'</div>';
 }
 function library(){
@@ -559,9 +559,9 @@ function results(){
  document.querySelector('#recipe-results').innerHTML=found.length?found.map(r=>card(r.id)).join(''):'<p>No recipes match your search.</p>';
 }
 const aisles=[
- ['Produce',['onion','tomato','cucumber','spinach','pepper','carrot','cabbage','peas','mango','apple','banana','lemon','ginger','garlic','chilli','mint','cilantro','methi','lauki','eggplant','okra','papdi','sweetpotato']],
+ ['Produce',['onion','tomato','cucumber','spinach','pepper','carrot','cabbage','peas','mango','apple','banana','lemon','ginger','garlic','chilli','mint','cilantro']],
  ['Dairy and tofu',['dahi','milk','paneer','tofu']],
- ['Beans, grains and flour',['chana','rajma','lobia','masoor','mixdal','moong','masoordal','toor','edamame','quinoa','rice','oats','atta','besan','ragi','mag','bajra']],
+ ['Beans, grains and flour',['chana','rajma','lobia','masoor','mixdal','moong','masoordal','toor','edamame','quinoa','rice','oats','atta','besan','ragi','mag']],
  ['Nuts and seeds',['almond','walnut','cashew','peanut','pumpkin','sesame','dryedamame']],
  ['Spices and pantry',['oil','cumin','turmeric','paprika','coriander','garam','tamarind','cinnamon','cardamom','cocoa','mustard','jaggery','eno']]
 ];
