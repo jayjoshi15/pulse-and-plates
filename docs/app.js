@@ -94,7 +94,7 @@ function validCalendarField(field,value){
 const validHealth=entry=>isRecord(entry)&&Object.keys(entry).length>0&&Object.entries(entry).every(([key,value])=>
  (key==='steps'&&Number.isInteger(value)&&value>=0&&value<=100000)||(key==='restingHR'&&Number.isInteger(value)&&value>=25&&value<=220));
 // Lunch and dinner swaps pick from the cooked meals in this and the earlier menus.
-const mainChoices=[...new Set([...menus.flatMap(menu=>[...menu.sets.flatMap(set=>set.slice(1)),...menu.previousSets.flatMap(set=>[set[1],set[3]])]),...swapOnlyMains])];
+const mainChoices=[...new Set([...menus.flatMap(menu=>menu.sets.flatMap(set=>set.slice(1))),...earlierMenus.flatMap(menu=>[...menu.sets.flatMap(set=>set.slice(1)),...menu.previousSets.flatMap(set=>[set[1],set[3]])]),...swapOnlyMains])];
 const validMain=id=>typeof id==='string'&&mainChoices.includes(id);
 const pullUpTypes={
  machine:{label:'Machine',steps:['Kneel or stand on the assistance pad and set the weight. More weight means more help.','Pull your elbows down toward your ribs until your chin clears the bar.','Lower all the way to straight arms. Enter the assistance as the load.']},
@@ -112,6 +112,7 @@ const recordChecks={
  'ff-labels':value=>everyEntry(value,(food,fields)=>labelFoods.includes(food)&&
   everyEntry(fields,(field,number)=>['1','2','3'].includes(field)&&nonnegative(number))),
  'ff-ready-breakfasts':value=>everyEntry(value,(slot,id)=>/^[0-3]:[0-6]$/.test(slot)&&validBreakfast(id)),
+ 'ff-breakfasts-2':value=>everyEntry(value,(slot,id)=>/^[0-3]:[0-6]$/.test(slot)&&validBreakfast(id)),
  'ff-groceries':value=>everyEntry(value,(week,items)=>/^([0-3]|month)$/.test(week)&&
   everyEntry(items,(food,checked)=>Object.hasOwn(foods,food)&&typeof checked==='boolean')),
  'ff-log':value=>everyEntry(value,(date,entry)=>validDate(date)&&everyEntry(entry,validCalendarField)),
@@ -125,6 +126,7 @@ const recordChecks={
  'ff-lift-swaps':value=>everyEntry(value,(date,swaps)=>validDate(date)&&
   everyEntry(swaps,(from,to)=>Object.hasOwn(lifts,from)&&swapOptions(from).includes(to))),
  'ff-meal-swaps':value=>everyEntry(value,(slot,id)=>/^[0-3]:[0-6]:[13]$/.test(slot)&&validMain(id)),
+ 'ff-meal-swaps-2':value=>everyEntry(value,(slot,id)=>/^[0-3]:[0-6]:[13]$/.test(slot)&&validMain(id)),
  'ff-trim':value=>value==='auto'||value==='off',
  'ff-backup-at':validDate,
  'ff-pantry':value=>everyEntry(value,(food,have)=>Object.hasOwn(foods,food)&&have===true),
@@ -185,8 +187,12 @@ function updateProfile(){
 const savedAnchor=read('ff-anchor',null);
 const anchor=savedAnchor??dateKey(mondayOf(dateFrom(today)));
 if(!savedAnchor)save('ff-anchor',anchor);
+// From menuChange every device follows the same four-week rotation, with week 1 in the week of menuChange.
+const earlierEra=key=>key<menuChange;
+const menusFor=earlier=>earlier?earlierMenus:menus;
+const currentMenus=()=>menusFor(earlierEra(today));
 function weekOf(date){
- const a=dateFrom(anchor);
+ const a=dateFrom(earlierEra(dateKey(date))?anchor:menuChange);
  const diff=(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/86400000;
  return (Math.floor(diff/7)%4+4)%4;
 }
@@ -217,7 +223,9 @@ function programWeek(date){
 }
 const scheduleFor=date=>dateKey(date)<scheduleChange?previousTraining:training;
 const workoutForDate=date=>scheduleFor(date)[tuesdayStarts.includes(dateKey(date))?0:dayOf(date)];
-let breakfastSwaps=read('ff-ready-breakfasts',{});
+// Swaps are saved per menu era, so earlier swaps keep describing earlier days and do not replace the new menus.
+const swapStores={true:['ff-ready-breakfasts','ff-meal-swaps'],false:['ff-breakfasts-2','ff-meal-swaps-2']};
+const swaps={true:{breakfast:read('ff-ready-breakfasts',{}),main:read('ff-meal-swaps',{})},false:{breakfast:read('ff-breakfasts-2',{}),main:read('ff-meal-swaps-2',{})}};
 let workoutSets=read('ff-workout-sets',{});
 const breakfastRecipes=Object.values(recipes).filter(recipe=>validBreakfast(recipe.id));
 let restEnd=0, restTotal=1, restInterval, chimeContext;
@@ -232,7 +240,6 @@ let equipment=read('ff-equipment',{});
 let equipmentLb=read('ff-equipment-lb',{});
 let loadUnit=read('ff-load-unit','kg');
 let liftSwaps=read('ff-lift-swaps',{});
-let mealSwaps=read('ff-meal-swaps',{});
 let trimMode=read('ff-trim','auto');
 let backupAt=read('ff-backup-at',null);
 let pantry=read('ff-pantry',{});
@@ -241,10 +248,10 @@ let mealView='cards', carouselAt=null, activeTrim=false, cooking=false, cookTick
 let focusSession=null, wakeLock=null;
 const flipped=new Set();
 const mealSwapKey=(w,d,slot)=>w+':'+d+':'+slot;
-function idsFor(w,d){
- const [breakfast,lunch,dinner]=menus[w].sets[cycle[d]];
- const swap=breakfastSwaps[swapKey(w,d)];
- const main=(slot,id)=>{const choice=mealSwaps[mealSwapKey(w,d,slot)];return validMain(choice)?choice:id};
+function idsFor(w,d,earlier=earlierEra(today)){
+ const [breakfast,lunch,dinner]=menusFor(earlier)[w].sets[cycle[d]];
+ const swap=swaps[earlier].breakfast[swapKey(w,d)];
+ const main=(slot,id)=>{const choice=swaps[earlier].main[mealSwapKey(w,d,slot)];return validMain(choice)?choice:id};
  return [validBreakfast(swap)?swap:breakfast,main(1,lunch),main(3,dinner)];
 }
 const sums=ids=>[0,1,2].map(i=>ids.reduce((sum,id)=>sum+recipes[id].nutrition[i],0));
@@ -258,8 +265,8 @@ const trims=(id,trim)=>Boolean(trim)&&!recipes[id].ready&&!recipes[id].breakfast
 const mealItems=(id,trim)=>trims(id,trim)?trimmedItems(id):recipes[id].items;
 const mealNutrition=(id,trim)=>trims(id,trim)?nutritionOf(trimmedItems(id)):recipes[id].nutrition;
 const menuSums=(ids,trim)=>[0,1,2].map(i=>ids.reduce((sum,id)=>sum+mealNutrition(id,trim)[i],0));
-function dayMenu(w,d,target=calorieTarget()?.target){
- const ids=idsFor(w,d), extras=addOnIds(), base=sums(ids.concat(extras));
+function dayMenu(w,d,target=calorieTarget()?.target,earlier=earlierEra(today)){
+ const ids=idsFor(w,d,earlier), extras=addOnIds(), base=sums(ids.concat(extras));
  const menu={ids,extras,trim:false,swapped:null,base,totals:base,changes:[],target:target??null};
  if(trimMode!=='auto'||!target||base[0]-target<=trimLimit)return menu;
  menu.trim=true;
@@ -276,8 +283,8 @@ function dayMenu(w,d,target=calorieTarget()?.target){
 function dayPlan(key){
  const date=dateFrom(key), w=weekOf(date), d=dayOf(date), current=log[key]||{};
  const previousPlan=Boolean(log[key]&&!current.scheduleVersion);
- const menu=previousPlan?null:dayMenu(w,d);
- const ids=previousPlan?menus[w].previousSets[cycle[d]].slice():menu.ids.slice();
+ const menu=previousPlan?null:dayMenu(w,d,undefined,earlierEra(key));
+ const ids=previousPlan?earlierMenus[w].previousSets[cycle[d]].slice():menu.ids.slice();
  if(!previousPlan&&current[0]&&validBreakfast(current.breakfastId))ids[0]=current.breakfastId;
  return {ids,mealSlots:previousPlan?[0,1,2,3]:plannedSlots,previousPlan,w,d,trim:Boolean(menu?.trim)};
 }
@@ -437,7 +444,7 @@ function segments(group){
 const opened=new Map();
 const openAttr=(id,fallback=false)=>(opened.get(id)??fallback)?' open':'';
 const fold=(id,title,body,extra='')=>'<details class="fold" id="'+id+'"'+openAttr(id)+'><summary>'+title+extra+'</summary><div class="fold-body">'+body+'</div></details>';
-const weekButtons=()=>'<div class="weeks" aria-label="Menu week">'+menus.map((m,i)=>'<button class="week" data-week="'+i+'" aria-pressed="'+(week===i)+'">Week '+(i+1)+'</button>').join('')+'</div>';
+const weekButtons=()=>'<div class="weeks" aria-label="Menu week">'+currentMenus().map((m,i)=>'<button class="week" data-week="'+i+'" aria-pressed="'+(week===i)+'">Week '+(i+1)+'</button>').join('')+'</div>';
 const dayButtons=(attribute,current)=>'<div class="days" aria-label="Day of week">'+days.map((d,i)=>'<button class="day" data-'+attribute+'="'+i+'" aria-pressed="'+(i===current)+'">'+d+'</button>').join('')+'</div>';
 const photoOf=id=>typeof mealPhotos==='object'&&Object.hasOwn(mealPhotos,id)?mealPhotos[id]:null;
 function mealArt(id,size='card'){
@@ -521,7 +528,7 @@ function plan(){
  const start=carouselAt?.key===viewKey?Math.min(carouselAt.index,meals.length-1):isToday?Math.max(0,meals.findIndex(meal=>meal.slot===currentMealSlot())):0;
  return head('Meals',segments('plan'))+
  '<section id="weekly"><div class="picker">'+weekButtons()+dayButtons('day',day)+'</div>'+
- '<p class="secondary menu-line">'+menus[week].name+(lean?' · lean-out portions':'')+(menu.extras.length?' · with add-on':'')+(menu.trim?' · trimmed to target':'')+'</p>'+
+ '<p class="secondary menu-line">'+currentMenus()[week].name+(lean?' · lean-out portions':'')+(menu.extras.length?' · with add-on':'')+(menu.trim?' · trimmed to target':'')+'</p>'+
  targetCard(menu,goal)+
  '<div class="view-head"><h2>'+(isToday?'Today’s meals':dayNames[day]+'’s meals')+'</h2>'+viewToggle()+'</div>'+
  (mealView==='cards'?mealCarousel(meals,menu.trim,start):'<div class="meal-grid daily-meals">'+meals.map(meal=>card(meal.id,meal.label==='Add-on'?'Daily add-on':meal.label,menu.trim)).join('')+'</div>')+
@@ -533,15 +540,15 @@ function optionRow(id,attrs,pressed,tag){
  return '<button type="button" class="option" '+attrs+' aria-pressed="'+pressed+'"><span class="meal-thumb">'+mealArt(id,'thumb')+'</span><span><strong>'+r.name+'</strong><small>'+kcal+' kcal · '+protein+' g protein'+(tag?' · '+tag:'')+'</small></span></button>';
 }
 function mealSwapSheet(slot){
- const index=slot===1?1:2, current=idsFor(week,day)[index], planned=menus[week].sets[cycle[day]][index];
- const thisWeek=new Set(menus[week].sets.flatMap(set=>set.slice(1)));
+ const index=slot===1?1:2, current=idsFor(week,day)[index], planned=currentMenus()[week].sets[cycle[day]][index];
+ const thisWeek=new Set(currentMenus()[week].sets.flatMap(set=>set.slice(1)));
  const choices=mainChoices.slice().sort((a,b)=>(b===planned)-(a===planned)||thisWeek.has(b)-thisWeek.has(a)||recipes[b].nutrition[1]-recipes[a].nutrition[1]);
  return '<h2 id="sheet-title">Swap '+slots[slot].toLowerCase()+'</h2><p class="secondary">'+days[day]+', week '+(week+1)+'. Totals and groceries update to match.</p><div class="option-list">'+
   choices.map(id=>optionRow(id,'data-choose-meal="'+id+'" data-slot="'+slot+'"',id===current,id===planned?'On the menu':thisWeek.has(id)?'This menu week':'')).join('')+'</div>';
 }
 function breakfastSheet(){
  const current=idsFor(week,day)[0];
- return '<h2 id="sheet-title">Swap breakfast</h2><p class="secondary">Breakfasts for '+days[day]+'. Dal chillas take about 25 minutes plus soaking.</p><div class="option-list">'+
+ return '<h2 id="sheet-title">Swap breakfast</h2><p class="secondary">Breakfasts for '+days[day]+'. Dal chillas take about 25 minutes plus soaking. Thepla, handvo and khaman keep 2–3 days, so cook a batch.</p><div class="option-list">'+
   breakfastRecipes.map(r=>optionRow(r.id,'data-choose-breakfast="'+r.id+'"',r.id===current,r.ready?'Ready to eat':'Cooked')).join('')+'</div>';
 }
 function library(){
@@ -552,11 +559,11 @@ function results(){
  document.querySelector('#recipe-results').innerHTML=found.length?found.map(r=>card(r.id)).join(''):'<p>No recipes match your search.</p>';
 }
 const aisles=[
- ['Produce',['onion','tomato','cucumber','spinach','pepper','carrot','cabbage','peas','mango','apple','banana','lemon','ginger','garlic','chilli','mint','cilantro']],
+ ['Produce',['onion','tomato','cucumber','spinach','pepper','carrot','cabbage','peas','mango','apple','banana','lemon','ginger','garlic','chilli','mint','cilantro','methi','lauki','eggplant','okra','papdi','sweetpotato']],
  ['Dairy and tofu',['dahi','milk','paneer','tofu']],
- ['Beans, grains and flour',['chana','rajma','lobia','masoor','mixdal','moong','masoordal','toor','edamame','quinoa','rice','oats','atta','besan','ragi']],
+ ['Beans, grains and flour',['chana','rajma','lobia','masoor','mixdal','moong','masoordal','toor','edamame','quinoa','rice','oats','atta','besan','ragi','mag','bajra']],
  ['Nuts and seeds',['almond','walnut','cashew','peanut','pumpkin','sesame','dryedamame']],
- ['Spices and pantry',['oil','cumin','turmeric','paprika','coriander','garam','tamarind','cinnamon','cardamom','cocoa','mustard']]
+ ['Spices and pantry',['oil','cumin','turmeric','paprika','coriander','garam','tamarind','cinnamon','cardamom','cocoa','mustard','jaggery','eno']]
 ];
 const aisleOf=key=>(aisles.find(([,keys])=>keys.includes(key))||aisles[aisles.length-1])[0];
 const dryNote=(key,g)=>dryGrams(key,g)?' (about '+dryGrams(key,g)+' g '+dryFoods[key][1]+')':'';
@@ -564,7 +571,7 @@ const groceryLabel=(key,g)=>foods[key][0]+' · '+g+' g'+(dryGrams(key,g)?' (buy 
 // The month list keeps its own ticks, so ticking it does not tick a week's list.
 const groceryKey=()=>prepDays===28?'month':week;
 const periodText=count=>count===28?'month, all 4 menu weeks':count===7?'full week':'Mon–Wed';
-const listName=()=>prepDays===28?'Month':menus[week].name;
+const listName=()=>prepDays===28?'Month':currentMenus()[week].name;
 function groceryList(){
  const totals=groceryTotals(week,prepDays);
  const items=Object.entries(totals).sort((a,b)=>foods[a[0]][0].localeCompare(foods[b[0]][0]));
@@ -587,7 +594,7 @@ function prep(){
  return head('Meals',segments('plan'))+
  '<div class="picker">'+(count===28?'':weekButtons())+'<div class="inline-select"><label for="prep-days">List for</label><select id="prep-days"><option value="3" '+(count===3?'selected':'')+'>Mon–Wed</option><option value="7" '+(count===7?'selected':'')+'>Week</option><option value="28" '+(count===28?'selected':'')+'>Month</option></select></div></div>'+
  '<section class="card grocery-card"><div class="card-head"><h2>Shopping list</h2><span class="fine" data-grocery-count>'+groceryCount(toBuy.filter(([key])=>checked[key]).length,toBuy.length)+'</span></div>'+
- '<p class="secondary">'+(count===28?'All 4 menu weeks, 28 days':menus[week].name+' · '+periodText(count))+' · one person · follows your swaps'+(trimmedDays?' and '+trimmedDays+' trimmed day'+(trimmedDays===1?'':'s'):'')+'</p>'+
+ '<p class="secondary">'+(count===28?'All 4 menu weeks, 28 days':currentMenus()[week].name+' · '+periodText(count))+' · one person · follows your swaps'+(trimmedDays?' and '+trimmedDays+' trimmed day'+(trimmedDays===1?'':'s'):'')+'</p>'+
  '<div class="actions"><button type="button" class="button" data-share-list>'+svg('share')+'Share list</button></div><p class="fine" id="list-status" role="status"></p>'+
  aisles.map(([name])=>{const list=toBuy.filter(([key])=>aisleOf(key)===name);return list.length?'<h3 class="aisle">'+name+'</h3><ul class="checklist">'+list.map(row).join('')+'</ul>':''}).join('')+
  (home.length?'<details class="at-home-list"><summary>At home · '+home.length+' item'+(home.length===1?'':'s')+'</summary><ul class="checklist">'+home.map(row).join('')+'</ul></details>':'')+'</section>'+
@@ -1081,7 +1088,7 @@ function tracker(){
  return head('Progress',segments('progress'))+
  '<div class="tracker-layout"><section class="panel"><div class="section-title"><h2>'+fmt.format(month)+'</h2><div class="actions"><button class="button" data-month="-1" aria-label="Previous month">‹</button><button class="button" data-today>Today</button><button class="button" data-month="1" aria-label="Next month">›</button></div></div><div class="calendar">'+cells+'</div>'+
  '<p class="fine cal-legend"><span class="month-summary">'+monthDone+' done · '+monthMissed+' missed</span><span aria-hidden="true"><i class="red"></i>Missed</span><span aria-hidden="true"><i class="calorie-mark"></i>Calories</span><span aria-hidden="true"><i class="checkin-mark"></i>Check-in</span></p></section>'+
- '<section class="panel"><h2>'+dayDate.format(date)+'</h2><p class="secondary">Week '+(w+1)+' · '+menus[w].name+'</p><div class="tracker-items">'+tasks.map(([i,slot,title])=>'<div class="tracker-item"><div><small class="secondary">'+slot+'</small><strong>'+title+'</strong></div><div class="actions"><button class="status" data-task="'+i+'" data-status="done" aria-label="Mark '+slot.toLowerCase()+' done" aria-pressed="'+(current[i]==='done')+'">Done</button><button class="status" data-task="'+i+'" data-status="missed" aria-label="Mark '+slot.toLowerCase()+' missed" aria-pressed="'+(current[i]==='missed')+'">Missed</button></div></div>').join('')+'</div>'+
+ '<section class="panel"><h2>'+dayDate.format(date)+'</h2><p class="secondary">Week '+(w+1)+' · '+menusFor(earlierEra(selectedDate))[w].name+'</p><div class="tracker-items">'+tasks.map(([i,slot,title])=>'<div class="tracker-item"><div><small class="secondary">'+slot+'</small><strong>'+title+'</strong></div><div class="actions"><button class="status" data-task="'+i+'" data-status="done" aria-label="Mark '+slot.toLowerCase()+' done" aria-pressed="'+(current[i]==='done')+'">Done</button><button class="status" data-task="'+i+'" data-status="missed" aria-label="Mark '+slot.toLowerCase()+' missed" aria-pressed="'+(current[i]==='missed')+'">Missed</button></div></div>').join('')+'</div>'+
  '<div class="actions day-actions"><button class="button" data-open-workout="'+selectedDate+'">View workout</button><button class="button" data-calorie-panel>Log calories</button></div></section></div>'+extrasCard(selectedDate)+caloriePanel(planned)+
  fold('day-checkin','Check-in','<div>'+checkinForm(selectedDate)+'</div>','<small>'+checkinSummary(selectedDate)+'</small>');
 }
@@ -1272,7 +1279,7 @@ function latestHealth(field){
 function summary(){
  const date=dateFrom(today), part=partOfDay(new Date().getHours()), week12=programWeek(date);
  const {ids,mealSlots,previousPlan,trim}=dayPlan(today), entry=log[today]||{}, workout=workoutForDate(date);
- const sub=[menus[weekOf(date)].name,week12>=1?'Program week '+week12:null,bodyGoal==='lean'?'Lean out':null].filter(Boolean).join(' · ');
+ const sub=[currentMenus()[weekOf(date)].name,week12>=1?'Program week '+week12:null,bodyGoal==='lean'?'Lean out':null].filter(Boolean).join(' · ');
  const trend=weightTrend(), bp=latest('systolic'), streakDays=streak(), heart=latestHealth('restingHR'), steps=healthLog[today]?.steps;
  const yesterday=dateKey(offset(date,-1));
  const relative=key=>key===today?'today':key===yesterday?'yesterday':shortDate.format(dateFrom(key));
@@ -1292,7 +1299,8 @@ function summary(){
   tile('heart','heart','Resting heart rate',heart?heart.value+' bpm':'—',heart?relative(heart.date):'Paste from Health','data-paste-health')
  ];
  return '<header class="today-head"><div><p class="eyebrow">'+dayDate.format(date)+'</p><h1>'+greetings[part]+'</h1><p class="today-sub">'+sub+'</p></div>'+avatar()+'</header>'+
-  (programStart?'':'<div class="start-row"><button type="button" class="button primary start-program" data-restart-program>Start week 1 today</button><p id="program-status" role="status"></p></div>')+
+  (programStart?(programStart>today?'<section class="card day-off" aria-labelledby="day-off-title"><h2 id="day-off-title">Day off</h2><p class="secondary">Week 1 starts '+longDate.format(dateFrom(programStart))+'. Rest today: no targets to hit. Eat simply, take a walk and get to bed early.</p></section>':''):
+   '<div class="start-row"><button type="button" class="button primary start-program" data-restart-program="today">Start week 1 today</button><button type="button" class="button" data-restart-program="tomorrow">Start tomorrow</button><p id="program-status" role="status"></p></div>')+
   '<div class="today-bento"><div class="bento-stack"><section class="card rings-card" aria-labelledby="rings-title"><h2 id="rings-title" class="visually-hidden">Today’s progress</h2>'+rings(data)+
   '<ul class="ring-legend">'+data.map(ring=>'<li class="ring-'+ring.key+'"><span>'+ring.label+'</span><strong>'+ring.text+'</strong></li>').join('')+'</ul></section>'+
   weekStrip()+'</div>'+
@@ -1568,7 +1576,7 @@ function claudeSummary(count){
  const keys=rangeKeys(count), date=dateFrom(today), week12=programWeek(date), when=key=>shortDate.format(dateFrom(key));
  const lines=['Pulse & Plates summary, '+when(keys[0])+' to '+when(today)+' ('+count+' days)','',
   'Please review these records against my meal and training plan and suggest what to adjust. Keep these personal details out of the public app repository.',''];
- const plan=['meal week '+(weekOf(date)+1)+' of 4 ('+menus[weekOf(date)].name+')',week12>=1?'program week '+week12:null,'goal: '+goals[bodyGoal].toLowerCase(),'daily add-on: '+addOnLabels[addOn].toLowerCase(),
+ const plan=['meal week '+(weekOf(date)+1)+' of 4 ('+currentMenus()[weekOf(date)].name+')',week12>=1?'program week '+week12:null,'goal: '+goals[bodyGoal].toLowerCase(),'daily add-on: '+addOnLabels[addOn].toLowerCase(),
   profile.weight&&'profile weight '+profile.weight+' kg',profile.height&&'height '+profile.height+' cm'].filter(Boolean);
  lines.push('Plan: '+plan.join(', ')+'.','','Body');
  const weights=readings('weight',count), trend=weightTrend();
@@ -1676,7 +1684,7 @@ function settings(){
  '<p class="secondary" data-goal-text>'+(bodyGoal==='lean'?'Lose about 0.5 kg a week with lean-out portions, the protein dahi bowl and about 1.9 g of protein per kg.':'Hold your weight within about 1 kg with full portions and about 1.6 g of protein per kg.')+'</p><p id="goal-status" class="fine" role="status"></p>'+
  '<div class="inline-select"><label for="trim-select">Auto trim</label><select id="trim-select"><option value="auto"'+(trimMode==='auto'?' selected':'')+'>On</option><option value="off"'+(trimMode==='off'?' selected':'')+'>Off</option></select></div>'+
  '<p class="fine">When a day’s plan is more than '+trimLimit+' kcal over your target, halve grain and oil at lunch and dinner, then swap the almond dahi for roasted edamame dahi.</p>'+
- '<p class="secondary">'+(programStart?'Started '+longDate.format(dateFrom(programStart))+(programWeek(dateFrom(today))>=1?' · week '+programWeek(dateFrom(today)):'')+'. Review your progress every 12 weeks.':'Start on the day you begin lifting.')+'</p><button class="button" type="button" data-restart-program>'+(programStart?'Restart at week 1 today':'Start week 1 today')+'</button><p id="program-status" class="fine" role="status"></p>'+
+ '<p class="secondary">'+(programStart?(programStart>today?'Week 1 starts ':'Started ')+longDate.format(dateFrom(programStart))+(programWeek(dateFrom(today))>=1?' · week '+programWeek(dateFrom(today)):'')+'. Review your progress every 12 weeks.':'Start on the day you begin lifting.')+'</p><div class="actions"><button class="button" type="button" data-restart-program="today">'+(programStart?'Restart at week 1 today':'Start week 1 today')+'</button><button class="button" type="button" data-restart-program="tomorrow">'+(programStart?'Restart tomorrow':'Start tomorrow')+'</button></div><p id="program-status" class="fine" role="status"></p>'+
  '<div class="inline-select"><label for="three-sets-select">Full sets start</label><select id="three-sets-select">'+[2,3].map(n=>'<option value="'+n+'"'+(threeSetsWeek===n?' selected':'')+'>Week '+n+'</option>').join('')+'</select></div>'+
  '<p class="fine">Choose week 2 only if week 1 felt easy: clean form, 3–4 reps left, soreness gone within 48 hours and normal blood pressure.</p><p id="three-sets-status" class="fine" role="status"></p></section>'+
  '<section class="panel"><h2>Weights and steps</h2>'+
@@ -1872,7 +1880,7 @@ function recordStatus(date,task,status){
  if(Number(task)===0&&entry.scheduleVersion){
   if(status){
    const selected=dateFrom(date);
-   entry.breakfastId=dayMenu(weekOf(selected),dayOf(selected)).ids[0];
+   entry.breakfastId=dayMenu(weekOf(selected),dayOf(selected),undefined,earlierEra(date)).ids[0];
   }else delete entry.breakfastId;
  }
  const next={...log};
@@ -1975,6 +1983,7 @@ function openWorkout(date){
  gymMonday=mondayOf(date);
  location.hash='gym';
 }
+// Week 1 can start today or tomorrow. Records before the start stay in the calendar but do not count toward the program.
 function startProgram(start=dateKey(new Date())){
  const date=dateFrom(start), monday=dateKey(mondayOf(date));
  const moveUpper=dayOf(date)===1&&log[monday]?.[workoutSlot]!=='done'&&!setCount(monday);
@@ -1985,9 +1994,9 @@ function startProgram(start=dateKey(new Date())){
  }
  programStart=start;
  tuesdayStarts=starts;
- refreshToday(start);
- if(route()!=='settings'){openWorkout(date);return}
- render(false,'[data-restart-program]');
+ refreshToday(dateKey(new Date()));
+ if(route()!=='settings'&&start<=today){openWorkout(date);return}
+ render(false,'[data-restart-program="'+(start>today?'tomorrow':'today')+'"]');
  document.querySelector('#program-status').textContent='Week 1 starts '+longDate.format(date)+'.';
 }
 dialog.setAttribute('aria-labelledby','recipe-title');
@@ -2234,15 +2243,15 @@ document.addEventListener('click',e=>{
  if(ds.swapMeal){openSheet(mealSwapSheet(Number(ds.swapMeal)),button);return}
  if('swapBreakfast'in ds){openSheet(breakfastSheet(),button);return}
  if(ds.chooseMeal&&validMain(ds.chooseMeal)&&['1','3'].includes(ds.slot)){
-  const slot=Number(ds.slot), planned=menus[week].sets[cycle[day]][slot===1?1:2], next={...mealSwaps};
+  const era=earlierEra(today), slot=Number(ds.slot), planned=currentMenus()[week].sets[cycle[day]][slot===1?1:2], next={...swaps[era].main};
   if(ds.chooseMeal===planned)delete next[mealSwapKey(week,day,slot)];else next[mealSwapKey(week,day,slot)]=ds.chooseMeal;
-  if(saveChoice('ff-meal-swaps',next,'Your browser could not save this meal swap.'))mealSwaps=next;
+  if(saveChoice(swapStores[era][1],next,'Your browser could not save this meal swap.'))swaps[era].main=next;
   closeSheet();render(false);
   return;
  }
  if(ds.chooseBreakfast&&validBreakfast(ds.chooseBreakfast)){
-  const next={...breakfastSwaps,[swapKey(week,day)]:ds.chooseBreakfast};
-  if(saveChoice('ff-ready-breakfasts',next,'Your browser could not save this meal swap.'))breakfastSwaps=next;
+  const era=earlierEra(today), next={...swaps[era].breakfast,[swapKey(week,day)]:ds.chooseBreakfast};
+  if(saveChoice(swapStores[era][0],next,'Your browser could not save this meal swap.'))swaps[era].breakfast=next;
   closeSheet();render(false);
   return;
  }
@@ -2388,7 +2397,7 @@ document.addEventListener('click',e=>{
   document.querySelector('#label-status').textContent='Generic values restored.';
   return;
  }
- if('restartProgram'in ds){startProgram();return}
+ if('restartProgram'in ds){startProgram(ds.restartProgram==='tomorrow'?dateKey(offset(new Date(),1)):dateKey(new Date()));return}
  if('addRest'in ds){
   const now=Date.now();
   restEnd=Math.max(restEnd,now)+15000;

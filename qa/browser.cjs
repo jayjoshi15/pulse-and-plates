@@ -23,7 +23,14 @@ function serve(){
 }
 
 async function open(browser,options){
- return browser.newPage({locale:'en-US',serviceWorkers:'block',...options});
+ const page=await browser.newPage({locale:'en-US',serviceWorkers:'block',...options});
+ // Shift the date to the first menu era, with time still running, so the walkthrough sees the same plan every run.
+ await page.addInitScript(()=>{
+  const Real=Date, shift=new Real(2026,11,9,8,30).getTime()-Real.now();
+  class Shifted extends Real{constructor(...args){super(...(args.length?args:[Real.now()+shift]))}static now(){return Real.now()+shift}}
+  window.Date=Shifted;
+ });
+ return page;
 }
 
 async function load(page,hash='#plan',stored={}){
