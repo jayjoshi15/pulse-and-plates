@@ -324,6 +324,78 @@ async function walkThrough(page){
  return {workoutDate,stored};
 }
 
+// My menu: plan a whole menu week, keep focus on the row you changed, and repeat or reset the week.
+async function menuFlow(browser){
+ const page=await open(browser,{viewport:{width:320,height:700}});
+ page.setDefaultTimeout(7000);
+ const errors=await load(page,'#plan');
+ await page.locator('.segments').getByRole('link',{name:'My menu',exact:true}).click();
+ await page.getByRole('heading',{name:'This menu week'}).waitFor();
+ assert.equal(await page.locator('#tabbar a[aria-current]').innerText(),'Meals');
+ assert.equal(await page.locator('.planner-day').count(),7);
+ assert.equal(await page.locator('.planner-row').count(),21);
+ assert.match(await page.locator('.menu-line').innerText(),/Dec 7\s*–\s*13, this week/);
+ assert.equal(await fits(page),true);
+ // Pick Wednesday's dinner from its row.
+ const row=page.locator('[data-swap-meal="3"][data-w="0"][data-d="2"]');
+ const planned=await row.locator('strong').innerText();
+ await row.click();
+ const sheet=page.getByRole('dialog',{name:'Choose dinner'});
+ await sheet.waitFor();
+ assert.match(await sheet.locator('.secondary').first().innerText(),/^Wed, menu week 1\./);
+ const pick=sheet.locator('[data-choose-meal][aria-pressed="false"]').nth(1);
+ const picked=await pick.locator('strong').innerText();
+ await pick.click();
+ await sheet.waitFor({state:'hidden'});
+ assert.equal(await row.locator('strong').innerText(),picked);
+ assert.match(await row.locator('.kicker').innerText(),/dinner · your pick/i);
+ assert.equal(await page.evaluate(()=>{const a=document.activeElement;return [a.dataset.swapMeal,a.dataset.w,a.dataset.d].join()}),'3,0,2');
+ assert.equal(await page.locator('.planner-summary .badge').innerText(),'1 of 21 your picks');
+ // The Plan view and Groceries follow the pick.
+ await page.locator('.segments').getByRole('link',{name:'Plan',exact:true}).click();
+ await page.getByRole('button',{name:'Wed',exact:true}).click();
+ assert.match(await page.locator('.carousel').innerText(),new RegExp(picked.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
+ await page.locator('.segments').getByRole('link',{name:'My menu',exact:true}).click();
+ // Same breakfast every day.
+ await page.getByRole('button',{name:'Same breakfast every day'}).click();
+ const breakfastSheet=page.getByRole('dialog',{name:'Breakfast every day'});
+ await breakfastSheet.waitFor();
+ const breakfast=breakfastSheet.locator('[data-choose-breakfast]').last();
+ const breakfastName=await breakfast.locator('strong').innerText();
+ await breakfast.click();
+ await breakfastSheet.waitFor({state:'hidden'});
+ assert.deepEqual(await page.locator('[data-swap-breakfast] strong').allInnerTexts(),Array(7).fill(breakfastName));
+ await page.waitForFunction(()=>document.activeElement?.matches('[data-week-breakfast]'));
+ // Repeat every week asks first, then copies week 1 into weeks 2–4.
+ let question='';
+ page.once('dialog',dialog=>{question=dialog.message();dialog.dismiss()});
+ await page.getByRole('button',{name:'Repeat every week'}).click();
+ assert.match(question,/^Use the meals from menu week 1 in weeks 2, 3 and 4 too\?/);
+ assert.equal(await page.locator('#menu-status').innerText(),'');
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Repeat every week'}).click();
+ assert.equal(await page.locator('#menu-status').innerText(),'Weeks 2, 3 and 4 now have the same meals as week 1.');
+ await page.getByRole('button',{name:'Week 3',exact:true}).click();
+ assert.equal(await page.locator('[data-swap-meal="3"][data-w="2"][data-d="2"] strong').innerText(),picked);
+ assert.deepEqual(await page.locator('[data-swap-breakfast] strong').allInnerTexts(),Array(7).fill(breakfastName));
+ // Back to the menu clears week 3 only.
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Back to the menu'}).click();
+ assert.equal(await page.locator('#menu-status').innerText(),'Menu week 3 is back to the menu.');
+ assert.equal(await page.locator('.planner-summary .badge').innerText(),'All from the menu');
+ assert.equal(await page.getByRole('button',{name:'Back to the menu'}).count(),0);
+ await page.getByRole('button',{name:'Week 1',exact:true}).click();
+ assert.equal(await row.locator('strong').innerText(),picked);
+ assert.notEqual(picked,planned);
+ // Shopping list opens Groceries for the week.
+ await page.getByRole('button',{name:'Shopping list'}).click();
+ await page.getByRole('heading',{name:'Shopping list',exact:true}).waitFor();
+ assert.equal(await page.locator('#prep-days').inputValue(),'7');
+ assert.equal(await fits(page),true);
+ assert.deepEqual(errors,[]);
+ await page.close();
+}
+
 // Today: rings, task toggles, the check-in, tiles and chart tooltips on a 390 px screen.
 async function todayFlow(browser){
  const page=await open(browser,{viewport:{width:390,height:844}});
@@ -614,10 +686,11 @@ async function main(){
   await menu.waitFor({state:'hidden'});
   assert.equal(await mobile.locator('#tabbar [aria-current]').count(),0);
   assert.equal(await fits(mobile),true);
+  await menuFlow(browser);
   await todayFlow(browser);
   await askFlow(browser);
   await screenshots(browser);
-  console.log('PASS: Chromium Today rings, week strip, task toggles, check-in, Health paste, chart readouts, heatmap, four-tab bar and profile menu, meal cards with photos, flip, breakfast and lunch pickers with filter chips, choosing from Today, step-by-step cook mode with arrow keys and Mark as eaten, list view, add-ons, recipes, groceries with pantry, schedule, live 3D figures and posters, set logging in kg and lb, rest timer, calendar navigation, profile, label values, backup export, Ask Claude share and copy, and 320–1280 px layouts.');
+  console.log('PASS: Chromium Today rings, week strip, task toggles, check-in, Health paste, chart readouts, heatmap, four-tab bar and profile menu, meal cards with photos, flip, breakfast and lunch pickers with filter chips, choosing from Today, the My menu week planner with same breakfast, repeat and reset, step-by-step cook mode with arrow keys and Mark as eaten, list view, add-ons, recipes, groceries with pantry, schedule, live 3D figures and posters, set logging in kg and lb, rest timer, calendar navigation, profile, label values, backup export, Ask Claude share and copy, and 320–1280 px layouts.');
  }finally{
   await browser.close();
   server.close();

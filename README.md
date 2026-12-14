@@ -2,7 +2,7 @@
 
 Pulse & Plates is a vegetarian meal prep and strength training app for people who enjoy Indian food and want a practical weekly routine. Plan your meals, scale recipes, check off groceries, and track what you did each day.
 
-Four tabs keep each screen short: **Today**, **Meals** (Plan, Recipes and Groceries), **Gym** and **Progress** (Trends and Calendar). Supplements, Ask Claude and Settings open from the profile button at the top of every page. The app is dark first, follows your device's light or dark setting, and uses system fonts, so every screen works offline. How-to notes, portion details and longer guides stay folded until you open them.
+Four tabs keep each screen short: **Today**, **Meals** (Plan, My menu, Recipes and Groceries), **Gym** and **Progress** (Trends and Calendar). Supplements, Ask Claude and Settings open from the profile button at the top of every page. The app is dark first, follows your device's light or dark setting, and uses system fonts, so every screen works offline. How-to notes, portion details and longer guides stay folded until you open them.
 
 <p>
   <img src="screenshots/today-dark.png" alt="Today in dark mode with calorie, workout and protein rings, the week strip and today's plan" width="250">
@@ -25,6 +25,7 @@ Four tabs keep each screen short: **Today**, **Meals** (Plan, Recipes and Grocer
 ### Meals
 
 - Swipe through photo cards for each meal. Tap a card to flip it for the ingredients and method. **Choose** opens a sheet of every breakfast, lunch or dinner you can have instead, with filters such as Under 20 min, Paneer, Tofu & edamame, Dal & beans, Gujarati-style and No cooking, and how each changes your protein and calories. Your pick replaces the menu suggestion for that day and repeats when the menu week comes round again. **Cook** opens cook mode. Switch to **List** for a compact view.
+- **My menu** shows a whole menu week on one screen: breakfast, lunch and dinner for each day, with each day's calories and protein. Tap any meal to pick another. **Same breakfast every day** sets one breakfast for the week, **Repeat every week** copies the week into the other three menu weeks, and **Back to the menu** clears your picks. Your picks show on Today, Meals and Groceries. A meal you've ticked off keeps what you ate, even if you change that day's pick later.
 - Compare the day's plan with your calorie target. With **Auto trim** on, a day more than 150 kcal over target halves the quinoa, rice and oil at lunch and dinner. If the day is still over, the almond, walnut & cashew dahi becomes roasted edamame dahi. Each change is listed with the calories it saves.
 - On **Today**, the change button next to lunch, dinner or breakfast opens the same picker, until that meal is ticked off.
 - Cook mode goes one step at a time in large text: get your ingredients ready, then each step with **Back** and **Next**, a swipe or the arrow keys. A step that names minutes offers a timer that keeps running while you move on. **Read aloud** speaks each step, and the screen stays on. At the end, **Mark as eaten** ticks the meal off on Today. Batch-cooked portions show when to eat them by.

@@ -105,8 +105,11 @@ main{margin-left:240px;max-width:1120px;padding:max(28px,env(safe-area-inset-top
 /* iOS segmented controls for views that share a tab and for small choices. */
 .segments,.view-toggle,.segmented,.weeks,.days{display:flex;gap:2px;padding:2px;border-radius:11px;background:var(--fill)}
 .segments{max-width:440px}
+.segments,.weeks{overflow-x:auto;scrollbar-width:none}
+.segments::-webkit-scrollbar,.weeks::-webkit-scrollbar{display:none}
 .segments a,.view-toggle button,.segmented button,.weeks .week,.days .day{flex:1 1 0;min-width:0;min-height:44px;padding:6px 10px;border:0;border-radius:9px;background:transparent;color:var(--ink);text-align:center;text-decoration:none;font-weight:600;font-size:.9rem;white-space:nowrap;transition:background-color .2s,box-shadow .2s}
-.segments a{display:grid;place-items:center}
+.segments a{display:grid;place-items:center;flex:1 0 auto;padding-inline:4px}
+.weeks .week{flex:1 0 auto;padding-inline:4px}
 :is(.segments a[aria-current],.view-toggle button[aria-pressed=true],.segmented button[aria-checked=true],.weeks .week[aria-pressed=true],.days .day[aria-pressed=true]){background:var(--seg-on);box-shadow:0 1px 3px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.05)}
 .weeks{overflow-x:auto;scrollbar-width:none}
 .weeks::-webkit-scrollbar{display:none}
@@ -361,6 +364,29 @@ input[type=checkbox]:checked{border-color:var(--accent);background:var(--accent)
 .option .meal-thumb{width:56px;height:56px;border-radius:12px}
 .option span:not(.meal-thumb){flex:1;min-width:0;display:grid;gap:2px}
 .option small{color:var(--muted);font-size:.82rem}
+.planner-intro{margin:6px 0 14px}
+.planner-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.planner-actions .button{flex:1 1 240px}
+.planner-actions+.fine:empty{display:none}
+.planner-day{padding:14px 14px 12px}
+.planner-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.planner-head h3{margin:0;font-size:1.06rem}
+.planner-head h3 small{margin-left:4px;color:var(--muted);font-size:.85rem;font-weight:500}
+.planner-past{color:var(--muted);font-size:.78rem;font-weight:650}
+.planner-total{margin:2px 0 10px;color:var(--muted);font-size:.85rem}
+.planner-total.low{color:var(--warn)}
+.planner-rows{display:grid;gap:6px}
+.planner-row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:6px 8px 6px 6px;border:0;border-radius:14px;background:var(--fill-2);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.planner-row .meal-thumb{width:52px;height:52px;border-radius:10px}
+.planner-text{flex:1;min-width:0;display:grid;gap:1px}
+.planner-text .kicker{margin:0}
+.planner-text strong{font-size:.95rem;line-height:1.25}
+.planner-text small{color:var(--muted);font-size:.8rem}
+.planner-tag{color:var(--muted)}
+.planner-tag.picked{color:var(--accent)}
+.planner-row>.nav-icon{width:16px;height:16px;color:var(--muted)}
+.planner-row>.nav-icon svg{width:16px;height:16px;stroke-width:2}
+.planner-row.eaten{background:transparent;box-shadow:inset 0 0 0 1px var(--sep);cursor:default}
 .option[aria-pressed=true]{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
 .option[hidden]{display:none}
 .option-change{color:var(--muted);font-size:.8rem;font-style:normal;font-weight:600}

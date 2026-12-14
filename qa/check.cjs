@@ -626,6 +626,85 @@ assert.match(reload.node('#main').innerHTML,/data-date="2028-02-29"/);
  assert.doesNotMatch(content(),/data-read-aloud/);
  assert.equal(cook.run("cookText(recipes["+JSON.stringify(dinner)+"],[])"),'Get ready. You need .');
 }
+// My menu: a whole menu week on one screen. Picks are the same swaps as Choose, so Today and Groceries follow them.
+{
+ const saved=new Map(storage);
+ const m=setup('#menu');
+ m.run("today='2026-12-15';week=weekOf(dateFrom(today));day=dayOf(dateFrom(today));globalThis.confirm=()=>true;render()");
+ const html=()=>m.node('#main').innerHTML;
+ const ids=(w,d)=>JSON.parse(m.run('JSON.stringify(idsFor('+w+','+d+'))'));
+ assert.equal(m.run('route()'),'menu');
+ assert.match(html(),/<a href="#menu" aria-current="page">My menu<\/a>/);
+ assert.match(m.node('#tabbar').innerHTML,/href="#plan" aria-current="page"/);
+ assert.match(html(),/Gujarati-style quick week · Dec 14\s*–\s*20, this week|Gujarati-style quick week · Dec 14–Dec 20, this week/);
+ assert.equal((html().match(/class="card planner-day/g)||[]).length,7);
+ assert.equal((html().match(/class="planner-row" data-swap-/g)||[]).length,21);
+ for(let d=0;d<7;d++)for(const attr of ['data-swap-breakfast','data-swap-meal="1"','data-swap-meal="3"'])assert.ok(html().includes(attr+' data-w="0" data-d="'+d+'"'),attr+' '+d);
+ assert.match(html(),/<h3 id="planner-0">Monday <small>Dec 14<\/small><\/h3><span class="planner-past">Past<\/span>/);
+ assert.match(html(),/<h3 id="planner-1">Tuesday <small>Dec 15<\/small><\/h3><span class="pill">Today<\/span>/);
+ assert.match(html(),/<span class="badge">All from the menu<\/span>/);
+ assert.match(html(),/Average a day: <strong>[\d,]+ kcal<\/strong> · <strong>\d+ g protein<\/strong>/);
+ assert.doesNotMatch(html(),/data-reset-week/);
+ for(const action of ['data-week-breakfast="0"','data-copy-week="0"','data-prep-week'])assert.ok(html().includes(action),action);
+ // Choosing a meal from a row saves the swap, marks it as your pick and puts focus back on that row.
+ m.click({swapMeal:'1',w:'0',d:'2'});
+ assert.match(m.node('#sheet-content').innerHTML,/<h2 id="sheet-title">Choose lunch<\/h2><p class="secondary">Wed, menu week 1\./);
+ m.run("sheetOpener={dataset:{swapMeal:'1',w:'0',d:'2'}}");
+ m.click({chooseMeal:'palak',slot:'1',w:'0',d:'2'});
+ assert.equal(ids(0,2)[1],'palak');
+ assert.match(html(),/<span class="kicker">Lunch · <span class="planner-tag picked">Your pick<\/span><\/span><strong>Garlic palak paneer &amp; quinoa<\/strong>|<span class="kicker">Lunch · <span class="planner-tag picked">Your pick<\/span><\/span><strong>Garlic palak paneer & quinoa<\/strong>/);
+ assert.match(html(),/<span class="badge">1 of 21 your picks<\/span>/);
+ assert.match(html(),/data-reset-week="0">Back to the menu/);
+ // Same breakfast every day covers all seven days, and picking a day's own menu breakfast stores no swap for it.
+ m.click({weekBreakfast:'0'});
+ const weekSheet=m.node('#sheet-content').innerHTML;
+ assert.match(weekSheet,/<h2 id="sheet-title">Breakfast every day<\/h2>/);
+ assert.match(weekSheet,/data-choose-breakfast="bhurji" data-w="0" data-d="0" data-all/);
+ m.click({chooseBreakfast:'bhurji',w:'0',d:'0',all:''});
+ for(let d=0;d<7;d++)assert.equal(ids(0,d)[0],'bhurji',String(d));
+ const planned=JSON.parse(m.run("JSON.stringify(menus[0].sets.map(set=>set[0]))"));
+ const storedBreakfasts=JSON.parse(storage.get('ff-breakfasts-2'));
+ for(let d=0;d<7;d++)assert.equal(storedBreakfasts['0:'+d],planned[[0,0,1,1,2,2,0][d]]==='bhurji'?undefined:'bhurji');
+ m.click({weekBreakfast:'0'});
+ assert.match(m.node('#sheet-content').innerHTML,/data-choose-breakfast="bhurji" data-w="0" data-d="0" data-all data-tags="[a-z ]*" aria-pressed="true"/);
+ // Repeat every week copies week 1 into the others; saying no to the question changes nothing.
+ m.run('globalThis.confirm=()=>false');
+ m.click({copyWeek:'0'});
+ assert.notDeepStrictEqual(ids(2,2),ids(0,2));
+ m.run('globalThis.confirm=()=>true');
+ m.click({copyWeek:'0'});
+ for(const w of [1,2,3])for(let d=0;d<7;d++)assert.deepStrictEqual(ids(w,d),ids(0,d),w+':'+d);
+ assert.match(m.node('#menu-status').textContent??'',/Weeks 2, 3 and 4 now have the same meals as week 1\./);
+ // Back to the menu clears one week's picks only.
+ m.click({resetWeek:'2'});
+ assert.ok(!Object.keys(JSON.parse(storage.get('ff-breakfasts-2'))).some(key=>key.startsWith('2:')));
+ assert.ok(!Object.keys(JSON.parse(storage.get('ff-meal-swaps-2'))).some(key=>key.startsWith('2:')));
+ assert.deepStrictEqual(ids(2,0),JSON.parse(m.run("JSON.stringify(menus[2].sets[0])")));
+ assert.equal(ids(1,2)[1],'palak');
+ for(const bad of ['4','-1','x'])m.click({copyWeek:bad}),m.click({resetWeek:bad}),m.click({weekBreakfast:bad});
+ // A ticked lunch keeps the meal that was eaten, even after a new pick, and its row is locked.
+ m.run("recordStatus(today,1,'done')");
+ const eatenLunch=ids(0,1)[1];
+ assert.equal(m.run("log[today].lunchId"),eatenLunch);
+ m.click({chooseMeal:'tikka',slot:'1',w:'0',d:'1'});
+ assert.equal(ids(0,1)[1],'tikka');
+ assert.equal(JSON.parse(m.run('JSON.stringify(dayPlan(today).ids)'))[1],eatenLunch);
+ m.run("render()");
+ assert.doesNotMatch(html(),/data-swap-meal="1" data-w="0" data-d="1"/);
+ assert.match(html(),/<div class="planner-row eaten">[\s\S]*?Lunch · <span class="planner-tag">Eaten<\/span>/);
+ m.run("recordStatus(today,1,null)");
+ assert.equal(m.run("log[today]?.lunchId"),undefined);
+ assert.equal(JSON.parse(m.run('JSON.stringify(dayPlan(today).ids)'))[1],'tikka');
+ assert.ok(m.run("validCalendarField('lunchId','palak')&&validCalendarField('dinnerId','tikka')"));
+ assert.ok(!m.run("validCalendarField('lunchId','khaman')||validCalendarField('dinnerId','nope')"));
+ assert.ok(m.run("recordChecks['ff-log']({'2026-12-15':{1:'done',lunchId:'palak',scheduleVersion:2}})"));
+ assert.ok(!m.run("recordChecks['ff-log']({'2026-12-15':{1:'done',lunchId:'bhurji',scheduleVersion:2}})"));
+ // Shopping list opens Groceries for the whole menu week.
+ m.click({prepWeek:''});
+ assert.equal(m.run('prepDays'),7);
+ assert.equal(m.run('location.hash'),'#prep');
+ storage.clear();for(const [key,value] of saved)storage.set(key,value);
+}
 const today=setup('#today');
 today.run("today='2026-12-07';selectedDate=today;checkins={};log={};workoutSets={};profile={weight:null,height:null}");
 for(const [entry,valid] of [
@@ -1125,4 +1204,4 @@ resumed.run("today='2026-12-01';selectedDate=today;document.visibilityState='vis
 resumed.listeners.visibilitychange();
 assert.equal(resumed.run('today'),resumed.run('dateKey(new Date())'));
 assert.equal(resumed.run('selectedDate'),resumed.run('today'));
-console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, the lean-out goal, the weekly set volume and schedule change, push-ups and assisted pull-ups, the full-sets start week, ongoing program weeks, workout details, offline assets, legacy logs, the Ask Claude summary, auto trim and grocery scaling, meal and lift swaps, flip cards, credited meal photos, the adaptive calorie target, legs at three sets, light weeks, double progression, warm-ups, personal bests, pull-up types that carry forward, kg and lb loads, the gym plan with Smith press and new swaps, Focus Mode, Health paste, the Today rings, choosing meals, step-by-step cook mode and the four-tab layout with folded guidance.');
+console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, the lean-out goal, the weekly set volume and schedule change, push-ups and assisted pull-ups, the full-sets start week, ongoing program weeks, workout details, offline assets, legacy logs, the Ask Claude summary, auto trim and grocery scaling, meal and lift swaps, flip cards, credited meal photos, the adaptive calorie target, legs at three sets, light weeks, double progression, warm-ups, personal bests, pull-up types that carry forward, kg and lb loads, the gym plan with Smith press and new swaps, Focus Mode, Health paste, the Today rings, choosing meals, the My menu week planner, step-by-step cook mode and the four-tab layout with folded guidance.');

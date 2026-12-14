@@ -30,6 +30,8 @@ const icons={
  play:'<path d="M8 5.5v13l10.5-6.5z"/>',
  speaker:'<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
  swap:'<path d="M7 7h12l-3.5-3.5M17 17H5l3.5 3.5"/>',
+ chevron:'<path d="m9 5 7 7-7 7"/>',
+ repeat:'<path d="M17 2.5 20.5 6 17 9.5"/><path d="M3.5 11V9a3 3 0 0 1 3-3h17M7 21.5 3.5 18 7 14.5"/><path d="M20.5 13v2a3 3 0 0 1-3 3h-14"/>',
  check:'<path d="m5.5 12.5 4.2 4.2L18.5 8"/>',
  share:'<path d="M12 3v12m-4.5-7.5L12 3l4.5 4.5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
  timer:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>',
@@ -43,7 +45,7 @@ const icons={
 // Four tabs. Meals and Progress hold related views behind a segmented control; Supplements, Ask Claude and
 // Settings open from the profile button.
 const tabs={today:'Today',plan:'Meals',gym:'Gym',progress:'Progress'};
-const sections={plan:[['plan','Plan'],['recipes','Recipes'],['prep','Groceries']],progress:[['progress','Trends'],['tracker','Calendar']]};
+const sections={plan:[['plan','Plan'],['menu','My menu'],['recipes','Recipes'],['prep','Groceries']],progress:[['progress','Trends'],['tracker','Calendar']]};
 const extras={supplements:'Supplements',ask:'Ask Claude',settings:'Settings'};
 const parentOf=page=>Object.keys(sections).find(key=>sections[key].some(([sub])=>sub===page))??(Object.hasOwn(extras,page)?'more':page);
 const svg=key=>'<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24">'+icons[key]+'</svg></span>';
@@ -91,6 +93,7 @@ function validSet(set){
 function validCalendarField(field,value){
  if(field==='scheduleVersion')return value===2;
  if(field==='breakfastId')return validBreakfast(value);
+ if(field==='lunchId'||field==='dinnerId')return validMain(value);
  return /^[0-7]$/.test(field)&&(value==='done'||value==='missed');
 }
 const validHealth=entry=>isRecord(entry)&&Object.keys(entry).length>0&&Object.entries(entry).every(([key,value])=>
@@ -294,6 +297,9 @@ function dayPlan(key){
  const menu=previousPlan?null:dayMenu(w,d,undefined,earlierEra(key));
  const ids=previousPlan?earlierMenus[w].previousSets[cycle[d]].slice():menu.ids.slice();
  if(!previousPlan&&current[0]&&validBreakfast(current.breakfastId))ids[0]=current.breakfastId;
+ // A ticked lunch or dinner keeps the meal it was, even after a later pick for that menu day.
+ if(!previousPlan&&current[1]==='done'&&validMain(current.lunchId))ids[1]=current.lunchId;
+ if(!previousPlan&&current[3]==='done'&&validMain(current.dinnerId))ids[2]=current.dinnerId;
  return {ids,mealSlots:previousPlan?[0,1,2,3]:plannedSlots,previousPlan,w,d,trim:Boolean(menu?.trim)};
 }
 function datedAddOns(key,previousPlan){
@@ -587,6 +593,94 @@ function breakfastSheet(w=week,d=day){
 function pickDay(ds){
  const w=Number(ds.w), d=Number(ds.d);
  return Number.isInteger(w)&&w>=0&&w<4&&Number.isInteger(d)&&d>=0&&d<7&&ds.w!==undefined&&ds.d!==undefined?[w,d]:[week,day];
+}
+// My menu: a whole menu week on one screen. Each pick is the same swap Choose makes on a meal card,
+// so Today, Meals and Groceries follow it, and it comes back when this menu week does, every 4 weeks.
+const plannerSlots=[[0,'Breakfast'],[1,'Lunch'],[3,'Dinner']];
+const dateRange=(from,to)=>typeof shortDate.formatRange==='function'?shortDate.formatRange(from,to):shortDate.format(from)+'–'+shortDate.format(to);
+function menuWeekStart(w){
+ const now=dateFrom(today), ahead=(w-weekOf(now)+4)%4;
+ return {monday:offset(mondayOf(now),ahead*7),ahead};
+}
+const weekPicks=w=>days.reduce((count,_,d)=>{const planned=currentMenus()[w].sets[cycle[d]];return count+idsFor(w,d).filter((id,i)=>id!==planned[i]).length},0);
+function plannerRow(w,d,slot,label,id,planned,eaten){
+ const r=recipes[id], [kcal,protein]=r.nutrition;
+ const tag=eaten?' · <span class="planner-tag">Eaten</span>':id===planned?'':' · <span class="planner-tag picked">Your pick</span>';
+ const inner='<span class="meal-thumb">'+mealArt(id,'thumb')+'</span><span class="planner-text"><span class="kicker">'+label+tag+'</span><strong>'+r.name+'</strong><small>'+kcal+' kcal · '+protein+' g protein · '+(r.ready?'no cooking':r.time+' min')+'</small></span>';
+ if(eaten)return '<div class="planner-row eaten">'+inner+'</div>';
+ return '<button type="button" class="planner-row" '+(slot===0?'data-swap-breakfast':'data-swap-meal="'+slot+'"')+' data-w="'+w+'" data-d="'+d+'">'+inner+
+  '<span class="visually-hidden">. Choose a different '+label.toLowerCase()+'</span>'+svg('chevron')+'</button>';
+}
+function plannerDay(w,d,monday,ahead,goal){
+ const date=offset(monday,d), key=dateKey(date), entry=log[key]||{}, menu=dayMenu(w,d), planned=currentMenus()[w].sets[cycle[d]];
+ const eaten=slot=>ahead===0&&entry[slot]==='done';
+ const recorded=ahead===0&&plannerSlots.some(([slot])=>eaten(slot))?dayPlan(key).ids:null;
+ const ids=plannerSlots.map(([slot],i)=>eaten(slot)&&recorded?recorded[i]:idsFor(w,d)[i]);
+ const [kcal,protein]=menuSums(ids.concat(menu.extras),menu.trim);
+ const low=goal&&protein<goal-5;
+ const when=key===today?'<span class="pill">Today</span>':key<today?'<span class="planner-past">Past</span>':'';
+ return '<section class="card planner-day'+(key<today?' past':'')+'" aria-labelledby="planner-'+d+'"><div class="planner-head"><h3 id="planner-'+d+'">'+dayNames[d]+' <small>'+shortDate.format(date)+'</small></h3>'+when+'</div>'+
+  '<p class="planner-total'+(low?' low':'')+'">'+kcalText(kcal)+' · '+protein+' g protein'+(low?' · below your '+goal+' g':'')+(menu.extras.length?' · with add-on':'')+'</p>'+
+  '<div class="planner-rows">'+plannerSlots.map(([slot,label],i)=>plannerRow(w,d,slot,label,ids[i],planned[i],eaten(slot))).join('')+'</div></section>';
+}
+function myMenu(){
+ const {monday,ahead}=menuWeekStart(week), goal=proteinGoal(), picks=weekPicks(week);
+ const totals=days.map((_,d)=>dayMenu(week,d).totals), average=i=>Math.round(totals.reduce((sum,t)=>sum+t[i],0)/7);
+ const when=['this week','next week','in 2 weeks','in 3 weeks'][ahead];
+ return head('Meals',segments('plan'))+
+  '<p class="secondary planner-intro">Choose what you eat each day. Tap a meal to pick another. Your picks replace the menu on Today, Meals and Groceries, and come back every 4 weeks with this menu week.</p>'+
+  '<div class="picker">'+weekButtons()+'</div>'+
+  '<p class="secondary menu-line">'+currentMenus()[week].name+' · '+dateRange(monday,offset(monday,6))+', '+when+'</p>'+
+  '<section class="card planner-summary" aria-labelledby="planner-summary-title"><div class="card-head"><h2 id="planner-summary-title">This menu week</h2><span class="badge">'+(picks?picks+' of 21 your picks':'All from the menu')+'</span></div>'+
+  '<p>Average a day: <strong>'+kcalText(average(0))+'</strong> · <strong>'+average(1)+' g protein</strong>'+(goal?' (goal '+goal+' g)':'')+'</p>'+
+  '<div class="planner-actions"><button type="button" class="button" data-week-breakfast="'+week+'">'+svg('swap')+'Same breakfast every day</button>'+
+  '<button type="button" class="button" data-copy-week="'+week+'">'+svg('repeat')+'Repeat every week</button>'+
+  (picks?'<button type="button" class="button" data-reset-week="'+week+'">Back to the menu</button>':'')+
+  '<button type="button" class="button" data-prep-week>'+svg('prep')+'Shopping list</button></div>'+
+  '<p class="fine" id="menu-status" role="status"></p></section>'+
+  days.map((_,d)=>plannerDay(week,d,monday,ahead,goal)).join('');
+}
+function saveMenuPicks(breakfast,main){
+ const era=earlierEra(today);
+ if(!saveChoice(swapStores[era][0],breakfast,'Your browser could not save your menu.'))return false;
+ swaps[era].breakfast=breakfast;
+ if(!saveChoice(swapStores[era][1],main,'Your browser could not save your menu.'))return false;
+ swaps[era].main=main;
+ return true;
+}
+function menuStatus(text,focus){
+ render(false,focus);
+ const status=main.querySelector('#menu-status');
+ if(status)status.textContent=text;
+}
+// Copies a menu week's meals into the other three, so the same week repeats.
+function copyMenuWeek(w){
+ const others=[0,1,2,3].filter(n=>n!==w).map(n=>n+1);
+ if(!confirm('Use the meals from menu week '+(w+1)+' in weeks '+others.slice(0,2).join(', ')+' and '+others[2]+' too? This replaces any picks in those weeks.'))return;
+ const era=earlierEra(today), breakfast={...swaps[era].breakfast}, main={...swaps[era].main};
+ const place=(store,key,id,planned)=>{if(id===planned)delete store[key];else store[key]=id};
+ for(let other=0;other<4;other++){
+  if(other===w)continue;
+  for(let d=0;d<7;d++){
+   const ids=idsFor(w,d), planned=currentMenus()[other].sets[cycle[d]];
+   place(breakfast,swapKey(other,d),ids[0],planned[0]);
+   place(main,mealSwapKey(other,d,1),ids[1],planned[1]);
+   place(main,mealSwapKey(other,d,3),ids[2],planned[2]);
+  }
+ }
+ if(saveMenuPicks(breakfast,main))menuStatus('Weeks '+others.slice(0,2).join(', ')+' and '+others[2]+' now have the same meals as week '+(w+1)+'.','[data-copy-week]');
+}
+function resetMenuWeek(w){
+ if(!confirm('Clear your picks for menu week '+(w+1)+' and go back to the menu?'))return;
+ const era=earlierEra(today), keep=store=>Object.fromEntries(Object.entries(store).filter(([key])=>!key.startsWith(w+':')));
+ if(saveMenuPicks(keep(swaps[era].breakfast),keep(swaps[era].main)))menuStatus('Menu week '+(w+1)+' is back to the menu.','[data-copy-week]');
+}
+function weekBreakfastSheet(w){
+ const ids=days.map((_,d)=>idsFor(w,d)[0]), same=ids.every(id=>id===ids[0])?ids[0]:null;
+ const choices=breakfastRecipes.map(r=>r.id);
+ return '<h2 id="sheet-title">Breakfast every day</h2><p class="secondary">Sets breakfast for all 7 days of menu week '+(w+1)+'. You can still change one day afterwards. Dal chillas need the dal soaked first.</p>'+pickChips(choices)+
+  '<div class="option-list">'+choices.map(id=>optionRow(id,'data-choose-breakfast="'+id+'" data-w="'+w+'" data-d="0" data-all',id===same,'',null)).join('')+'</div>'+
+  '<p class="fine pick-empty" hidden>No breakfasts match this filter.</p>';
 }
 function library(){
  return head('Meals',segments('plan'))+'<input id="search" class="filter" type="search" aria-label="Find a recipe or ingredient" placeholder="Search recipes or ingredients"><div id="recipe-results" class="meal-grid" aria-live="polite"></div>';
@@ -1831,7 +1925,7 @@ async function importBackup(input){
  try{for(const key of Object.keys(recordChecks))localStorage.removeItem(key)}catch{}
  location.reload();
 }
-const pages={today:summary,plan,recipes:library,prep,gym,progress,supplements,tracker,ask,settings,more};
+const pages={today:summary,plan,menu:myMenu,recipes:library,prep,gym,progress,supplements,tracker,ask,settings,more};
 function route(){const key=location.hash.slice(1);return Object.hasOwn(pages,key)?key:'today'}
 function render(scroll=false,focus){
  const page=route(), entering=page!==lastPage;
@@ -1851,6 +1945,11 @@ function render(scroll=false,focus){
  if(page==='recipes'){document.querySelector('#search').value=query;results()}
  if(page==='gym')bindFigures(main);
  if(page==='plan')bindCarousel(main);
+ // With large text the Meals views and menu weeks can outgrow their controls; keep the current one in view.
+ for(const segment of main.querySelectorAll('.segments [aria-current],.weeks [aria-pressed="true"]')){
+  const bar=segment.parentElement;
+  if(bar&&bar.scrollWidth>bar.clientWidth)bar.scrollLeft+=segment.getBoundingClientRect().left-bar.getBoundingClientRect().left-(bar.clientWidth-segment.offsetWidth)/2;
+ }
  for(const plot of main.querySelectorAll('.chart-plot'))bindChart(plot);
  if(scroll)window.scrollTo(0,0);
  if(focus)main.querySelector(focus)?.focus({preventScroll:true});
@@ -2014,6 +2113,12 @@ function recordStatus(date,task,status){
    const selected=dateFrom(date);
    entry.breakfastId=dayMenu(weekOf(selected),dayOf(selected),undefined,earlierEra(date)).ids[0];
   }else delete entry.breakfastId;
+ }
+ const mainField={1:'lunchId',3:'dinnerId'}[Number(task)];
+ if(mainField&&entry.scheduleVersion){
+  const selected=dateFrom(date);
+  if(status==='done')entry[mainField]=idsFor(weekOf(selected),dayOf(selected),earlierEra(date))[Number(task)===1?1:2];
+  else delete entry[mainField];
  }
  const next={...log};
  if(Object.values(entry).some(value=>value==='done'||value==='missed'))next[date]=entry;
@@ -2409,6 +2514,10 @@ document.addEventListener('click',e=>{
  if(ds.mealView&&['cards','list'].includes(ds.mealView)){mealView=ds.mealView;render(false,'[data-meal-view="'+mealView+'"]');return}
  if(['1','3'].includes(ds.swapMeal)){openSheet(mealSwapSheet(Number(ds.swapMeal),...pickDay(ds)),button);return}
  if('swapBreakfast'in ds){openSheet(breakfastSheet(...pickDay(ds)),button);return}
+ if(ds.weekBreakfast!==undefined&&/^[0-3]$/.test(ds.weekBreakfast)){openSheet(weekBreakfastSheet(Number(ds.weekBreakfast)),button);return}
+ if(ds.copyWeek!==undefined&&/^[0-3]$/.test(ds.copyWeek)){copyMenuWeek(Number(ds.copyWeek));return}
+ if(ds.resetWeek!==undefined&&/^[0-3]$/.test(ds.resetWeek)){resetMenuWeek(Number(ds.resetWeek));return}
+ if('prepWeek'in ds){prepDays=7;location.hash='#prep';return}
  if(ds.pickFilter){
   const key=ds.pickFilter, list=sheet.querySelectorAll('.option-list .option');
   sheet.querySelectorAll('[data-pick-filter]').forEach(chip=>chip.setAttribute('aria-pressed',String(chip===button)));
@@ -2417,7 +2526,11 @@ document.addEventListener('click',e=>{
   return;
  }
  // After a pick, focus goes back to the button that opened the picker, wherever it was.
- const reopen=()=>{const back=sheetOpener?.dataset?.swapMeal?'[data-swap-meal="'+sheetOpener.dataset.swapMeal+'"]':'[data-swap-breakfast]';closeSheet();render(false,back)};
+ const reopen=()=>{
+  const o=sheetOpener?.dataset??{}, where=o.w!==undefined&&o.d!==undefined?'[data-w="'+o.w+'"][data-d="'+o.d+'"]':'';
+  const back=o.weekBreakfast!==undefined?'[data-week-breakfast]':o.swapMeal?'[data-swap-meal="'+o.swapMeal+'"]'+where:'[data-swap-breakfast]'+where;
+  closeSheet();render(false,back);
+ };
  if(ds.chooseMeal&&validMain(ds.chooseMeal)&&['1','3'].includes(ds.slot)){
   const era=earlierEra(today), slot=Number(ds.slot), [w,d]=pickDay(ds), planned=currentMenus()[w].sets[cycle[d]][slot===1?1:2], next={...swaps[era].main};
   if(ds.chooseMeal===planned)delete next[mealSwapKey(w,d,slot)];else next[mealSwapKey(w,d,slot)]=ds.chooseMeal;
@@ -2426,8 +2539,12 @@ document.addEventListener('click',e=>{
   return;
  }
  if(ds.chooseBreakfast&&validBreakfast(ds.chooseBreakfast)){
-  const era=earlierEra(today), [w,d]=pickDay(ds), planned=currentMenus()[w].sets[cycle[d]][0], next={...swaps[era].breakfast};
-  if(ds.chooseBreakfast===planned)delete next[swapKey(w,d)];else next[swapKey(w,d)]=ds.chooseBreakfast;
+  const era=earlierEra(today), [w,d]=pickDay(ds), next={...swaps[era].breakfast};
+  // From Same breakfast every day, the pick covers all seven days of the menu week.
+  for(const each of 'all'in ds?[0,1,2,3,4,5,6]:[d]){
+   const planned=currentMenus()[w].sets[cycle[each]][0];
+   if(ds.chooseBreakfast===planned)delete next[swapKey(w,each)];else next[swapKey(w,each)]=ds.chooseBreakfast;
+  }
   if(saveChoice(swapStores[era][0],next,'Your browser could not save this meal swap.'))swaps[era].breakfast=next;
   reopen();
   return;
