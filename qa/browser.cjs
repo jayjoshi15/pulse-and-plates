@@ -101,6 +101,12 @@ async function walkThrough(page){
  await page.waitForFunction(card=>getComputedStyle(card.querySelector('.back')).visibility==='hidden',await breakfast.elementHandle());
  assert.equal(await faces(),'visible,hidden');
  await page.waitForFunction(()=>document.activeElement?.matches('.face-hit'));
+ // Tapping plain text on the back flips it back too; a scroll drag or a button tap does not.
+ await breakfast.locator('.face-hit').click();
+ await page.waitForFunction(card=>getComputedStyle(card.querySelector('.front')).visibility==='hidden',await breakfast.elementHandle());
+ await breakfast.locator('.back h3, .back li').first().click();
+ assert.doesNotMatch(await breakfast.getAttribute('class'),/flipped/);
+ await page.waitForFunction(card=>getComputedStyle(card.querySelector('.back')).visibility==='hidden',await breakfast.elementHandle());
 
  // Choose lunch for another main, then back to the planned one.
  const lunch=carousel.locator('.meal-card').nth(1);
@@ -467,8 +473,8 @@ async function todayFlow(browser){
  assert.equal(await page.locator('.week-strip [aria-current="date"]').count(),1);
  const checkin=page.locator('#checkin');
  assert.match(await checkin.locator('summary').first().innerText(),/Not logged yet/);
- // Steps and resting heart rate tiles wait for Health numbers; until then the Apple Health card explains them.
- assert.equal(await page.locator('.tile').count(),4);
+ // Steps and resting heart rate tiles wait for Health numbers; Sleep shows a prompt until a night is logged.
+ assert.equal(await page.locator('.tile').count(),5);
  assert.match(await page.locator('.health-card').innerText(),/Bring in steps/);
  assert.equal(await page.locator('.chart').count(),0);
  await checkin.locator('summary').first().click();
@@ -494,7 +500,7 @@ async function todayFlow(browser){
  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{readText:async()=>'Steps: 9,412\nExercise minutes: 34\nResting heart rate: 61'}}));
  await page.locator('.health-card').getByRole('button',{name:'Paste',exact:true}).click();
  await page.waitForFunction(()=>/9,412/.test(document.querySelector('main').textContent));
- assert.equal(await page.locator('.tile').count(),6);
+ assert.equal(await page.locator('.tile').count(),7);
  assert.match(await page.locator('.tile',{hasText:'Steps'}).innerText(),/9,412/);
  assert.match(await page.locator('.tile',{hasText:'Resting heart rate'}).innerText(),/61 bpm/);
  // Charts live on Progress and answer both pointer and keyboard, with a table view.
@@ -630,7 +636,9 @@ async function screenshots(browser){
  for(const colorScheme of ['light','dark']){
   const page=await open(browser,{viewport:{width:390,height:844},deviceScaleFactor:2,colorScheme});
   await page.clock.setFixedTime(new Date(2026,11,7,8,30));
-  const errors=await load(page,'#today',sampleRecords());
+  // Dark OLED is the default; Light is a choice saved in Settings.
+  const errors=await load(page,'#today',{...sampleRecords(),...(colorScheme==='light'?{'ff-theme':'"light"'}:{})});
+  assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),colorScheme);
   await page.screenshot({path:path.join(root,'screenshots/today'+(colorScheme==='dark'?'-dark':'')+'.png'),animations:'disabled'});
   if(colorScheme==='dark'){
    await page.locator('#tabbar').getByRole('link',{name:'Meals',exact:true}).click();
@@ -640,6 +648,15 @@ async function screenshots(browser){
    await page.locator('#tabbar').getByRole('link',{name:'Gym',exact:true}).click();
    await page.getByRole('button',{name:'Start Focus Mode'}).click();
    await loaded(page,'#focus img');
+   // The watch nudge shows until the first set; after Save set the rest bar sits fully above the footer.
+   await page.getByText('Start Traditional Strength Training on your Apple Watch').waitFor();
+   await page.locator('#focus').getByRole('button',{name:'Save set'}).click();
+   const rest=page.locator('#focus .focus-rest');
+   await rest.waitFor();
+   // Measure once the slide-in animation has settled.
+   await rest.evaluate(element=>Promise.all(element.getAnimations().filter(animation=>animation.animationName==='pop').map(animation=>animation.finished)));
+   const box=await rest.boundingBox(), foot=await page.locator('#focus footer, #focus .focus-foot').last().boundingBox(), vh=page.viewportSize().height;
+   assert.ok(box.y>=0&&box.y+box.height<=Math.min(vh,foot.y)+1,'rest bar clipped: '+JSON.stringify({box,foot,vh}));
    await page.screenshot({path:path.join(root,'screenshots/focus-mode.png'),animations:'disabled'});
   }
   assert.deepEqual(errors,[]);

@@ -19,7 +19,7 @@ function setup(hash) {
  // A fixed clock keeps the checks repeatable: Wednesday 9 December 2026, 8:30, before the Gujarati menus began.
  const FixedDate=class extends Date{constructor(...args){super(...(args.length?args:[2026,11,9,8,30]))}static now(){return new Date(2026,11,9,8,30).getTime()}};
  const context = vm.createContext({
-  Date:FixedDate,console,window:{addEventListener(){},scrollTo(){}},location:{hash},
+  Date:FixedDate,console,URLSearchParams,window:{addEventListener(){},scrollTo(){}},location:{hash},
   document:{documentElement:{dataset:{}},querySelector:node,querySelectorAll:()=>[],addEventListener:(k,v)=>listeners[k]=v},
   localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
   FormData:class{constructor(form){this.form=form}get(key){return this.form.values[key]??null}},
@@ -895,15 +895,21 @@ trim.click({trimToggle:''});
 assert.equal(storage.get('ff-trim'),'"auto"');
 assert.equal(trim.run("parseRecord('ff-trim','\"sometimes\"')"),undefined);
 // A logged burn sets the target. The plan card lists each trim and the groceries shrink with it.
-trim.run("today='2026-12-08';checkins={};calorieLog={};for(let i=1;i<=10;i++)calorieLog[dateKey(offset(dateFrom(today),-i))]={intake:null,burn:2300};week=0;day=0;render()");
+// Calorie cycling: Monday (a lifting day) aims 140 kcal higher and Tuesday (a walk day) 105 kcal lower.
+trim.run("today='2026-12-08';checkins={};calorieLog={};for(let i=1;i<=10;i++)calorieLog[dateKey(offset(dateFrom(today),-i))]={intake:null,burn:2300};week=0;day=1;render()");
 assert.equal(trim.run("JSON.stringify((({target,tdee,source})=>[target,tdee,source])(calorieTarget()))"),'[1800,2300,"burn"]');
 const trimmedPlan=trim.node('#main').innerHTML;
-assert.match(trimmedPlan,/<strong>1,800<\/strong><span>kcal<\/span>/);
+assert.match(trimmedPlan,/<small>Target<\/small><strong>1,695<\/strong><span>kcal<\/span>/);
+assert.match(trimmedPlan,/data-cycle>Walk or rest day: 105 kcal below your daily average\. The week still adds up to your lean out target\./);
+assert.deepEqual(JSON.parse(trim.run("JSON.stringify([0,1,2,3,4,5,6].map(d=>dayMenu(0,d).target))")),[1940,1695,1940,1695,1940,1695,1695]);
+assert.equal(trim.run("[0,1,2,3,4,5,6].reduce((sum,d)=>sum+dayTarget(1800,d),0)"),1800*7);
+assert.equal(trim.run("dayTarget(1550,0)"),1550);
+assert.equal(trim.run("dayMenu(0,0).trim"),false);
 assert.match(trimmedPlan,/<li>.*?<span>Half the quinoa, rice and oil at lunch and dinner<\/span><strong>−96 kcal<\/strong><\/li>/);
 assert.match(trimmedPlan,/role="switch" data-trim-toggle aria-labelledby="trim-label" aria-checked="true"/);
 assert.match(trimmedPlan,/lean-out portions · with add-on · trimmed to target/);
-const groceryTrim=trim.run("const trimmed=groceryTotals(0,1);trimMode='off';const full=groceryTotals(0,1);trimMode='auto';JSON.stringify([trimmed.quinoa,full.quinoa,trimmed.oil,full.oil])");
-assert.deepEqual(JSON.parse(groceryTrim),[160,210,13,17]);
+const groceryTrim=trim.run("const trimmed=groceryTotals(0,3);trimMode='off';const full=groceryTotals(0,3);trimMode='auto';JSON.stringify([trimmed.quinoa,full.quinoa,trimmed.oil,full.oil])");
+assert.deepEqual(JSON.parse(groceryTrim),[555,660,42,51]);
 // The protein gap names the add-on that closes it for the fewest calories.
 trim.run("bodyGoal='steady';addOn='none';profile={weight:80,height:null}");
 assert.match(trim.run("proteinGap(dayMenu(0,0,null),proteinGoal())"),/15 g short of your 128 g protein goal\. The protein dahi bowl add-on adds 28 g protein and 268 kcal\. <button type="button" class="link-button" data-set-addon="bowl">Use it<\/button>/);
@@ -1109,11 +1115,67 @@ assert.match(health.node('#main').innerHTML,/tile-value">9,100<\/strong><span cl
 // With no Health numbers yet, the empty tiles are left out and the Apple Health card explains what it brings in.
 health.run("healthLog={};render()");
 assert.doesNotMatch(health.node('#main').innerHTML,/tile-title">(Steps|Resting heart rate)</);
-assert.match(health.node('#main').innerHTML,/Apple Health<\/h2>[\s\S]*Bring in steps, exercise minutes and resting heart rate/);
+assert.match(health.node('#main').innerHTML,/Apple Watch<\/h2>[\s\S]*Bring in steps, exercise minutes, active energy, resting heart rate, HRV and sleep/);
+// The shortcut guide names each Health sample, the #sync link and the Wake-Up alarm automation.
+for(const text of ['Find Health Samples','Exercise Minutes','Active Energy','Resting Heart Rate','Heart Rate Variability','Sleep Analysis','#sync?steps=[Steps]&amp;ex=[Exercise]&amp;kcal=[Energy]&amp;rhr=[Resting HR]&amp;hrv=[HRV]&amp;sleep=[Sleep]','Open URLs','When my Wake-Up alarm is stopped'])
+ assert.ok(health.node('#main').innerHTML.includes(text),text);
 assert.equal(health.run("saveHealth('hello')"),false);
-for(const [value,valid] of [['{"2026-12-07":{"steps":8000,"restingHR":60}}',true],['{"2026-12-07":{"steps":-1}}',false],['{"2026-12-07":{"restingHR":300}}',false],['{"2026-12-07":{"mood":3}}',false]])
+for(const [value,valid] of [['{"2026-12-07":{"steps":8000,"restingHR":60}}',true],['{"2026-12-07":{"steps":-1}}',false],['{"2026-12-07":{"restingHR":300}}',false],['{"2026-12-07":{"mood":3}}',false],
+ ['{"2026-12-07":{"hrv":45,"activeKcal":520}}',true],['{"2026-12-07":{"hrv":0}}',false],['{"2026-12-07":{"hrv":45.5}}',false],['{"2026-12-07":{"activeKcal":20000}}',false]])
  assert.equal(health.run("parseRecord('ff-health',"+JSON.stringify(value)+")!==undefined"),valid,value);
 storage.delete('ff-health');storage.delete('ff-checkin');
+// Apple Watch #sync: any subset of fields, units and thousands separators, sleep in hours, minutes or seconds.
+const sync=setup('#today');
+assert.equal(sync.run("JSON.stringify(parseSync('sync?steps=9%2C412&ex=34&kcal=520.6&rhr=58%20bpm&hrv=46&sleep=7.45'))"),'{"steps":9412,"restingHR":58,"hrv":46,"activeKcal":521,"minutes":34,"sleep":7.5}');
+assert.equal(sync.run("JSON.stringify(parseSync('#sync?sleep=450%20min'))"),'{"sleep":7.5}');
+assert.equal(sync.run("JSON.stringify(parseSync('sync?sleep=27000'))"),'{"sleep":7.5}');
+assert.equal(sync.run("JSON.stringify(parseSync('sync?sleep=7h&steps=abc&rhr=10&hrv=400&ex=2000'))"),'{"sleep":7}');
+assert.equal(sync.run("JSON.stringify(parseSync('sync?sleep=0&date=2026-12-08'))"),'{"date":"2026-12-08"}');
+assert.equal(sync.run("JSON.stringify(parseSync('sync?steps=8000&date=2026-02-30'))"),'{"steps":8000}');
+// Opening the link saves to today, swaps the hash for #today and confirms with a toast.
+storage.delete('ff-health');storage.delete('ff-checkin');
+const opened=setup('#sync?steps=9412&ex=34&kcal=520&rhr=58&hrv=46&sleep=7.4');
+assert.equal(opened.run('location.hash'),'today');
+assert.equal(opened.run('route()'),'today');
+assert.deepEqual(JSON.parse(storage.get('ff-health')),{'2026-12-09':{steps:9412,restingHR:58,hrv:46,activeKcal:520}});
+assert.deepEqual(JSON.parse(storage.get('ff-checkin')),{'2026-12-09':{minutes:34,sleep:7.4}});
+assert.equal(opened.node('#toast').textContent,'Synced from Apple Watch: 9,412 steps · 34 exercise minutes · 520 active kcal · resting 58 bpm · HRV 46 ms · 7.4 h sleep.');
+assert.match(opened.node('#main').innerHTML,/tile-title">Sleep<\/span><\/span><strong class="tile-value">7\.4 h<\/strong><span class="tile-caption">In the 7–9 h range/);
+// A morning run with lower running totals keeps the higher same-day numbers; pasted text replaces them.
+opened.run("location.hash='#sync?steps=300&ex=2&kcal=40';handleSync()");
+assert.deepEqual(JSON.parse(storage.get('ff-health'))['2026-12-09'],{steps:9412,restingHR:58,hrv:46,activeKcal:520});
+assert.equal(JSON.parse(storage.get('ff-checkin'))['2026-12-09'].minutes,34);
+opened.run("location.hash='#sync?foo=1';handleSync()");
+assert.equal(opened.node('#toast').textContent,'Nothing to sync. Check the link in your Shortcut.');
+assert.equal(opened.run("saveHealth('https://example.test/pulse-and-plates/#sync?steps=10000&amp;sleep=8')"),true);
+assert.equal(JSON.parse(storage.get('ff-health'))['2026-12-09'].steps,10000);
+assert.equal(opened.run("JSON.stringify(parseHealth('Steps: 8421\\nHRV: 41 ms\\nSleep: 6.5 h\\nActive energy: 512'))"),'{"steps":8421,"minutes":null,"restingHR":null,"hrv":41,"activeKcal":512,"sleep":6.5}');
+// Readiness: sleep, resting heart rate and HRV against a 14-day baseline, and blood pressure.
+opened.run("healthLog={};checkins={};for(let i=1;i<=7;i++)healthLog[dateKey(offset(dateFrom(today),-i))]={restingHR:58,hrv:50}");
+assert.equal(opened.run('readiness()'),null);
+opened.run("checkins[today]={sleep:7.6};healthLog[today]={restingHR:57,hrv:52}");
+assert.equal(opened.run('readiness().level'),'push');
+opened.run("checkins[today]={sleep:6.4};healthLog[today]={restingHR:66,hrv:50}");
+assert.equal(opened.run('readiness().level'),'steady');
+assert.match(opened.run('readinessPill()'),/data-readiness="steady"[\s\S]*Resting HR 66 \(\+8\)/);
+opened.run("checkins[today]={sleep:5.5};healthLog[today]={restingHR:66,hrv:38}");
+assert.equal(opened.run('readiness().level'),'recover');
+assert.match(opened.run('readinessPill()'),/HRV 38 ms \(−24%\)/);
+opened.run("checkins[today]={sleep:8,systolic:165,diastolic:95};healthLog[today]={}");
+assert.equal(opened.run('readiness().level'),'recover');
+assert.match(opened.run('readiness().text'),/above the lifting limit: skip lifting/);
+opened.run("render()");
+assert.match(opened.node('#main').innerHTML,/<\/header><p class="readiness readiness-recover" data-readiness="recover">/);
+opened.run("location.hash='#gym';render()");
+assert.match(opened.node('#main').innerHTML,/data-readiness="recover"/);
+storage.delete('ff-health');storage.delete('ff-checkin');
+// Sleep check-in: a number of hours from 0 to 24, shown in the check-in summary.
+for(const [value,valid] of [['{"2026-12-07":{"sleep":7.5}}',true],['{"2026-12-07":{"sleep":25}}',false],['{"2026-12-07":{"sleep":-1}}',false]])
+ assert.equal(opened.run("parseRecord('ff-checkin',"+JSON.stringify(value)+")!==undefined"),valid,value);
+assert.equal(opened.run("checkins={[today]:{weight:75,sleep:6.8}};checkinSummary(today)"),'75.0 kg · 6.8 h sleep');
+opened.run("location.hash='#today';checkins={};render()");
+assert.match(opened.node('#main').innerHTML,/<input name="sleep" type="number" inputmode="decimal" min="0" max="24" step="0\.1" value="">/);
+assert.match(opened.node('#main').innerHTML,/class="tile tone-sleep" data-focus-checkin="sleep">[\s\S]*?tile-value">—<\/strong><span class="tile-caption">Log last night’s sleep/);
 // Today: three rings, the week strip, the weekly check-in and a backup reminder when records exist without a recent backup.
 const rings=setup('#today');
 rings.run("checkins={};log={};calorieLog={};workoutSets={};backupAt=null;savedRings=programStart;programStart=null;render()");
@@ -1206,6 +1268,180 @@ assert.equal(queries.length,5);
 assert.ok(queries.every(query=>query===version),'index.html ?v= must match the service worker version');
 for(const file of ['data','training','figure','app'])assert.ok(cached.includes(scope+file+'.js?v='+version));
 assert.ok(cached.includes(scope+'styles.css?v='+version));
+
+// Appearance: Dark OLED by default. Light and System persist, apply before render and travel in backups.
+const look=setup('#settings');
+assert.equal(look.run('theme'),'dark');
+assert.equal(look.run('document.documentElement.dataset.theme'),'dark');
+assert.match(look.node('#main').innerHTML,/<h2>Appearance<\/h2><div class="segmented theme-picker" role="radiogroup" aria-label="Appearance"><button type="button" role="radio" data-theme-choice="dark" aria-checked="true">Dark OLED<\/button><button type="button" role="radio" data-theme-choice="light" aria-checked="false">Light<\/button><button type="button" role="radio" data-theme-choice="system" aria-checked="false">System<\/button>/);
+look.click({themeChoice:'light'});
+assert.equal(storage.get('ff-theme'),'"light"');
+assert.equal(look.run('document.documentElement.dataset.theme'),'light');
+assert.equal(look.node('meta[name=theme-color]').content,'#f2f2f7');
+assert.match(look.node('#main').innerHTML,/data-theme-choice="light" aria-checked="true"/);
+assert.equal(setup('#today').run('document.documentElement.dataset.theme'),'light');
+assert.equal(JSON.parse(look.run('JSON.stringify(backupData())')).data['ff-theme'],'"light"');
+look.click({themeChoice:'system'});
+assert.equal(storage.get('ff-theme'),'"system"');
+assert.equal(look.run('document.documentElement.dataset.theme'),'dark');
+look.click({themeChoice:'dark'});
+assert.equal(look.node('meta[name=theme-color]').content,'#000000');
+for(const [value,valid] of [['"dark"',true],['"light"',true],['"system"',true],['"sepia"',false],['1',false]])
+ assert.equal(look.run("parseRecord('ff-theme',"+JSON.stringify(value)+")!==undefined"),valid,value);
+storage.delete('ff-theme');
+// Assisted pull-ups: the lift card footer names Machine, Band or Slow lowering, following the picker.
+const pull=setup('#gym');
+pull.run("programStart='2026-12-07';pullUpLog={};workoutSets={};gymMonday=dateFrom('2026-12-07');gymDay=4;render()");
+assert.match(pull.node('#main').innerHTML,/data-lift-foot>Machine · Rest 90–120 sec<\/span>/);
+pull.click({pullupType:'band',workoutDate:'2026-12-11'});
+assert.match(pull.node('#main').innerHTML,/data-lift-foot>Band · Rest 90–120 sec<\/span>/);
+pull.click({pullupType:'negative',workoutDate:'2026-12-11'});
+assert.match(pull.node('#main').innerHTML,/data-lift-foot>Slow lowering · Rest 90–120 sec<\/span>/);
+assert.match(pull.node('#main').innerHTML,/data-lift-foot>Dumbbells · Rest/);
+storage.delete('ff-pullup-type');
+// Effort on the final set steers progression: easy at the top goes up after one session, max holds, and two max
+// sessions without more reps drop about 10%.
+const ef=setup('#gym');
+ef.run("equipment={};effortLog={};workoutSets={'2026-12-05':{press:[{reps:12,kg:16},{reps:12,kg:16},{reps:12,kg:16}]}}");
+assert.equal(ef.run("liftAdvice('press','2026-12-09').reason"),'repeat');
+ef.run("effortLog={'2026-12-05':{press:'easy'}}");
+assert.equal(ef.run("JSON.stringify((({kg,reason})=>[kg,reason])(liftAdvice('press','2026-12-09')))"),'[18,"up"]');
+assert.match(ef.run("liftAdvice('press','2026-12-09').text"),/your last set felt easy\. Make the smallest load increase to 18 kg/);
+ef.run("workoutSets['2026-12-02']={press:[{reps:12,kg:16},{reps:12,kg:16},{reps:12,kg:16}]};effortLog={'2026-12-05':{press:'max'}}");
+assert.equal(ef.run("JSON.stringify((({kg,reason})=>[kg,reason])(liftAdvice('press','2026-12-09')))"),'[16,"hold"]');
+assert.match(ef.run("liftAdvice('press','2026-12-09').text"),/felt like a max effort\. Keep 16 kg until it feels solid/);
+ef.run("effortLog={'2026-12-05':{press:'solid'}}");
+assert.equal(ef.run("liftAdvice('press','2026-12-09').reason"),'up');
+ef.run("workoutSets={'2026-12-02':{press:[{reps:10,kg:16},{reps:9,kg:16},{reps:8,kg:16}]},'2026-12-05':{press:[{reps:10,kg:16},{reps:9,kg:16},{reps:7,kg:16}]}};effortLog={'2026-12-02':{press:'max'},'2026-12-05':{press:'max'}}");
+assert.equal(ef.run("JSON.stringify((({kg,reason})=>[kg,reason])(liftAdvice('press','2026-12-09')))"),'[14,"down"]');
+ef.run("effortLog={'2026-12-05':{press:'max'}}");
+assert.equal(ef.run("JSON.stringify((({kg,reason})=>[kg,reason])(liftAdvice('press','2026-12-09')))"),'[16,"hold"]');
+for(const [value,valid] of [['{"2026-12-05":{"press":"easy"}}',true],['{"2026-12-05":{"press":"hard"}}',false],['{"2026-12-05":{"lunge":"max"}}',false],['{"2026-13-05":{"press":"max"}}',false]])
+ assert.equal(ef.run("parseRecord('ff-effort',"+JSON.stringify(value)+")!==undefined"),valid,value);
+// Focus Mode: the Watch nudge shows until the first save; the effort chips appear on a lift's final set and save with it.
+ef.run("programStart='2026-12-07';workoutSets={};effortLog={};expressLog={};reschedule={}");
+ef.click({focusStart:'2026-12-09'});
+assert.match(ef.node('#focus').innerHTML,/data-watch-nudge>.*Start <strong>Traditional Strength Training<\/strong> on your Apple Watch for live HR &amp; rings\./);
+assert.doesNotMatch(ef.node('#focus').innerHTML,/data-effort-pick/);
+ef.run("workoutSets['2026-12-09']={squat:[{reps:10,kg:16}]};renderFocus()");
+assert.match(ef.node('#focus').innerHTML,/<legend>Last set: how hard was it\?<\/legend>[\s\S]*data-effort="easy" aria-pressed="false"><strong>Easy<\/strong><small>3\+ reps left<\/small>/);
+ef.click({effort:'solid'});
+assert.equal(ef.run('focusSession.effort'),'solid');
+ef.listeners.submit({target:{dataset:{setLift:'squat',workoutDate:'2026-12-09',focusForm:''},values:{reps:'10',load:'16'},closest:()=>null},preventDefault(){}});
+assert.equal(storage.get('ff-effort'),'{"2026-12-09":{"squat":"solid"}}');
+assert.equal(ef.run('focusSession.effort'),null);
+assert.doesNotMatch(ef.node('#focus').innerHTML,/data-watch-nudge/);
+// The rest bar sits outside the scrolling body, above Previous and Next, so it is never scrolled out of view.
+assert.match(ef.node('#focus').innerHTML,/<\/div><div class="focus-rest" data-focus-rest><svg[\s\S]*<\/div><footer class="focus-foot">/);
+ef.click({focusClose:''});
+ef.run("stopRest();workoutSets={};effortLog={}");
+storage.delete('ff-effort');storage.delete('ff-workout-sets');
+// Express (25 min): four lifts at two sets, the first push and pull paired; logged lifts stay.
+const ex=setup('#gym');
+ex.run("programStart='2026-11-23';workoutSets={};expressLog={};reschedule={};gymMonday=dateFrom('2026-12-14');gymDay=0;render()");
+assert.equal(ex.run("sessionPlan('2026-12-14').keys.length"),8);
+ex.click({expressToggle:'2026-12-14'});
+assert.equal(storage.get('ff-express'),'{"2026-12-14":true}');
+assert.deepEqual(JSON.parse(ex.run("JSON.stringify((({keys,sets,mates})=>({keys,sets,mates}))(sessionPlan('2026-12-14')))")),{keys:['press','row','curl','pushdown'],sets:[2,2,2,2],mates:[1,0,3,2]});
+assert.match(ex.node('#main').innerHTML,/<p>About 25 min · 4 exercises/);
+assert.match(ex.node('#main').innerHTML,/data-express-toggle="2026-12-14" aria-labelledby="express-label" aria-checked="true"/);
+assert.deepEqual(JSON.parse(ex.run("JSON.stringify(expressPick(training[4].lifts,training[4].lifts,'2026-12-11'))")),[0,1,4,5]);
+assert.deepEqual(JSON.parse(ex.run("JSON.stringify(expressPick(training[2].lifts,training[2].lifts,'2026-12-09'))")),[0,1,2,3]);
+ex.run("workoutSets={'2026-12-14':{fly:[{reps:12,kg:8}]}}");
+assert.ok(ex.run("sessionPlan('2026-12-14').keys.includes('fly')"));
+ex.run("workoutSets={}");
+ex.click({expressToggle:'2026-12-14'});
+assert.equal(storage.get('ff-express'),'{}');
+assert.equal(ex.run("parseRecord('ff-express','{\"2026-12-14\":false}')"),undefined);
+// Missed lifting day: Shift week moves it to today and slides the rest of the week; Travel swaps in body weight.
+ex.run("today='2026-12-09';log={};workoutSets={};reschedule={};gymMonday=dateFrom('2026-12-07');gymDay=2;render()");
+assert.equal(ex.run('missedDay()'),'2026-12-07');
+assert.match(ex.node('#main').innerHTML,/<h2 id="missed-title">Missed Upper A\?<\/h2>[\s\S]*data-shift-week="2026-12-07">Shift week<\/button><button type="button" class="button" data-travel-today="2026-12-07">Travel bodyweight<\/button>/);
+ex.click({shiftWeek:'2026-12-07'});
+assert.deepEqual(JSON.parse(storage.get('ff-reschedule')),{'2026-12-07':'moved','2026-12-09':0,'2026-12-10':1,'2026-12-11':2,'2026-12-12':3,'2026-12-13':4});
+assert.equal(ex.run("workoutForDate(dateFrom('2026-12-09')).name"),'Upper A · Chest & arms focus');
+assert.equal(ex.run("workoutForDate(dateFrom('2026-12-13')).name"),'Upper B · Back & shoulders focus');
+assert.equal(ex.run("workoutForDate(dateFrom('2026-12-07')).label"),'Moved');
+assert.equal(ex.run('missedDay()'),null);
+assert.match(ex.node('#main').innerHTML,/This week is shifted\. <button type="button" class="link-button" data-undo-shift>Undo<\/button>/);
+ex.click({undoShift:''});
+assert.equal(storage.get('ff-reschedule'),'{}');
+ex.click({travelToday:'2026-12-07'});
+assert.deepEqual(JSON.parse(storage.get('ff-reschedule')),{'2026-12-07':'moved','2026-12-09':'travel'});
+assert.deepEqual(JSON.parse(ex.run("JSON.stringify(sessionPlan('2026-12-09').keys)")),['pushUp','splitSquat','gluteBridge','plank','birdDog','legRaise']);
+assert.match(ex.node('#main').innerHTML,/<h2 id="workout-title">Travel · Body-weight circuit<\/h2>/);
+ex.click({travelToggle:'2026-12-09'});
+assert.deepEqual(JSON.parse(storage.get('ff-reschedule')),{'2026-12-07':'moved'});
+for(const [value,valid] of [['{"2026-12-07":"moved"}',true],['{"2026-12-07":3}',true],['{"2026-12-07":7}',false],['{"2026-12-07":"skip"}',false]])
+ assert.equal(ex.run("parseRecord('ff-reschedule',"+JSON.stringify(value)+")!==undefined"),valid,value);
+ex.run("reschedule={}");storage.delete('ff-reschedule');storage.delete('ff-express');
+// Sets per muscle this week: logged sets count for the main muscle and half for helpers, and swaps move the bars.
+ex.run("expressLog={};reschedule={};liftSwaps={};workoutSets={'2026-12-07':{press:[{reps:10,kg:16},{reps:10,kg:16}],curl:[{reps:12,kg:8}]}}");
+const muscles=JSON.parse(ex.run('JSON.stringify(muscleSets(dateFrom("2026-12-07")))'));
+assert.deepEqual(muscles.done,{Chest:2,Back:0,Legs:0,Shoulders:1,Arms:2,Core:0});
+assert.equal(muscles.planned.Chest,10);
+ex.run("liftSwaps={'2026-12-07':{fly:'pecDeck'}}");
+assert.equal(JSON.parse(ex.run('JSON.stringify(muscleSets(dateFrom("2026-12-07")))')).planned.Chest,10);
+ex.run("location.hash='#progress';render()");
+assert.match(ex.node('#main').innerHTML,/<h2 id="muscle-title">Sets per muscle<\/h2>[\s\S]*data-muscle="Chest">2<small> of /);
+ex.run("workoutSets={};liftSwaps={}");
+// Quick add on Meals: presets and a custom entry land in today's extras and in Plan vs target.
+storage.delete('ff-extras');
+const qa=setup('#plan');
+assert.match(qa.node('#main').innerHTML,/data-quick-add>\+ Quick add<\/button>/);
+qa.click({quickAdd:''});
+assert.match(qa.node('#sheet-content').innerHTML,/data-quick-preset="shake"><span><strong>Protein shake<\/strong><small>1 scoop whey in water · 120 kcal · 24 g protein/);
+qa.click({quickPreset:'shake'});
+qa.click({quickPreset:'restaurant'});
+qa.listeners.submit({target:{dataset:{extraForm:'2026-12-09',quickForm:''},values:{name:'',kcal:'150',protein:'12.5'}},preventDefault(){}});
+assert.deepEqual(JSON.parse(storage.get('ff-extras')),{'2026-12-09':[{name:'Protein shake',kcal:120,protein:24},{name:'Restaurant meal',kcal:900,protein:30},{name:'Quick add',kcal:150,protein:12.5}]});
+assert.equal(qa.run('JSON.stringify(extraSums(today))'),'[1170,66.5]');
+assert.equal(qa.node('#toast').textContent,'Added Quick add: 150 kcal · 12.5 g protein to today.');
+qa.run("week=weekOf(dateFrom(today));day=dayOf(dateFrom(today));render()");
+const planned=qa.run('dayMenu(week,day).totals[0]');
+assert.match(qa.node('#main').innerHTML,new RegExp('<strong data-energy>'+(planned+1170).toLocaleString('en-US')+'</strong>'));
+assert.match(qa.node('#main').innerHTML,/Includes 1,170 kcal of extras today\./);
+assert.equal(qa.run("(()=>{const withExtras=ringData()[0].value;const saved=extraLog;extraLog={};const without=ringData()[0].value;extraLog=saved;return withExtras-without})()"),1170);
+storage.delete('ff-extras');
+// Micronutrient watchlist: fibre, iron, B12, calcium and sodium from the day's meals, plus ticked supplements.
+qa.run("extraLog={};supps={};render()");
+assert.match(qa.node('#main').innerHTML,/<summary>Micronutrient watchlist<small>/);
+const micro=JSON.parse(qa.run("JSON.stringify(microTotals(['moongchilla'],false))"));
+assert.ok(micro.fiber>5&&micro.iron>3&&micro.calcium>300&&micro.b12>0.5&&micro.sodium>0,JSON.stringify(micro));
+// A dairy-free meal on its own is low in B12; ticking a B12 supplement marks it covered.
+qa.run("vegan=Object.values(recipes).find(r=>!r.items.some(([key])=>['paneer','dahi','milk'].includes(key))).id");
+assert.match(qa.run("microCard({ids:[vegan],extras:[],trim:false})"),/<small>Low: [^<]*Vitamin B12[\s\S]*class="micro micro-low"><span class="micro-name">Vitamin B12/);
+qa.click({supp:'b12'});
+assert.equal(storage.get('ff-supps'),'{"b12":true}');
+assert.match(qa.run("microCard({ids:[vegan],extras:[],trim:false})"),/class="micro micro-supp"><span class="micro-name">Vitamin B12<\/span>[\s\S]*?\+ supplement/);
+assert.equal(qa.run("parseRecord('ff-supps','{\"zinc\":true}')"),undefined);
+// Water: +250 and +500 ml a tap; creatine appears beside it once Supplements lists it.
+qa.run("location.hash='#today';render()");
+assert.match(qa.node('#main').innerHTML,/data-water>0 of 2\.5 L<\/p>/);
+assert.doesNotMatch(qa.node('#main').innerHTML,/data-creatine/);
+qa.click({waterAdd:'250'});qa.click({waterAdd:'500'});
+assert.equal(storage.get('ff-water'),'{"2026-12-09":{"ml":750}}');
+assert.match(qa.node('#main').innerHTML,/data-water>0\.75 of 2\.5 L<\/p>/);
+qa.click({supp:'creatine'});
+qa.run("location.hash='#today';render()");
+qa.click({creatine:''});
+assert.equal(storage.get('ff-water'),'{"2026-12-09":{"ml":750,"creatine":true}}');
+assert.match(qa.node('#main').innerHTML,/data-creatine aria-pressed="true">Creatine ✓/);
+for(const [value,valid] of [['{"2026-12-09":{"ml":750}}',true],['{"2026-12-09":{"ml":-5}}',false],['{"2026-12-09":{}}',false],['{"2026-12-09":{"creatine":false}}',false]])
+ assert.equal(qa.run("parseRecord('ff-water',"+JSON.stringify(value)+")!==undefined"),valid,value);
+storage.delete('ff-water');storage.delete('ff-supps');
+// Batch prep: cook, prep and chop once for the days on the list, with the meals that use each item.
+const bp=setup('#prep');
+bp.run("week=0;prepDays=3;render()");
+assert.match(bp.node('#main').innerHTML,/data-prep-view="batch" aria-pressed="false">Batch prep/);
+bp.click({prepView:'batch'});
+const batch=bp.node('#main').innerHTML;
+assert.match(batch,/<h2 id="batch-title">Batch prep<\/h2>/);
+assert.match(batch,/<h3 class="aisle">Cook once<\/h3><ul class="batch-list"><li><strong>Cook \d+ g dry quinoa → about [\d.]+ k?g cooked<\/strong><small>\d meals?: /);
+assert.match(batch,/<h3 class="aisle">Prep protein<\/h3>[\s\S]*Cube \d+ g paneer/);
+assert.doesNotMatch(batch,/grocery-card/);
+bp.click({prepView:'list'});
+assert.match(bp.node('#main').innerHTML,/grocery-card/);
 
 // An installed app that resumes on a later day moves "today" forward.
 const resumed=setup('#gym');

@@ -21,6 +21,10 @@ Four tabs keep each screen short: **Today**, **Meals** (Plan, My menu, Recipes a
 - Open **Last week**, folded to one line, for a review of workouts, active minutes, weight and meals with one thing to change.
 - Get a reminder to save a backup once you have a week of records and no backup from the last 7 days.
 - Text follows the iPhone's Text Size setting, up to 25% larger, and every control has a 44-point tap area.
+- See a **Push**, **Steady** or **Recover** readiness pill when the Apple Watch has synced sleep, resting heart rate or HRV, or you've logged blood pressure. It compares last night with your own 14-day baseline and suggests a lighter session on poor-sleep or high-reading days.
+- Log sleep in the check-in; a purple **Sleep** tile shows last night and your 7-day average.
+- Tap **+250 ml** or **+500 ml** on the water pill toward 2.5 L, with a creatine reminder if you take it.
+- The app opens in **Dark OLED** (true black). Choose **Light** or **System** under Settings, Appearance.
 
 ### Meals
 
@@ -35,12 +39,16 @@ Four tabs keep each screen short: **Today**, **Meals** (Plan, My menu, Recipes a
 - Log **Extras** eaten outside the plan, such as chai, a banana or coffee, with one tap, or enter anything else with its calories and protein. Extras count toward the day's rings, the calendar estimate and the Ask Claude summary.
 - Recipes and cook mode list cooked grains and beans with their approximate dry weight.
 - Replace the generic dahi, paneer, tofu, milk and roasted edamame values with the ones on your own labels.
+- Tap **+ Quick add** on any Meals view for a protein shake, a restaurant meal, Greek yogurt or your own calories and protein. It counts as an extra for today.
+- Switch Groceries to **Batch prep** to see what to cook, prep and chop once for the days on the list, with the meals each item feeds.
+- Open the **Micronutrient watchlist** on the plan for the day's fibre, iron, vitamin B12, calcium and sodium, worked out from the planned meals. Ticking a B12, calcium or iron supplement on the Supplements page marks it covered.
 
 ### Calorie target
 
 - Log calories eaten and total daily burn on the Progress calendar.
 - With 14 or more days of logged intake and weigh-ins spread over at least 14 days in the last 3 weeks, your burn is estimated from your weight trend. Before that, it uses the average burn from your wrist device.
 - **Hold weight steady** aims for about your estimated burn. **Lean out** aims 500 kcal below it, eases to 250 kcal below if you lose more than 1% of your weight a week, and never suggests less than 1,500 kcal. Lean out also trims grain and oil, adds a jeera dahi protein bowl and raises protein to about 1.9 g per kg.
+- Lifting days (Monday, Wednesday, Friday) get 140 kcal more and the other days 105 kcal less, so the weekly total stays the same. The cycle is skipped when it would take a day below 1,500 kcal.
 
 ### Gym
 
@@ -53,12 +61,17 @@ Four tabs keep each screen short: **Today**, **Meals** (Plan, My menu, Recipes a
 - Swap an exercise for one that trains the same muscles with other equipment, such as a cable chest fly for the dumbbell fly or captain’s chair knee raises for lying leg raises.
 - Choose machine, band or slow-lowering pull-ups. Later weeks keep your last choice, so a gym without an assisted pull-up machine needs one tap. Only machine sets count toward your assistance records. Push-ups start on a bench until 15 clean reps feel steady.
 - Open **How to do it** to see a start and end figure with the worked muscles in colour. Tap **Play rep** or **Turn**, or drag, to move the live 3D figure. The app draws the figures itself.
+- Tag the last set of each lift **Easy**, **Solid** or **Max**. An easy top-of-range session moves the load up after one session; a max effort holds the load; two max sessions with no extra reps suggest dropping about 10%.
+- Turn on **Express (25 min)** to keep one push and one pull lift plus a superset pair, at two sets each, on busy days.
+- Missed a lifting day? **Shift week** moves the rest of the week back a day, or **Travel bodyweight** swaps today for a bodyweight session. **Undo** puts the week back.
+- Focus Mode reminds you to start a Traditional Strength Training workout on your Apple Watch for live heart rate and rings.
 - Skip lifting when your logged blood pressure is above 160/100, and skip all exercise above 180/110. Above 180/120 the app shows the recheck and emergency guidance.
 
 ### Progress and Health
 
+- See this week's working sets per muscle group (chest, back, legs, shoulders, arms and core), against the plan. Swapped exercises count toward the muscles they train.
 - Compare weight, blood pressure, active minutes and measurements over 4 or 12 weeks. A heatmap shows the last 12 weeks of meals and workouts. Charts answer pointer and keyboard and include a table view.
-- Paste steps, exercise minutes and resting heart rate from an iPhone Shortcut. See [Health shortcut](#health-shortcut).
+- Sync steps, exercise minutes, active energy, resting heart rate, HRV and sleep from an iPhone Shortcut. See [Health shortcut](#health-shortcut).
 - Read about optional creatine and ways to cover nutrients in a vegetarian diet, with links to NIH guidance.
 
 ### Your records
@@ -77,17 +90,19 @@ Four tabs keep each screen short: **Today**, **Meals** (Plan, My menu, Recipes a
 
 ## Health shortcut
 
-The app can't read Apple Health directly. A shortcut copies today's numbers, and you paste them on Today.
+The app can't read Apple Health directly. An iPhone Shortcut reads today's Apple Watch numbers and opens the app with them in a link, so nothing is typed.
 
-1. Open the **Shortcuts** app and tap **+**. Name it **Pulse Health**.
-2. Add **Find Health Samples**. Set Type to **Steps** and Start Date to **is today**. Add **Calculate Statistics** and choose **Sum**.
-3. Add another **Find Health Samples** for **Exercise Minutes** (Apple Exercise Time) today, then **Calculate Statistics** with **Sum**.
-4. Add **Find Health Samples** for **Resting Heart Rate**, sorted by Start Date, latest first, limit 1.
-5. Add a **Text** action with three lines: `Steps: [first Statistics]`, `Exercise: [second Statistics]` and `Resting HR: [Health Samples]`.
-6. Add **Copy to Clipboard**. Run the shortcut once and allow Health access.
-7. Run it each evening, then tap **Paste** on the Apple Health card or the Steps tile. If Safari blocks the clipboard, paste the text into the box under **Set up the iPhone Health shortcut**.
+1. Open the **Shortcuts** app and tap **+**. Name it **Pulse Sync**.
+2. Add **Find Health Samples** for **Steps**, Start Date **is today**, then **Calculate Statistics** with **Sum**.
+3. Do the same for **Exercise Minutes** and **Active Energy**, each with **Sum**.
+4. Add **Find Health Samples** for **Resting Heart Rate**, then for **Heart Rate Variability**, each sorted by Start Date, latest first, limit 1.
+5. Add **Find Health Samples** for **Sleep Analysis**, Start Date **is in the last 1 day**, Value **Asleep**, then **Calculate Statistics** with **Sum** (in hours).
+6. Add a **Text** action with this link, inserting each result as a variable:
+   `https://jayjoshi15.github.io/pulse-and-plates/#sync?steps=[Steps]&ex=[Exercise]&kcal=[Energy]&rhr=[Resting HR]&hrv=[HRV]&sleep=[Sleep]`
+7. Add **Copy to Clipboard**, then **Open URLs**. Run it once and allow Health access.
+8. Automate it: in Shortcuts, **Automation**, **+**, **Alarm**, **Is Stopped**, choose your Wake-Up alarm, set it to **Run Immediately** and pick **Pulse Sync**. Add a second automation at 9 pm for the day's steps.
 
-Exercise minutes replace that day's active minutes in your check-in. Nothing leaves your iPhone.
+The app saves the numbers to today, clears the link and shows what it synced. Any subset of the values works. A Home Screen app keeps its records apart from Safari, so if the link opens in Safari, open the Home Screen app and tap **Paste** on the Apple Watch card: the shortcut already copied the link. Steps, exercise minutes and active energy keep the higher value if you sync twice in a day. Nothing leaves your iPhone.
 
 ## Install on iPhone
 
