@@ -11,7 +11,7 @@ function setup(hash) {
  const nodes = new Map();
  const node = key => {
   if(!nodes.has(key))nodes.set(key,{
-   innerHTML:'',dataset:{},classList:{add(){},remove(){},toggle(){}},focus(){},setAttribute(){},addEventListener(){},close(){this.open=false},
+   innerHTML:'',dataset:{},classList:{add(){},remove(){},toggle(){}},focus(){},remove(){},setAttribute(){},addEventListener(){},close(){this.open=false},
    showModal(){this.open=true},querySelector:node,querySelectorAll(){return []}
   });
   return nodes.get(key);
@@ -20,7 +20,7 @@ function setup(hash) {
  const FixedDate=class extends Date{constructor(...args){super(...(args.length?args:[2026,11,9,8,30]))}static now(){return new Date(2026,11,9,8,30).getTime()}};
  const context = vm.createContext({
   Date:FixedDate,console,window:{addEventListener(){},scrollTo(){}},location:{hash},
-  document:{documentElement:{dataset:{}},querySelector:node,addEventListener:(k,v)=>listeners[k]=v},
+  document:{documentElement:{dataset:{}},querySelector:node,querySelectorAll:()=>[],addEventListener:(k,v)=>listeners[k]=v},
   localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
   FormData:class{constructor(form){this.form=form}get(key){return this.form.values[key]??null}},
   alert:message=>{throw Error(message)},
@@ -111,7 +111,7 @@ app.click({week:'0'});
 app.click({day:'0'});
 assert.match(app.node('#main').innerHTML,/Almond, walnut & cashew dahi/);
 app.click({swapBreakfast:''});
-assert.match(app.node('#sheet-content').innerHTML,/Swap breakfast/);
+assert.match(app.node('#sheet-content').innerHTML,/Choose breakfast/);
 assert.equal((app.node('#sheet-content').innerHTML.match(/data-choose-breakfast="/g)||[]).length,8);
 app.click({chooseBreakfast:'edamamedahi'});
 assert.equal(app.node('#sheet').open,false);
@@ -130,9 +130,13 @@ assert.equal(setup('#plan').run('idsFor(0,0)[0]'),'edamamedahi');
  chilla.click({swapBreakfast:''});
  const sheet=chilla.node('#sheet-content').innerHTML;
  assert.equal((sheet.match(/data-choose-breakfast="/g)||[]).length,8);
- assert.match(sheet,/Dal chillas take about 25 minutes plus soaking/);
- assert.match(sheet,/Toor dal paneer chilla<\/strong><small>541 kcal · 43 g protein · Cooked/);
- assert.match(sheet,/Lemon chana dahi chaat<\/strong><small>556 kcal · 38 g protein · Ready to eat/);
+ assert.match(sheet,/Dal chillas need the dal soaked first/);
+ assert.match(sheet,/Toor dal paneer chilla<\/strong><small>541 kcal · 43 g protein · 25 min<\/small><em class="option-change[^"]*">[+−±]\d+ g protein · [+−±]\d+ kcal<\/em>/);
+ assert.match(sheet,/Lemon chana dahi chaat<\/strong><small>556 kcal · 38 g protein · no cooking/);
+ // Filter chips for breakfasts with matches only; the chosen breakfast shows no change line.
+ assert.match(sheet,/data-pick-filter="ready"/);
+ assert.match(sheet,/data-pick-filter="gujarati"/);
+ assert.match(sheet,/aria-pressed="true"><span class="meal-thumb">[\s\S]*?<\/small><\/span><\/button>/);
  chilla.click({chooseBreakfast:'toorchilla'});
  assert.equal(chilla.node('#sheet').open,false);
  assert.equal(chilla.run('idsFor(1,2)[0]'),'toorchilla');
@@ -340,8 +344,19 @@ assert.ok(prepReload.run("recordChecks['ff-meal-swaps']({'0:2:1':'mixeddal'})"))
  assert.equal(guj.run('idsFor(0,1)[1]'),'mixeddal');
  guj.click({chooseMeal:'khichdikadhi',slot:'1'});
  assert.equal(storage.get('ff-meal-swaps-2'),'{}');
+ guj.click({chooseBreakfast:'bhurji'});
+ assert.equal(storage.get('ff-breakfasts-2'),'{"0:1":"bhurji"}');
+ // Picking the menu's own breakfast clears the swap, as it does for lunch and dinner.
  guj.click({chooseBreakfast:'khaman'});
- assert.equal(storage.get('ff-breakfasts-2'),'{"0:1":"khaman"}');
+ assert.equal(storage.get('ff-breakfasts-2'),'{}');
+ // A picker opened from Today carries its own menu week and day, whatever day Meals shows.
+ guj.click({chooseMeal:'palak',slot:'3',w:'2',d:'4'});
+ assert.equal(storage.get('ff-meal-swaps-2'),'{"2:4:3":"palak"}');
+ guj.click({chooseBreakfast:'bhurji',w:'3',d:'6'});
+ assert.equal(storage.get('ff-breakfasts-2'),'{"3:6":"bhurji"}');
+ // Out-of-range days fall back to the day open on Meals.
+ guj.click({chooseBreakfast:'chanadahi',w:'9',d:'1'});
+ assert.equal(storage.get('ff-breakfasts-2'),'{"3:6":"bhurji","0:1":"chanadahi"}');
  assert.ok(guj.run("recordChecks['ff-breakfasts-2']({'0:1':'bhurji'})&&!recordChecks['ff-breakfasts-2']({'0:1':'dalpaneer'})"));
  storage.delete('ff-breakfasts-2');storage.delete('ff-meal-swaps-2');
  // Fruit salt carries the khaman sodium; new pantry items sit in their aisles.
@@ -537,6 +552,80 @@ reload.run("month=dateFrom('2028-02-01');render()");
 assert.match(reload.node('#main').innerHTML,/data-date="2028-02-29"/);
 
 // Daily check-in: ranges, paired blood pressure and the lifting limits.
+// Cook mode: one step at a time, a timer where a step names minutes, swipe-free Back/Next, and ticking the right Today row at the end.
+{
+ const cook=setup('#today');
+ const plan=JSON.parse(cook.run('JSON.stringify(dayPlan(today))'));
+ const dinner=plan.ids[plan.mealSlots.indexOf(3)];
+ const steps=JSON.parse(cook.run('JSON.stringify(recipes['+JSON.stringify(dinner)+'].steps)'));
+ const content=()=>cook.node('#recipe-content').innerHTML;
+ // Opened from Today's dinner row, then switched into cook mode.
+ cook.click({recipe:dinner,todaySlot:'3'});
+ assert.equal(cook.run('cookSlot'),3);
+ cook.click({cookStart:''});
+ assert.equal(cook.run('cooking'),true);
+ assert.match(content(),/class="cook-mode"/);
+ assert.match(content(),/Get ready · screen stays on/);
+ assert.match(content(),/Get your ingredients ready <small class="fine" data-cook-count>0 of \d+ ready<\/small>/);
+ assert.match(content(),/data-cook-go="-1" disabled>Back/);
+ assert.match(content(),/data-cook-go="1">Start cooking/);
+ assert.match(content(),/role="progressbar"[^>]*aria-valuemax="\d+" aria-valuenow="1" aria-valuetext="Get ready"/);
+ // Each step shows alone; a step that names minutes offers its timer.
+ for(let at=0;at<steps.length;at++){
+  cook.click({cookGo:'1'});
+  assert.equal(cook.run('cookStep'),at);
+  assert.match(content(),new RegExp('Step '+(at+1)+' of '+steps.length));
+  assert.ok(content().includes('<p class="cook-step-text cook-focus" tabindex="-1">'+steps[at]+'</p>'),'step '+at);
+  const minutes=steps[at].match(/(\d+)(?:–\d+)?\s*(?:minutes|min)\b/)?.[1];
+  if(minutes)assert.match(content(),new RegExp('data-cook-timer="'+minutes*60+'" data-step-index="'+at+'">[\\s\\S]*?Start '+minutes+'-minute timer'));
+  else assert.doesNotMatch(content(),/data-cook-timer=/);
+  assert.match(content(),at===steps.length-1?/data-cook-go="1">Finish/:/data-cook-go="1">Next step/);
+ }
+ // A running timer stays visible while moving between steps, and Stop clears it.
+ const timed=steps.findIndex(step=>/\d+\s*(?:minutes|min)\b/.test(step));
+ if(timed>=0){
+  cook.run('cookStep='+timed+';recipeContent()');
+  cook.click({cookTimer:'600',stepIndex:String(timed)});
+  assert.match(content(),new RegExp('<span>Step '+(timed+1)+' timer</span><strong role="timer" data-timer-bar>10:00</strong>'));
+  assert.match(content(),/Restart \d+-minute timer/);
+  cook.click({cookGo:'-1'});
+  assert.match(content(),/data-timer-bar/);
+  cook.click({timerStop:''});
+  assert.doesNotMatch(content(),/data-timer-bar/);
+  cook.run('cookStep='+(steps.length-1)+';recipeContent()');
+ }
+ // Back never goes before Get ready, and Next never goes past the end.
+ cook.click({cookGo:'1'});
+ assert.equal(cook.run('cookStep'),steps.length);
+ cook.click({cookGo:'1'});
+ assert.equal(cook.run('cookStep'),steps.length);
+ assert.match(content(),/All done · screen stays on/);
+ assert.match(content(),/data-cook-eaten="3">[\s\S]*?Mark dinner as eaten/);
+ assert.match(content(),/data-cook-close>Close/);
+ // Marking it eaten ticks dinner, the row it was opened from, and nothing else.
+ cook.click({cookEaten:'3'});
+ assert.equal(cook.run("log[today][3]"),'done');
+ assert.equal(cook.run("log[today][1]"),undefined);
+ cook.run('recipeContent()');
+ assert.match(content(),/<p class="secondary" id="cook-status" role="status">Dinner is ticked off on Today\.<\/p>/);
+ assert.doesNotMatch(content(),/data-cook-eaten/);
+ // A stale button for a slot that doesn't match the recipe changes nothing.
+ cook.click({cookEaten:'1'});
+ assert.equal(cook.run("log[today][1]"),undefined);
+ // Full recipe leaves cook mode; opening the recipe again starts at Get ready.
+ cook.click({cookStop:''});
+ assert.equal(cook.run('cooking'),false);
+ assert.equal(cook.run('cookStep'),-1);
+ assert.doesNotMatch(content(),/class="cook-mode"/);
+ // From the Cook button there's no Today row, so the first planned slot not yet done is ticked.
+ cook.click({cook:dinner});
+ assert.equal(cook.run('cookSlot'),null);
+ assert.equal(cook.run('todaySlotFor('+JSON.stringify(dinner)+')'),3);
+ assert.equal(cook.run("todaySlotFor('no-such-recipe')"),null);
+ // Read aloud stays off where speech isn't available.
+ assert.doesNotMatch(content(),/data-read-aloud/);
+ assert.equal(cook.run("cookText(recipes["+JSON.stringify(dinner)+"],[])"),'Get ready. You need .');
+}
 const today=setup('#today');
 today.run("today='2026-12-07';selectedDate=today;checkins={};log={};workoutSets={};profile={weight:null,height:null}");
 for(const [entry,valid] of [
@@ -743,8 +832,8 @@ trim.run("bodyGoal='lean';profile={weight:null,height:null};calorieLog={}");
 // Lunch and dinner swap from a sheet; choosing the planned meal again clears the swap.
 trim.run("week=0;day=0;render()");
 trim.click({swapMeal:'1'});
-assert.match(trim.node('#sheet-content').innerHTML,/<h2 id="sheet-title">Swap lunch<\/h2>/);
-assert.match(trim.node('#sheet-content').innerHTML,/data-choose-meal="lemonquinoa" data-slot="1" aria-pressed="true"/);
+assert.match(trim.node('#sheet-content').innerHTML,/<h2 id="sheet-title">Choose lunch<\/h2>/);
+assert.match(trim.node('#sheet-content').innerHTML,/data-choose-meal="lemonquinoa" data-slot="1" data-w="0" data-d="0" data-tags="[a-z ]*" aria-pressed="true"/);
 trim.click({chooseMeal:'palak',slot:'1'});
 assert.equal(storage.get('ff-meal-swaps'),'{"0:0:1":"palak"}');
 assert.equal(trim.run('idsFor(0,0).join()'),'nutsdahi,palak,crispquinoa');
@@ -952,6 +1041,8 @@ assert.match(rings.node('#main').innerHTML,/class="strip-day is-today"[^>]*aria-
 // The spoken name of each strip day includes its visible number, and the letter is not read twice.
 assert.match(rings.node('#main').innerHTML,/class="strip-day is-today"[^>]*><small aria-hidden="true">W<\/small><strong><span class="visually-hidden">Wednesday, December <\/span>9<\/strong>/);
 assert.doesNotMatch(rings.node('#main').innerHTML,/strip-day[^>]*aria-label/);
+// Today: every meal not yet ticked has a change button for today's menu week and day.
+assert.equal((rings.node('#main').innerHTML.match(/class="icon-button task-change" data-swap-(meal="[13]"|breakfast) data-w="\d" data-d="\d" aria-label="Choose a different (breakfast|lunch|dinner)"/g)||[]).length,3);
 // The daily check-in comes straight after the plan, before the tiles.
 assert.ok(rings.node('#main').innerHTML.indexOf('id="checkin"')<rings.node('#main').innerHTML.indexOf('class="tile-grid"'));
 assert.match(rings.node('#main').innerHTML,/<span id="weekly-title">Last week<\/span><small>\d+ of \d+ workouts · \d+ min<\/small>/);
@@ -990,6 +1081,8 @@ assert.doesNotMatch(rings.node('#main').innerHTML,/weekly-title/);
 rings.run("programStart=savedRings;render()");
 assert.doesNotMatch(rings.node('#main').innerHTML,/data-backup-reminder/);
 rings.run("log={[today]:{scheduleVersion:2,0:'done'}};render()");
+assert.equal((rings.node('#main').innerHTML.match(/task-change/g)||[]).length,2);
+assert.doesNotMatch(rings.node('#main').innerHTML,/Choose a different breakfast/);
 // A few days of records don't need a backup nudge yet; a week of them does.
 assert.doesNotMatch(rings.node('#main').innerHTML,/data-backup-reminder/);
 rings.run("log={[dateKey(offset(dateFrom(today),-7))]:{scheduleVersion:2,0:'done'},[today]:{scheduleVersion:2,0:'done'}};render()");
@@ -1032,4 +1125,4 @@ resumed.run("today='2026-12-01';selectedDate=today;document.visibilityState='vis
 resumed.listeners.visibilitychange();
 assert.equal(resumed.run('today'),resumed.run('dateKey(new Date())'));
 assert.equal(resumed.run('selectedDate'),resumed.run('today'));
-console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, the lean-out goal, the weekly set volume and schedule change, push-ups and assisted pull-ups, the full-sets start week, ongoing program weeks, workout details, offline assets, legacy logs, the Ask Claude summary, auto trim and grocery scaling, meal and lift swaps, flip cards, credited meal photos, the adaptive calorie target, legs at three sets, light weeks, double progression, warm-ups, personal bests, pull-up types that carry forward, kg and lb loads, the gym plan with Smith press and new swaps, Focus Mode, Health paste, the Today rings and the four-tab layout with folded guidance.');
+console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, the lean-out goal, the weekly set volume and schedule change, push-ups and assisted pull-ups, the full-sets start week, ongoing program weeks, workout details, offline assets, legacy logs, the Ask Claude summary, auto trim and grocery scaling, meal and lift swaps, flip cards, credited meal photos, the adaptive calorie target, legs at three sets, light weeks, double progression, warm-ups, personal bests, pull-up types that carry forward, kg and lb loads, the gym plan with Smith press and new swaps, Focus Mode, Health paste, the Today rings, choosing meals, step-by-step cook mode and the four-tab layout with folded guidance.');

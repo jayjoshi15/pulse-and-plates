@@ -28,6 +28,7 @@ const icons={
  steps:'<path d="M8 3c1.7 0 2.5 1.8 2.5 4S9.4 11 8 11 5.5 9.2 5.5 7 6.3 3 8 3zM6 13h4v2a2 2 0 0 1-4 0zm10-7c1.7 0 2.5 1.8 2.5 4s-1.1 4-2.5 4-2.5-1.8-2.5-4 .8-4 2.5-4zm-2 10h4v2a2 2 0 0 1-4 0z"/>',
  walk:'<circle cx="13" cy="4.5" r="1.8"/><path d="m9 21 2.5-6.5 2.5 2.5V21m-6-9 2-4 3 1 2 3 2.5 1M11 9l-1.5 5.5"/>',
  play:'<path d="M8 5.5v13l10.5-6.5z"/>',
+ speaker:'<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
  swap:'<path d="M7 7h12l-3.5-3.5M17 17H5l3.5 3.5"/>',
  check:'<path d="m5.5 12.5 4.2 4.2L18.5 8"/>',
  share:'<path d="M12 3v12m-4.5-7.5L12 3l4.5 4.5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
@@ -251,7 +252,7 @@ let trimMode=read('ff-trim','auto');
 let backupAt=read('ff-backup-at',null);
 let pantry=read('ff-pantry',{});
 let pullUpLog=read('ff-pullup-type',{});
-let mealView='cards', carouselAt=null, activeTrim=false, cooking=false, cookTicks=new Set(), cookTimer=null;
+let mealView='cards', carouselAt=null, activeTrim=false, cooking=false, cookTicks=new Set(), cookTimer=null, cookStep=-1, cookSlot=null, readAloud=false;
 let focusSession=null, wakeLock=null;
 const flipped=new Set();
 const mealSwapKey=(w,d,slot)=>w+':'+d+':'+slot;
@@ -475,8 +476,8 @@ function dayMeals(menu){
 const currentMealSlot=()=>{const now=new Date(), hour=now.getHours()+now.getMinutes()/60;return hour<10.5?0:hour<16?1:3};
 function mealCard({id,slot,label},trim,index,count){
  const r=recipes[id], [kcal,protein]=mealNutrition(id,trim), key=slot+':'+id, open=flipped.has(key);
- const swap=slot===0?'<button type="button" class="glass-button" data-swap-breakfast>'+svg('swap')+'Swap</button>':
-  slot===1||slot===3?'<button type="button" class="glass-button" data-swap-meal="'+slot+'">'+svg('swap')+'Swap</button>':'';
+ const swap=slot===0?'<button type="button" class="glass-button" data-swap-breakfast aria-label="Choose a different breakfast">'+svg('swap')+'Choose</button>':
+  slot===1||slot===3?'<button type="button" class="glass-button" data-swap-meal="'+slot+'" aria-label="Choose a different '+slots[slot].toLowerCase()+'">'+svg('swap')+'Choose</button>':'';
  return '<article class="meal-card'+(open?' flipped':'')+'" data-meal-card="'+key+'" aria-roledescription="slide" aria-label="'+(index+1)+' of '+count+': '+label+'">'+
   '<div class="flip-inner"><div class="face front"'+(open?' inert':'')+'>'+mealArt(id)+
   '<button type="button" class="face-hit" data-flip="'+key+'" aria-expanded="'+open+'" aria-label="Show ingredients and method for '+r.name+'"></button>'+
@@ -542,21 +543,50 @@ function plan(){
  '<div class="meal-options"><div><label for="addon-select">Daily add-on</label><select id="addon-select">'+Object.keys(addOnPlans).map(key=>'<option value="'+key+'" '+(addOn===key?'selected':'')+'>'+addOnLabels[key]+(key==='none'?'':' · +'+sums(addOnPlans[key])[0]+' kcal')+'</option>').join('')+'</select></div></div></section>'+
  fold('portions','Portions and calories',planCalories(menu.ids,menu.totals[0])+'<p>'+portionNote+'</p><p>For resistance training'+(lean?' while losing fat':'')+', '+proteinReference+' is a practical reference. '+(lean?'A higher intake helps you keep muscle in a calorie deficit.':'Gains tend to level off around that intake.')+' If you have kidney disease, ask your clinician what protein intake suits you. Replace the generic dahi, paneer, tofu, milk and roasted edamame values with your own labels in <a href="#settings">Settings</a>.</p><p>Sodium excludes added salt. A quarter teaspoon of salt adds about 580 mg of sodium. <a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">Protein and resistance training review</a> · <a href="https://www.heart.org/en/healthy-living/healthy-eating/eat-smart/sodium/how-much-sodium-should-i-eat-per-day">AHA sodium guidance</a></p>');
 }
-function optionRow(id,attrs,pressed,tag){
+// Picker filters. A recipe can match several; chips with no matching recipes are left out.
+const gujaratiStyle=['khaman','bhurji','khichdikadhi','magpaneer','dalpaneer','tametapaneer'];
+const pulses=['chana','rajma','lobia','masoor','mixdal','moong','masoordal','toor','mag'];
+const pickFilters=[
+ ['quick','Under 20 min',r=>r.ready||r.time<20],
+ ['paneer','Paneer',r=>r.items.some(([key])=>key==='paneer')],
+ ['soy','Tofu & edamame',r=>r.items.some(([key])=>['tofu','edamame','dryedamame'].includes(key))],
+ ['dal','Dal & beans',r=>r.items.some(([key])=>pulses.includes(key))],
+ ['gujarati','Gujarati-style',r=>gujaratiStyle.includes(r.id)],
+ ['ready','No cooking',r=>Boolean(r.ready)]
+];
+const pickTags=id=>pickFilters.filter(([,,test])=>test(recipes[id])).map(([key])=>key);
+const signed=(value,unit)=>(value>0?'+':value<0?'−':'±')+Math.abs(value)+unit;
+function optionRow(id,attrs,pressed,tag,current){
  const r=recipes[id], [kcal,protein]=r.nutrition;
- return '<button type="button" class="option" '+attrs+' aria-pressed="'+pressed+'"><span class="meal-thumb">'+mealArt(id,'thumb')+'</span><span><strong>'+r.name+'</strong><small>'+kcal+' kcal · '+protein+' g protein'+(tag?' · '+tag:'')+'</small></span></button>';
+ // Compared with the meal chosen now, so the effect on the day's totals is clear before picking.
+ const change=current&&current!==id?'<em class="option-change'+(protein>=recipes[current].nutrition[1]?' up':'')+'">'+signed(protein-recipes[current].nutrition[1],' g protein')+' · '+signed(kcal-recipes[current].nutrition[0],' kcal')+'</em>':'';
+ return '<button type="button" class="option" '+attrs+' data-tags="'+pickTags(id).join(' ')+'" aria-pressed="'+pressed+'"><span class="meal-thumb">'+mealArt(id,'thumb')+'</span><span><strong>'+r.name+'</strong><small>'+kcal+' kcal · '+protein+' g protein · '+(r.ready?'no cooking':r.time+' min')+(tag?' · '+tag:'')+'</small>'+change+'</span></button>';
 }
-function mealSwapSheet(slot){
- const index=slot===1?1:2, current=idsFor(week,day)[index], planned=currentMenus()[week].sets[cycle[day]][index];
- const thisWeek=new Set(currentMenus()[week].sets.flatMap(set=>set.slice(1)));
+function pickChips(ids){
+ const chips=pickFilters.filter(([key])=>ids.some(id=>pickTags(id).includes(key)));
+ return '<div class="pick-filters" role="group" aria-label="Filter meals"><button type="button" class="chip" data-pick-filter="all" aria-pressed="true">All</button>'+
+  chips.map(([key,label])=>'<button type="button" class="chip" data-pick-filter="'+key+'" aria-pressed="false">'+label+'</button>').join('')+'</div>';
+}
+const pickNote=(w,d)=>days[d]+', menu week '+(w+1)+'. Your pick replaces the menu suggestion for this day and repeats every 4 weeks. Totals and groceries update to match.';
+function mealSwapSheet(slot,w=week,d=day){
+ const index=slot===1?1:2, current=idsFor(w,d)[index], planned=currentMenus()[w].sets[cycle[d]][index];
+ const thisWeek=new Set(currentMenus()[w].sets.flatMap(set=>set.slice(1)));
  const choices=mainChoices.slice().sort((a,b)=>(b===planned)-(a===planned)||thisWeek.has(b)-thisWeek.has(a)||recipes[b].nutrition[1]-recipes[a].nutrition[1]);
- return '<h2 id="sheet-title">Swap '+slots[slot].toLowerCase()+'</h2><p class="secondary">'+days[day]+', week '+(week+1)+'. Totals and groceries update to match.</p><div class="option-list">'+
-  choices.map(id=>optionRow(id,'data-choose-meal="'+id+'" data-slot="'+slot+'"',id===current,id===planned?'On the menu':thisWeek.has(id)?'This menu week':'')).join('')+'</div>';
+ return '<h2 id="sheet-title">Choose '+slots[slot].toLowerCase()+'</h2><p class="secondary">'+pickNote(w,d)+'</p>'+pickChips(choices)+'<div class="option-list">'+
+  choices.map(id=>optionRow(id,'data-choose-meal="'+id+'" data-slot="'+slot+'" data-w="'+w+'" data-d="'+d+'"',id===current,id===planned?'On the menu':thisWeek.has(id)?'This menu week':'',current)).join('')+'</div>'+
+  '<p class="fine pick-empty" hidden>No meals match this filter.</p>';
 }
-function breakfastSheet(){
- const current=idsFor(week,day)[0];
- return '<h2 id="sheet-title">Swap breakfast</h2><p class="secondary">Breakfasts for '+days[day]+'. Dal chillas take about 25 minutes plus soaking. Khaman and paneer bhurji take about 15 minutes.</p><div class="option-list">'+
-  breakfastRecipes.map(r=>optionRow(r.id,'data-choose-breakfast="'+r.id+'"',r.id===current,r.ready?'Ready to eat':'Cooked')).join('')+'</div>';
+function breakfastSheet(w=week,d=day){
+ const current=idsFor(w,d)[0], planned=currentMenus()[w].sets[cycle[d]][0];
+ const choices=breakfastRecipes.map(r=>r.id).sort((a,b)=>(b===planned)-(a===planned));
+ return '<h2 id="sheet-title">Choose breakfast</h2><p class="secondary">'+pickNote(w,d)+' Dal chillas need the dal soaked first.</p>'+pickChips(choices)+'<div class="option-list">'+
+  choices.map(id=>optionRow(id,'data-choose-breakfast="'+id+'" data-w="'+w+'" data-d="'+d+'"',id===current,id===planned?'On the menu':'',current)).join('')+'</div>'+
+  '<p class="fine pick-empty" hidden>No breakfasts match this filter.</p>';
+}
+// The menu week and day a picker button refers to: its own data, or the day open on Meals.
+function pickDay(ds){
+ const w=Number(ds.w), d=Number(ds.d);
+ return Number.isInteger(w)&&w>=0&&w<4&&Number.isInteger(d)&&d>=0&&d<7&&ds.w!==undefined&&ds.d!==undefined?[w,d]:[week,day];
 }
 function library(){
  return head('Meals',segments('plan'))+'<input id="search" class="filter" type="search" aria-label="Find a recipe or ingredient" placeholder="Search recipes or ingredients"><div id="recipe-results" class="meal-grid" aria-live="polite"></div>';
@@ -1154,10 +1184,11 @@ function todayTargets(){
   {key:'move',label:'Active this week',value:weekMinutes(mondayOf(dateFrom(today))),goal:150,unit:' min'}
  ];
 }
-function taskRow(slot,label,title,meta,open,done){
+function taskRow(slot,label,title,meta,open,done,change=''){
  return '<li class="task'+(done?' is-done':'')+'"><button class="check" type="button" data-today-task="'+slot+'" aria-pressed="'+done+'" aria-label="'+(slot>workoutSlot?title:label)+' done">'+
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 12.5 3.6 3.6L17.5 8.7"/></svg></button>'+
-  '<button class="task-main" type="button" '+open+'><small>'+label+'</small><strong>'+title+'</strong><span>'+meta+'</span></button></li>';
+  '<button class="task-main" type="button" '+open+'><small>'+label+'</small><strong>'+title+'</strong><span>'+meta+'</span></button>'+
+  (change&&!done?'<button type="button" class="icon-button task-change" '+change+' aria-label="Choose a different '+label.toLowerCase()+'">'+svg('swap')+'</button>':'')+'</li>';
 }
 function tile(icon,tone,title,value,caption,action,status=''){
  const link=action[0]==='#';
@@ -1331,7 +1362,11 @@ function summary(){
   '<ul class="ring-legend">'+data.map(ring=>'<li class="ring-'+ring.key+'"><span>'+ring.label+'</span><strong>'+ring.text+'</strong></li>').join('')+'</ul></section>'+
   weekStrip()+'</div>'+
   '<section class="card plan-card" aria-labelledby="today-plan-title"><div class="card-head"><h2 id="today-plan-title">Today’s plan</h2><a class="card-link" href="#plan">All meals</a></div><ul class="task-list">'+
-  ids.map((id,i)=>{const slot=mealSlots[i], r=recipes[id], [kcal,protein]=mealNutrition(id,trim);return taskRow(slot,slots[slot],r.name,kcal+' kcal · '+protein+' g protein','data-recipe="'+id+'"'+(trims(id,trim)?' data-trim':''),entry[slot]==='done')}).join('')+
+  ids.map((id,i)=>{
+   const slot=mealSlots[i], r=recipes[id], [kcal,protein]=mealNutrition(id,trim), where=' data-w="'+weekOf(date)+'" data-d="'+dayOf(date)+'"';
+   const change=previousPlan?'':i===0?'data-swap-breakfast'+where:'data-swap-meal="'+slot+'"'+where;
+   return taskRow(slot,slots[slot],r.name,kcal+' kcal · '+protein+' g protein','data-recipe="'+id+'" data-today-slot="'+slot+'"'+(trims(id,trim)?' data-trim':''),entry[slot]==='done',change);
+  }).join('')+
   taskRow(workoutSlot,'Workout',workout.name,workout.duration,'data-open-workout="'+today+'"',entry[workoutSlot]==='done')+
   datedAddOns(today,previousPlan).map(id=>{const r=recipes[id];return taskRow(addOnSlots[id],'Add-on',r.name,r.nutrition[0]+' kcal · '+r.nutrition[1]+' g protein','data-recipe="'+id+'"',entry[addOnSlots[id]]==='done')}).join('')+'</ul></section></div>'+
   '<details class="fold checkin-card" id="checkin"'+openAttr('checkin')+'><summary>Daily check-in<small>'+checkinSummary(today)+'</small></summary><div class="fold-body">'+checkinForm(today)+'</div></details>'+
@@ -1871,24 +1906,87 @@ function flipCard(key){
 function recipeContent(){
  const r=recipes[activeRecipe], [kcal,protein,sodium]=mealNutrition(activeRecipe,activeTrim), items=mealItems(activeRecipe,activeTrim);
  const content=document.querySelector('#recipe-content');
+ dialog.classList.toggle('cooking',cooking);
  if(cooking){content.innerHTML=cookContent(r,items);return}
  content.innerHTML=(photoOf(activeRecipe)?'<div class="recipe-photo">'+mealArt(activeRecipe)+'</div>':'')+'<div class="kicker">'+(r.ready?'Ready to eat':'Full recipe')+'</div><h2 id="recipe-title">'+r.name+'</h2><p class="secondary">'+r.time+' min active · '+kcal+' kcal · '+protein+' g protein · '+sodium+' mg sodium per serving'+(trims(activeRecipe,activeTrim)?' · trimmed for your target':'')+'</p>'+
  '<div class="actions"><button class="button" data-portion="-1" aria-label="Fewer servings" '+(portions===1?'disabled':'')+'>−</button><span class="pill" aria-live="polite">'+portions+' '+(portions===1?'serving':'servings')+'</span><button class="button" data-portion="1" aria-label="More servings" '+(portions===8?'disabled':'')+'>+</button>'+
  '<button class="button primary" type="button" data-cook-start>'+svg('cook')+'Cook mode</button></div>'+
  '<h3 class="recipe-heading">Ingredients</h3><ul class="ingredients">'+items.map(([key,g])=>'<li>'+g*portions+' g '+foods[key][0]+dryNote(key,g*portions)+'</li>').join('')+'</ul><h3>Method</h3>'+(portions>1&&!r.ready?'<p class="fine">Scale recipe water and piece counts by '+portions+'. Cook in batches to avoid crowding, and check doneness.</p>':'')+'<ol>'+r.steps.map(step=>'<li>'+step+'</li>').join('')+'</ol><p class="fine">Nutrition is approximate, especially for homemade dahi and paneer. Sodium excludes added salt. Use labels for packaged foods. All recipes are egg-free and contain no protein supplements.</p>'+photoCredit(activeRecipe);
 }
-// Cook mode keeps the screen on, ticks off ingredients and runs a timer for any step that names minutes.
+// Cook mode walks through a recipe one screen at a time: get ready with the ingredients, each step, then done.
+// The screen stays on, timers keep running between steps, and steps can be read aloud.
+const canSpeak=()=>'speechSynthesis'in globalThis&&typeof globalThis.SpeechSynthesisUtterance==='function';
+function speak(text){
+ if(!readAloud||!canSpeak())return;
+ speechSynthesis.cancel();
+ const line=new SpeechSynthesisUtterance(text);
+ line.lang=document.documentElement.lang||'en';
+ speechSynthesis.speak(line);
+}
+const stopSpeaking=()=>{if(canSpeak())speechSynthesis.cancel()};
+const clockText=seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+const stepMinutes=step=>step.match(/(\d+)(?:–\d+)?\s*(?:minutes|min)\b/)?.[1];
+// The Today slot a recipe fills, so the last screen can tick it off.
+// When the same dish fills two slots, the row it was opened from wins, then the first one not yet ticked off.
+function todaySlotFor(id){
+ const {ids,mealSlots,previousPlan}=dayPlan(today), entry=log[today]||{};
+ const matches=mealSlots.filter((_,i)=>ids[i]===id).concat(datedAddOns(today,previousPlan).includes(id)?[addOnSlots[id]]:[]);
+ // A recipe opened from a Today row ticks that row.
+ if(matches.includes(cookSlot))return cookSlot;
+ return matches.find(slot=>entry[slot]!=='done')??matches[0]??null;
+}
+function cookText(r,items){
+ if(cookStep<0)return 'Get ready. You need '+items.map(([key,g])=>g*portions+' grams '+foods[key][0].toLowerCase()).join(', ')+'.';
+ if(cookStep<r.steps.length)return 'Step '+(cookStep+1)+'. '+r.steps[cookStep];
+ return 'All done. Enjoy your meal.';
+}
 function cookContent(r,items){
- const eatBy=r.ready||r.breakfast?'':'<p class="eat-by">'+svg('timer')+'<span>Batch-cooking? Chill portions within 2 hours and eat them by <strong>'+dayDate.format(offset(dateFrom(today),3))+'</strong>, 3–4 days at most. Freeze the rest.</span></p>';
- return '<div class="kicker">Cook mode · screen stays on</div><h2 id="recipe-title">'+r.name+'</h2>'+eatBy+
- '<h3>Ingredients <small class="fine">'+cookTicks.size+' of '+items.length+' ready</small></h3><ul class="tick-list">'+items.map(([key,g],i)=>'<li><label><input type="checkbox" data-cook-tick="'+i+'"'+(cookTicks.has(i)?' checked':'')+'> <span>'+g*portions+' g '+foods[key][0]+dryNote(key,g*portions)+'</span></label></li>').join('')+'</ul>'+
- '<h3>Steps</h3><ol class="cook-steps">'+r.steps.map((step,i)=>{
-  const match=step.match(/(\d+)(?:–\d+)?\s*(?:minutes|min)\b/);
-  return '<li><p>'+step+'</p>'+(match?'<div class="cook-timer"><button type="button" class="chip" data-cook-timer="'+Number(match[1])*60+'" data-step-index="'+i+'">'+svg('timer')+'Start '+match[1]+'-minute timer</button><span class="cook-time" data-timer-for="'+i+'" role="timer"></span></div>':'')+'</li>';
- }).join('')+'</ol><div class="actions"><button type="button" class="button" data-cook-stop>Exit cook mode</button></div>';
+ const total=r.steps.length, at=cookStep=Math.max(-1,Math.min(cookStep,total));
+ const ticks='<ul class="tick-list">'+items.map(([key,g],i)=>'<li><label><input type="checkbox" data-cook-tick="'+i+'"'+(cookTicks.has(i)?' checked':'')+'> <span>'+g*portions+' g '+foods[key][0]+dryNote(key,g*portions)+'</span></label></li>').join('')+'</ul>';
+ const count='<small class="fine" data-cook-count>'+cookTicks.size+' of '+items.length+' ready</small>';
+ const label=at<0?'Get ready':at<total?'Step '+(at+1)+' of '+total:'All done';
+ const progress='<div class="cook-progress" role="progressbar" aria-label="Recipe progress" aria-valuemin="0" aria-valuemax="'+(total+1)+'" aria-valuenow="'+Math.min(at+2,total+1)+'" aria-valuetext="'+label+'">'+Array.from({length:total+1},(_,i)=>'<i'+(i<=at+1?' class="on"':'')+'></i>').join('')+'</div>';
+ const timer=cookTimer?'<div class="cook-timer-bar">'+svg('timer')+'<span>Step '+(cookTimer.index+1)+' timer</span><strong role="timer" data-timer-bar>'+clockText(Math.max(0,Math.ceil((cookTimer.end-Date.now())/1000)))+'</strong><button type="button" class="button small" data-timer-stop>Stop</button></div>':'';
+ let body;
+ if(at<0){
+  const eatBy=r.ready||r.breakfast?'':'<p class="eat-by">'+svg('timer')+'<span>Batch-cooking? Chill portions within 2 hours and eat them by <strong>'+dayDate.format(offset(dateFrom(today),3))+'</strong>, 3–4 days at most. Freeze the rest.</span></p>';
+  body='<h3 class="cook-focus" tabindex="-1">Get your ingredients ready '+count+'</h3><p class="secondary">Tick each one off as you set it out. '+total+' step'+(total===1?'':'s')+', about '+r.time+' minutes.</p>'+ticks+eatBy;
+ }else if(at<total){
+  const minutes=stepMinutes(r.steps[at]);
+  body='<p class="cook-step-text cook-focus" tabindex="-1">'+r.steps[at]+'</p>'+
+   (minutes?'<div class="cook-timer"><button type="button" class="button" data-cook-timer="'+Number(minutes)*60+'" data-step-index="'+at+'">'+svg('timer')+(cookTimer?.index===at?'Restart':'Start')+' '+minutes+'-minute timer</button></div>':'')+
+   '<details class="tips cook-ingredients"><summary>Ingredients '+count+'</summary>'+ticks+'</details>';
+ }else{
+  const slot=todaySlotFor(activeRecipe), done=slot!==null&&log[today]?.[slot]==='done';
+  const name=slot===null?'':slot>workoutSlot?'add-on':slots[slot].toLowerCase();
+  body='<p class="cook-step-text cook-focus" tabindex="-1">All done. Enjoy your meal.</p>'+
+   (slot===null||done?'':'<button type="button" class="button primary" data-cook-eaten="'+slot+'">'+svg('check')+'Mark '+name+' as eaten</button>')+
+   '<p class="secondary" id="cook-status" role="status">'+(done?capital(name)+' is ticked off on Today.':'')+'</p>';
+ }
+ return '<div class="cook-mode"><header class="cook-head"><div class="kicker">'+label+' · screen stays on</div><h2 id="recipe-title">'+r.name+'</h2>'+progress+
+  '<div class="cook-tools">'+(canSpeak()?'<button type="button" class="chip" data-read-aloud aria-pressed="'+readAloud+'">'+svg('speaker')+'Read aloud</button>':'')+'<button type="button" class="chip" data-cook-stop>Full recipe</button></div></header>'+timer+
+  '<div class="cook-body" data-cook-swipe>'+body+'</div>'+
+  '<nav class="cook-nav" aria-label="Recipe steps"><button type="button" class="button" data-cook-go="-1"'+(at<0?' disabled':'')+'>Back</button>'+
+  (at<total?'<button type="button" class="button primary" data-cook-go="1">'+(at<0?'Start cooking':at===total-1?'Finish':'Next step')+'</button>':'<button type="button" class="button primary" data-cook-close>Close</button>')+'</nav></div>';
+}
+// Moves between cook mode screens, keeps focus on the new content and reads it aloud when that's on.
+function cookGo(change){
+ const r=recipes[activeRecipe], next=Math.max(-1,Math.min(cookStep+change,r.steps.length));
+ if(next===cookStep)return;
+ cookStep=next;
+ recipeContent();
+ dialog.querySelector('.cook-focus')?.focus({preventScroll:true});
+ dialog.scrollTop=0;
+ speak(cookText(r,mealItems(activeRecipe,activeTrim)));
+}
+function stopCooking(){
+ cooking=false;cookStep=-1;stopSpeaking();
+ clearInterval(cookTimer?.interval);cookTimer=null;
+ dialog.classList.remove('cooking');
+ if(!focusSession)keepAwake(false);
 }
 function openRecipe(id,trim,trigger,cook=false){
- activeRecipe=id;activeTrim=Boolean(trim);portions=1;cooking=cook;cookTicks=new Set();
+ activeRecipe=id;activeTrim=Boolean(trim);portions=1;cooking=cook;cookTicks=new Set();cookStep=-1;
  opener=trigger;
  recipeContent();
  if(!dialog.open)dialog.showModal();
@@ -1899,11 +1997,12 @@ function runCookTimer(seconds,index){
  prepareChime();
  const end=Date.now()+seconds*1000;
  const tick=()=>{
-  const label=document.querySelector('[data-timer-for="'+index+'"]'), left=Math.max(0,Math.ceil((end-Date.now())/1000));
-  if(label)label.textContent=left?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Done';
-  if(!left){clearInterval(cookTimer.interval);cookTimer=null;chime()}
+  const left=Math.max(0,Math.ceil((end-Date.now())/1000));
+  for(const label of document.querySelectorAll('[data-timer-bar]'))label.textContent=left?clockText(left):'Done';
+  if(!left){clearInterval(cookTimer.interval);cookTimer=null;for(const button of document.querySelectorAll('[data-timer-stop]'))button.textContent='OK';chime();speak('Step '+(Number(index)+1)+' timer is done.')}
  };
- cookTimer={interval:setInterval(tick,250),index};
+ cookTimer={interval:setInterval(tick,250),index:Number(index),end};
+ if(cooking){recipeContent();dialog.querySelector('[data-cook-timer]')?.focus({preventScroll:true})}
  tick();
 }
 function recordStatus(date,task,status){
@@ -2034,8 +2133,22 @@ function startProgram(start=dateKey(new Date())){
 }
 dialog.setAttribute('aria-labelledby','recipe-title');
 dialog.addEventListener('close',()=>{
- if(cooking){cooking=false;clearInterval(cookTimer?.interval);cookTimer=null;if(!focusSession)keepAwake(false)}
+ if(cooking)stopCooking();
  opener?.focus();
+});
+// Cook mode: swipe left or right on a step, or use the arrow keys, to move between steps.
+let swipeStart=null;
+dialog.addEventListener('touchstart',event=>{if(cooking&&event.target.closest('[data-cook-swipe]'))swipeStart=[event.touches[0].clientX,event.touches[0].clientY]},{passive:true});
+dialog.addEventListener('touchend',event=>{
+ if(!cooking||!swipeStart)return;
+ const [x,y]=swipeStart, dx=event.changedTouches[0].clientX-x, dy=event.changedTouches[0].clientY-y;
+ swipeStart=null;
+ if(Math.abs(dx)>60&&Math.abs(dy)<45)cookGo(dx<0?1:-1);
+},{passive:true});
+dialog.addEventListener('keydown',event=>{
+ if(!cooking||!['ArrowLeft','ArrowRight'].includes(event.key)||event.target.closest('input,textarea,select'))return;
+ event.preventDefault();
+ cookGo(event.key==='ArrowRight'?1:-1);
 });
 sheet.addEventListener('close',()=>sheetOpener?.focus());
 focusDialog.addEventListener('cancel',event=>{event.preventDefault();closeFocus()});
@@ -2113,7 +2226,7 @@ document.addEventListener('change',e=>{
  }
  if(cookTick!==undefined){
   if(e.target.checked)cookTicks.add(Number(cookTick));else cookTicks.delete(Number(cookTick));
-  const count=dialog.querySelector('h3 small');
+  const count=dialog.querySelector('[data-cook-count]');
   if(count)count.textContent=cookTicks.size+' of '+dialog.querySelectorAll('[data-cook-tick]').length+' ready';
  }
  if(e.target.id==='prep-days'){prepDays=Number(e.target.value);render(false,'#prep-days')}
@@ -2263,29 +2376,60 @@ document.addEventListener('click',e=>{
  const button=e.target.closest('button');
  if(!button)return;
  const ds=button.dataset;
- if(ds.recipe){openRecipe(ds.recipe,'trim'in ds,button);return}
- if(ds.cook){openRecipe(ds.cook,'trim'in ds,button,true);return}
- if('cookStart'in ds){cooking=true;cookTicks=new Set();recipeContent();keepAwake(true);dialog.querySelector('[data-cook-stop]')?.scrollIntoView?.({block:'nearest'});return}
- if('cookStop'in ds){cooking=false;clearInterval(cookTimer?.interval);cookTimer=null;if(!focusSession)keepAwake(false);recipeContent();dialog.querySelector('[data-cook-start]')?.focus();return}
+ if(ds.recipe){openRecipe(ds.recipe,'trim'in ds,button);cookSlot=ds.todaySlot===undefined?null:Number(ds.todaySlot);return}
+ if(ds.cook){openRecipe(ds.cook,'trim'in ds,button,true);cookSlot=null;return}
+ if('cookStart'in ds){cooking=true;cookTicks=new Set();cookStep=-1;recipeContent();keepAwake(true);dialog.scrollTop=0;dialog.querySelector('.cook-focus')?.focus({preventScroll:true});return}
+ if('cookStop'in ds){stopCooking();recipeContent();dialog.querySelector('[data-cook-start]')?.focus();return}
+ if(ds.cookGo){cookGo(Number(ds.cookGo));return}
+ if('cookClose'in ds){dialog.close();return}
+ if('readAloud'in ds){
+  readAloud=!readAloud;
+  button.setAttribute('aria-pressed',String(readAloud));
+  if(readAloud)speak(cookText(recipes[activeRecipe],mealItems(activeRecipe,activeTrim)));else stopSpeaking();
+  return;
+ }
+ if('timerStop'in ds){clearInterval(cookTimer?.interval);cookTimer=null;recipeContent();dialog.querySelector('[data-cook-go="1"],[data-cook-close]')?.focus();return}
+ if(ds.cookEaten!==undefined){
+  const slot=ds.cookEaten;
+  if(todaySlotFor(activeRecipe)===Number(slot)&&recordStatus(today,slot,'done')){
+   render(false);
+   // Swap the button for the message in place, so the status region announces it.
+   dialog.querySelector('[data-cook-close]')?.focus();
+   dialog.querySelector('[data-cook-eaten]')?.remove();
+   const status=dialog.querySelector('#cook-status');
+   if(status)status.textContent=capital(Number(slot)>workoutSlot?'add-on':slots[slot].toLowerCase())+' is ticked off on Today.';
+  }
+  return;
+ }
  if(ds.cookTimer){runCookTimer(Number(ds.cookTimer),ds.stepIndex);return}
  if(ds.portion){portions+=Number(ds.portion);recipeContent();(dialog.querySelector('[data-portion="'+ds.portion+'"]:enabled')||dialog.querySelector('.close')).focus();return}
  if('openMenu'in ds){openSheet(menuSheet(),button);return}
  if(ds.flip){flipCard(ds.flip);return}
  if(ds.dot!==undefined){const carousel=main.querySelector('[data-carousel]');scrollToCard(carousel,carousel?.querySelectorAll('.meal-card')[Number(ds.dot)]);return}
  if(ds.mealView&&['cards','list'].includes(ds.mealView)){mealView=ds.mealView;render(false,'[data-meal-view="'+mealView+'"]');return}
- if(ds.swapMeal){openSheet(mealSwapSheet(Number(ds.swapMeal)),button);return}
- if('swapBreakfast'in ds){openSheet(breakfastSheet(),button);return}
+ if(['1','3'].includes(ds.swapMeal)){openSheet(mealSwapSheet(Number(ds.swapMeal),...pickDay(ds)),button);return}
+ if('swapBreakfast'in ds){openSheet(breakfastSheet(...pickDay(ds)),button);return}
+ if(ds.pickFilter){
+  const key=ds.pickFilter, list=sheet.querySelectorAll('.option-list .option');
+  sheet.querySelectorAll('[data-pick-filter]').forEach(chip=>chip.setAttribute('aria-pressed',String(chip===button)));
+  list.forEach(option=>{option.hidden=key!=='all'&&!option.dataset.tags.split(' ').includes(key)});
+  sheet.querySelector('.pick-empty').hidden=[...list].some(option=>!option.hidden);
+  return;
+ }
+ // After a pick, focus goes back to the button that opened the picker, wherever it was.
+ const reopen=()=>{const back=sheetOpener?.dataset?.swapMeal?'[data-swap-meal="'+sheetOpener.dataset.swapMeal+'"]':'[data-swap-breakfast]';closeSheet();render(false,back)};
  if(ds.chooseMeal&&validMain(ds.chooseMeal)&&['1','3'].includes(ds.slot)){
-  const era=earlierEra(today), slot=Number(ds.slot), planned=currentMenus()[week].sets[cycle[day]][slot===1?1:2], next={...swaps[era].main};
-  if(ds.chooseMeal===planned)delete next[mealSwapKey(week,day,slot)];else next[mealSwapKey(week,day,slot)]=ds.chooseMeal;
+  const era=earlierEra(today), slot=Number(ds.slot), [w,d]=pickDay(ds), planned=currentMenus()[w].sets[cycle[d]][slot===1?1:2], next={...swaps[era].main};
+  if(ds.chooseMeal===planned)delete next[mealSwapKey(w,d,slot)];else next[mealSwapKey(w,d,slot)]=ds.chooseMeal;
   if(saveChoice(swapStores[era][1],next,'Your browser could not save this meal swap.'))swaps[era].main=next;
-  closeSheet();render(false);
+  reopen();
   return;
  }
  if(ds.chooseBreakfast&&validBreakfast(ds.chooseBreakfast)){
-  const era=earlierEra(today), next={...swaps[era].breakfast,[swapKey(week,day)]:ds.chooseBreakfast};
+  const era=earlierEra(today), [w,d]=pickDay(ds), planned=currentMenus()[w].sets[cycle[d]][0], next={...swaps[era].breakfast};
+  if(ds.chooseBreakfast===planned)delete next[swapKey(w,d)];else next[swapKey(w,d)]=ds.chooseBreakfast;
   if(saveChoice(swapStores[era][0],next,'Your browser could not save this meal swap.'))swaps[era].breakfast=next;
-  closeSheet();render(false);
+  reopen();
   return;
  }
  if('trimToggle'in ds){

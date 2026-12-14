@@ -76,9 +76,9 @@ async function walkThrough(page){
  await page.getByLabel('Daily add-on',{exact:true}).selectOption('none');
  assert.equal(await carousel.locator('.meal-card').count(),3);
 
- // Swap breakfast from a sheet of ready-to-eat options.
+ // Choose breakfast from a sheet of ready-to-eat options.
  await carousel.locator('[data-swap-breakfast]').click();
- const sheet=page.getByRole('dialog',{name:'Swap breakfast'});
+ const sheet=page.getByRole('dialog',{name:'Choose breakfast'});
  await sheet.waitFor();
  assert.equal(await sheet.locator('[data-choose-breakfast][aria-pressed="true"]').getAttribute('data-choose-breakfast'),'nutsdahi');
  await sheet.locator('[data-choose-breakfast="edamamedahi"]').click();
@@ -102,12 +102,23 @@ async function walkThrough(page){
  assert.equal(await faces(),'visible,hidden');
  await page.waitForFunction(()=>document.activeElement?.matches('.face-hit'));
 
- // Swap lunch for another main, then back to the planned one.
+ // Choose lunch for another main, then back to the planned one.
  const lunch=carousel.locator('.meal-card').nth(1);
  const planned=await lunch.locator('h3').first().innerText();
  await lunch.locator('[data-swap-meal="1"]').click();
- const lunchSheet=page.getByRole('dialog',{name:'Swap lunch'});
+ const lunchSheet=page.getByRole('dialog',{name:'Choose lunch'});
  await lunchSheet.waitFor();
+ // Filter chips narrow the choices, and All brings them back.
+ const choices=lunchSheet.locator('[data-choose-meal]:visible');
+ const all=await choices.count();
+ await lunchSheet.getByRole('button',{name:'Paneer',exact:true}).click();
+ const paneerCount=await choices.count();
+ assert.ok(paneerCount>0&&paneerCount<all,paneerCount+' of '+all);
+ for(const tags of await choices.evaluateAll(nodes=>nodes.map(node=>node.dataset.tags)))assert.match(tags,/\bpaneer\b/);
+ assert.equal(await lunchSheet.getByRole('button',{name:'Paneer',exact:true}).getAttribute('aria-pressed'),'true');
+ await lunchSheet.getByRole('button',{name:'All',exact:true}).click();
+ assert.equal(await choices.count(),all);
+ assert.match(await lunchSheet.locator('[data-choose-meal][aria-pressed="false"]').first().innerText(),/[+−]\d+ g protein · [+−]\d+ kcal/);
  const other=lunchSheet.locator('[data-choose-meal][aria-pressed="false"]').first();
  const otherName=await other.locator('strong').innerText();
  await other.click();
@@ -122,6 +133,29 @@ async function walkThrough(page){
  await breakfast.locator('[data-cook]').click();
  const recipe=page.getByRole('dialog',{name:'Roasted edamame & mint dahi'});
  await recipe.locator('.tick-list').waitFor();
+ // Cook mode shows one step at a time: Get ready, then each step, with Back and Next, arrow keys and a count of ticked ingredients.
+ const kicker=()=>recipe.locator('.kicker').innerText();
+ assert.match(await kicker(),/get ready/i);
+ assert.equal(await recipe.getByRole('button',{name:'Back',exact:true}).isDisabled(),true);
+ await recipe.locator('[data-cook-tick]').first().check();
+ assert.match(await recipe.locator('[data-cook-count]').innerText(),/^1 of \d+ ready$/);
+ await recipe.getByRole('button',{name:'Start cooking'}).click();
+ assert.match(await kicker(),/step 1 of 2/i);
+ assert.match(await recipe.locator('.cook-step-text').innerText(),/^Stir diced cucumber/);
+ await page.waitForFunction(()=>document.activeElement?.matches('.cook-focus'));
+ await page.keyboard.press('ArrowRight');
+ assert.match(await kicker(),/step 2 of 2/i);
+ await page.keyboard.press('ArrowLeft');
+ assert.match(await kicker(),/step 1 of 2/i);
+ await recipe.getByRole('button',{name:'Next step'}).click();
+ await recipe.getByRole('button',{name:'Finish'}).click();
+ assert.match(await kicker(),/all done/i);
+ assert.match(await recipe.locator('.cook-step-text').innerText(),/All done/);
+ // Full recipe goes back to the list view, and Cook mode starts again from Get ready.
+ await recipe.getByRole('button',{name:'Full recipe'}).click();
+ await recipe.locator('[data-cook-start]').waitFor();
+ await recipe.locator('[data-cook-start]').click();
+ assert.match(await recipe.locator('[data-cook-count]').innerText(),/^0 of \d+ ready$/);
  await page.keyboard.press('Escape');
  await recipe.waitFor({state:'hidden'});
  await page.getByRole('button',{name:'List',exact:true}).click();
@@ -307,6 +341,32 @@ async function todayFlow(browser){
  assert.match(await ring('protein').innerText(),/^[1-9]\d* of \d+ g$/);
 
  assert.equal(await page.evaluate(()=>document.activeElement.dataset.todayTask),'0');
+ // A done meal can't be changed; lunch and dinner each have a change button that opens their picker.
+ assert.equal(await page.getByRole('button',{name:'Choose a different breakfast'}).count(),0);
+ await page.getByRole('button',{name:'Choose a different dinner'}).click();
+ const dinnerSheet=page.getByRole('dialog',{name:'Choose dinner'});
+ await dinnerSheet.waitFor();
+ const dinnerPick=dinnerSheet.locator('[data-choose-meal][aria-pressed="false"]').first();
+ const dinnerName=await dinnerPick.locator('strong').innerText();
+ await dinnerPick.click();
+ await dinnerSheet.waitFor({state:'hidden'});
+ assert.match(await page.locator('[data-today-slot="3"]').innerText(),new RegExp(dinnerName.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
+ await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Choose a different dinner');
+ // Cooking it from Today and marking it eaten ticks dinner.
+ await page.locator('[data-today-slot="3"]').click();
+ const dinnerRecipe=page.getByRole('dialog',{name:dinnerName});
+ await dinnerRecipe.locator('[data-cook-start]').click();
+ while(await dinnerRecipe.locator('[data-cook-go="1"]').count())await dinnerRecipe.locator('[data-cook-go="1"]').click();
+ await dinnerRecipe.getByRole('button',{name:'Mark dinner as eaten'}).click();
+ await page.waitForFunction(()=>document.querySelector('#cook-status')?.textContent==='Dinner is ticked off on Today.');
+ assert.equal(await dinnerRecipe.locator('[data-cook-eaten]').count(),0);
+ assert.equal(await page.evaluate(()=>document.activeElement?.dataset.cookClose),'');
+ await dinnerRecipe.locator('[data-cook-close]').click();
+ assert.equal(await page.getByRole('button',{name:'Dinner done',exact:true}).getAttribute('aria-pressed'),'true');
+ await page.getByRole('button',{name:'Dinner done',exact:true}).click();
+ await page.getByRole('button',{name:'Choose a different dinner'}).click();
+ await dinnerSheet.getByRole('button',{name:/On the menu/}).click();
+ await dinnerSheet.waitFor({state:'hidden'});
  // Extras: a quick pick counts in the calorie ring, a second tap adds a serving, a described food adds its values, and remove takes it out.
  const kcalOf=async()=>Number((await ring('calories').innerText()).split(' ')[0].replace(/,/g,''));
  const beforeExtras=await kcalOf();
@@ -557,7 +617,7 @@ async function main(){
   await todayFlow(browser);
   await askFlow(browser);
   await screenshots(browser);
-  console.log('PASS: Chromium Today rings, week strip, task toggles, check-in, Health paste, chart readouts, heatmap, four-tab bar and profile menu, meal cards with photos, flip, breakfast and lunch swap sheets, cook mode, list view, add-ons, recipes, groceries with pantry, schedule, live 3D figures and posters, set logging in kg and lb, rest timer, calendar navigation, profile, label values, backup export, Ask Claude share and copy, and 320–1280 px layouts.');
+  console.log('PASS: Chromium Today rings, week strip, task toggles, check-in, Health paste, chart readouts, heatmap, four-tab bar and profile menu, meal cards with photos, flip, breakfast and lunch pickers with filter chips, choosing from Today, step-by-step cook mode with arrow keys and Mark as eaten, list view, add-ons, recipes, groceries with pantry, schedule, live 3D figures and posters, set logging in kg and lb, rest timer, calendar navigation, profile, label values, backup export, Ask Claude share and copy, and 320–1280 px layouts.');
  }finally{
   await browser.close();
   server.close();

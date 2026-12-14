@@ -6,7 +6,7 @@ Four tabs keep each screen short: **Today**, **Meals** (Plan, Recipes and Grocer
 
 <p>
   <img src="screenshots/today-dark.png" alt="Today in dark mode with calorie, workout and protein rings, the week strip and today's plan" width="250">
-  <img src="screenshots/meal-cards.png" alt="Meal plan cards with a photo, swap and cook buttons" width="250">
+  <img src="screenshots/meal-cards.png" alt="Meal plan cards with a photo, choose and cook buttons" width="250">
   <img src="screenshots/focus-mode.png" alt="Focus Mode with the exercise figure, warm-up, steppers and a large save button" width="250">
 </p>
 
@@ -24,9 +24,10 @@ Four tabs keep each screen short: **Today**, **Meals** (Plan, Recipes and Grocer
 
 ### Meals
 
-- Swipe through photo cards for each meal. Tap a card to flip it for the ingredients and method. **Swap** opens a sheet of alternatives and **Cook** opens cook mode. Switch to **List** for a compact view.
+- Swipe through photo cards for each meal. Tap a card to flip it for the ingredients and method. **Choose** opens a sheet of every breakfast, lunch or dinner you can have instead, with filters such as Under 20 min, Paneer, Tofu & edamame, Dal & beans, Gujarati-style and No cooking, and how each changes your protein and calories. Your pick replaces the menu suggestion for that day and repeats when the menu week comes round again. **Cook** opens cook mode. Switch to **List** for a compact view.
 - Compare the day's plan with your calorie target. With **Auto trim** on, a day more than 150 kcal over target halves the quinoa, rice and oil at lunch and dinner. If the day is still over, the almond, walnut & cashew dahi becomes roasted edamame dahi. Each change is listed with the calories it saves.
-- Cook mode keeps the screen on, ticks off ingredients, runs a timer for any step that names minutes, and says when to eat batch-cooked portions by.
+- On **Today**, the change button next to lunch, dinner or breakfast opens the same picker, until that meal is ticked off.
+- Cook mode goes one step at a time in large text: get your ingredients ready, then each step with **Back** and **Next**, a swipe or the arrow keys. A step that names minutes offers a timer that keeps running while you move on. **Read aloud** speaks each step, and the screen stays on. At the end, **Mark as eaten** ticks the meal off on Today. Batch-cooked portions show when to eat them by.
 - Rotate four high-protein vegetarian menus with one breakfast and two cooked meals each day. Every meal takes 30 minutes or less, with low oil, spicy paneer and Gujarati-style dishes: microwave khaman, paneer bhurji, khichdi-kadhi, spicy mag, tuvar dal with chilli paneer and tameta paneer shaak. Past calendar days keep the menu they had. Swaps update the totals and the grocery list. Lunch and dinner swaps also offer a tomato mixed dal with paneer and rice, for when you cook mixed dal instead of masoor.
 - Swap breakfast for another ready-to-eat bowl or a cooked dal chilla with paneer: moong (544 kcal, 45 g protein), masoor (551 kcal, 45 g) or toor (541 kcal, 43 g). Each takes about 25 minutes after soaking the dal and comes with a side of strained dahi.
 - Groceries follow your swaps, add-ons and trimmed days. Make a list for Mon–Wed, one menu week, or a month covering all four menu weeks; the month list keeps its own ticks. Items are grouped by aisle and lead with what to buy: cooked grains and beans are listed dry, with the cooked amount as a note. Tap the house on a row to move something you already have to **At home**. **Share list** sends the list as plain text.
