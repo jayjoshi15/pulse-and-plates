@@ -271,6 +271,7 @@ input[type=checkbox]:checked{border-color:var(--accent);background:var(--accent)
 .weekly-grid dd small{display:block;margin-top:2px;color:var(--muted);font-family:var(--font);font-size:.76rem;font-weight:500}
 .weekly-advice{font-weight:600}
 .weekly-dates{margin:0 0 12px}
+#weekly-title{white-space:nowrap}
 .health-card h2,.walk-card h2{display:flex;align-items:center;gap:8px}
 .heart-icon{display:inline-grid;color:var(--tone-heart)}
 .shortcut-steps{margin:10px 0;padding-left:22px;font-size:.92rem}

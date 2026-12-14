@@ -954,7 +954,7 @@ assert.match(rings.node('#main').innerHTML,/class="strip-day is-today"[^>]*><sma
 assert.doesNotMatch(rings.node('#main').innerHTML,/strip-day[^>]*aria-label/);
 // The daily check-in comes straight after the plan, before the tiles.
 assert.ok(rings.node('#main').innerHTML.indexOf('id="checkin"')<rings.node('#main').innerHTML.indexOf('class="tile-grid"'));
-assert.match(rings.node('#main').innerHTML,/<span id="weekly-title">Last week<\/span><small>\d+ of \d+ workouts · \d+ min active<\/small>/);
+assert.match(rings.node('#main').innerHTML,/<span id="weekly-title">Last week<\/span><small>\d+ of \d+ workouts · \d+ min<\/small>/);
 // Last week's review leaves out days before the program and hides when the program starts this week.
 rings.run("programStart=dateKey(offset(mondayOf(dateFrom(today)),-3));render()");
 assert.match(rings.node('#main').innerHTML,/Workouts<\/dt><dd>0 of 1</);

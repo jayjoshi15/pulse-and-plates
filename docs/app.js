@@ -1234,7 +1234,7 @@ function weeklyCheckin(){
  const advice=lifted.length<lifting.length?'Aim for every lifting day this week.':minutes<140?'Add about '+Math.ceil((150-minutes)/5)*5+' minutes of brisk walking this week.':'Strong week. Keep the same plan.';
  const row=(label,value,note='')=>'<div><dt>'+label+'</dt><dd>'+value+(note?'<small>'+note+'</small>':'')+'</dd></div>';
  // Folded to one line, like the daily check-in; the line carries the headline numbers.
- return '<details class="fold weekly-card" id="weekly"'+openAttr('weekly')+'><summary><span id="weekly-title">Last week</span><small>'+lifted.length+' of '+lifting.length+' workouts · '+minutes+' min active</small></summary><div class="fold-body">'+
+ return '<details class="fold weekly-card" id="weekly"'+openAttr('weekly')+'><summary><span id="weekly-title">Last week</span><small>'+lifted.length+' of '+lifting.length+' workouts · '+minutes+' min</small></summary><div class="fold-body">'+
   '<p class="fine weekly-dates">'+shortDate.format(start)+' – '+shortDate.format(dateFrom(keys[6]))+'</p><dl class="weekly-grid">'+
   row('Workouts',lifted.length+' of '+lifting.length)+row('Active',minutes+' min','of 150')+
   row('Weight',weights.length?kgText(mean(weights)):'—',change===null?weights.length?'7-day average':'No weigh-ins':(Math.abs(change)<.25?'steady':(change<0?'↓ ':'↑ ')+Math.abs(change).toFixed(1)+' kg'))+
