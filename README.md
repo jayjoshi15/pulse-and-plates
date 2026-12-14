@@ -17,8 +17,10 @@ Four tabs keep each screen short: **Today**, **Meals** (Plan, Recipes and Grocer
 - See three rings: calories eaten against your target, today's workout sets (or 30 minutes of movement on a rest day), and protein against your goal.
 - Check off meals, add-ons and the workout. A week strip marks days with every meal done or a workout logged.
 - Get a protein tip when the meals left today won't reach your goal.
-- Read tiles for weight, blood pressure, calories, meal streak, steps and resting heart rate. A weekly check-in sums up last week and suggests one thing to change.
-- Get a reminder to save a backup when you haven't for a week.
+- Log the daily check-in straight below the plan. Tiles show the 7-day average weight, blood pressure, calories against your burn and the meal streak; steps and resting heart rate appear once you paste them from Apple Health.
+- Open **Last week**, folded to one line, for a review of workouts, active minutes, weight and meals with one thing to change.
+- Get a reminder to save a backup once you have a week of records and no backup from the last 7 days.
+- Text follows the iPhone's Text Size setting, up to 25% larger, and every control has a 44-point tap area.
 
 ### Meals
 
@@ -27,7 +29,7 @@ Four tabs keep each screen short: **Today**, **Meals** (Plan, Recipes and Grocer
 - Cook mode keeps the screen on, ticks off ingredients, runs a timer for any step that names minutes, and says when to eat batch-cooked portions by.
 - Rotate four high-protein vegetarian menus with one breakfast and two cooked meals each day. Every meal takes 30 minutes or less, with low oil, spicy paneer and Gujarati-style dishes: microwave khaman, paneer bhurji, khichdi-kadhi, spicy mag, tuvar dal with chilli paneer and tameta paneer shaak. Past calendar days keep the menu they had. Swaps update the totals and the grocery list. Lunch and dinner swaps also offer a tomato mixed dal with paneer and rice, for when you cook mixed dal instead of masoor.
 - Swap breakfast for another ready-to-eat bowl or a cooked dal chilla with paneer: moong (544 kcal, 45 g protein), masoor (551 kcal, 45 g) or toor (541 kcal, 43 g). Each takes about 25 minutes after soaking the dal and comes with a side of strained dahi.
-- Groceries follow your swaps, add-ons and trimmed days. Make a list for Mon–Wed, one menu week, or a month covering all four menu weeks; the month list keeps its own ticks. Items are grouped by aisle, cooked grains and beans show how much to buy dry, **Have at home** moves an item out of the list, and **Share list** sends it as plain text.
+- Groceries follow your swaps, add-ons and trimmed days. Make a list for Mon–Wed, one menu week, or a month covering all four menu weeks; the month list keeps its own ticks. Items are grouped by aisle and lead with what to buy: cooked grains and beans are listed dry, with the cooked amount as a note. Tap the house on a row to move something you already have to **At home**. **Share list** sends the list as plain text.
 - Log **Extras** eaten outside the plan, such as chai, a banana or coffee, with one tap, or enter anything else with its calories and protein. Extras count toward the day's rings, the calendar estimate and the Ask Claude summary.
 - Recipes and cook mode list cooked grains and beans with their approximate dry weight.
 - Replace the generic dahi, paneer, tofu, milk and roasted edamame values with the ones on your own labels.
@@ -81,7 +83,7 @@ The app can't read Apple Health directly. A shortcut copies today's numbers, and
 4. Add **Find Health Samples** for **Resting Heart Rate**, sorted by Start Date, latest first, limit 1.
 5. Add a **Text** action with three lines: `Steps: [first Statistics]`, `Exercise: [second Statistics]` and `Resting HR: [Health Samples]`.
 6. Add **Copy to Clipboard**. Run the shortcut once and allow Health access.
-7. Run it each evening, then tap **Paste** on the Health card or the Steps tile. If Safari blocks the clipboard, paste the text into the box under **Set up the iPhone Health shortcut**.
+7. Run it each evening, then tap **Paste** on the Apple Health card or the Steps tile. If Safari blocks the clipboard, paste the text into the box under **Set up the iPhone Health shortcut**.
 
 Exercise minutes replace that day's active minutes in your check-in. Nothing leaves your iPhone.
 

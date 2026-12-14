@@ -138,7 +138,7 @@ async function walkThrough(page){
  await page.locator('.segments').getByRole('link',{name:'Groceries',exact:true}).click();
  await page.getByRole('heading',{name:'Shopping list',exact:true}).waitFor();
  assert.equal(await page.locator('#nav a[aria-current]').innerText(),'Meals');
- assert.match(await page.locator('main').innerText(),/Unsalted roasted edamame · 28 g/);
+ assert.match(await page.locator('main').innerText(),/Unsalted roasted edamame\s+28 g/);
  await page.getByLabel('List for').selectOption('7');
  const grocery=page.getByRole('checkbox',{name:/Plain strained dahi/});
  const counted=async()=>Number((await page.locator('[data-grocery-count]').innerText()).split(' ')[0]);
@@ -335,7 +335,9 @@ async function todayFlow(browser){
  assert.equal(await page.locator('.week-strip [aria-current="date"]').count(),1);
  const checkin=page.locator('#checkin');
  assert.match(await checkin.locator('summary').first().innerText(),/Not logged yet/);
- assert.equal(await page.locator('.tile').count(),6);
+ // Steps and resting heart rate tiles wait for Health numbers; until then the Apple Health card explains them.
+ assert.equal(await page.locator('.tile').count(),4);
+ assert.match(await page.locator('.health-card').innerText(),/Bring in steps/);
  assert.equal(await page.locator('.chart').count(),0);
  await checkin.locator('summary').first().click();
  await checkin.getByLabel('Top (systolic)').fill('118');
@@ -358,8 +360,10 @@ async function todayFlow(browser){
  assert.equal(await page.evaluate(()=>document.activeElement.name),'systolic');
  // Pasted Health text fills the steps and heart tiles.
  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{readText:async()=>'Steps: 9,412\nExercise minutes: 34\nResting heart rate: 61'}}));
- await page.locator('.tile',{hasText:'Steps'}).click();
+ await page.locator('.health-card').getByRole('button',{name:'Paste',exact:true}).click();
  await page.waitForFunction(()=>/9,412/.test(document.querySelector('main').textContent));
+ assert.equal(await page.locator('.tile').count(),6);
+ assert.match(await page.locator('.tile',{hasText:'Steps'}).innerText(),/9,412/);
  assert.match(await page.locator('.tile',{hasText:'Resting heart rate'}).innerText(),/61 bpm/);
  // Charts live on Progress and answer both pointer and keyboard, with a table view.
  await page.locator('#tabbar').getByRole('link',{name:'Progress',exact:true}).click();

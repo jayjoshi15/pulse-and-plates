@@ -217,7 +217,13 @@ assert.equal(app.run("dryGrams('rice',165)"),55);
 assert.equal(app.run("dryGrams('chana',230)"),100);
 assert.equal(app.run("dryGrams('edamame',100)"),null);
 assert.equal(app.run("dryGrams('paneer',100)"),null);
-assert.equal(app.run("groceryLabel('quinoa',300)"),'Cooked quinoa, unsalted · 300 g (buy about 100 g dry quinoa)');
+// Shopping rows lead with what to buy: dry grains and beans, with the cooked amount as a note.
+assert.equal(app.run("groceryLabel('quinoa',300)"),'Dry quinoa · 100 g (makes about 300 g cooked)');
+assert.equal(app.run("groceryLabel('dahi',700)"),app.run("foods.dahi[0]")+' · 700 g (or about 1.4 kg curd to strain at home)');
+assert.equal(app.run("groceryLabel('paneer',1615)"),app.run("foods.paneer[0]")+' · 1.6 kg');
+assert.equal(app.run("massText(3200)"),'3.2 kg');
+assert.equal(app.run("massText(2010)"),'2 kg');
+assert.equal(app.run("massText(450)"),'450 g');
 assert.equal(app.run("dryNote('rajma',220)"),' (about 85 g dried rajma)');
 // Extras: listed foods by servings or described foods, validated, counted in the rings, the plan estimate and the summary.
 for(const [value,valid] of [['{"2026-12-09":[{"food":"chai"},{"food":"banana","n":2}]}',true],['{"2026-12-09":[{"name":"Samosa","kcal":260,"protein":4.5}]}',true],
@@ -288,10 +294,10 @@ library.listeners.input({target:{id:'search',value:'tofu'}});
 assert.equal((library.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,5);
 const prep=setup('#prep');
 prep.click({week:'0'});
-assert.match(prep.node('#main').innerHTML,/Unsalted roasted edamame · 28 g/);
+assert.match(prep.node('#main').innerHTML,/grocery-name">Unsalted roasted edamame<\/span><span class="grocery-amount">28 g</);
 // Mon–Wed with the milk add-on: Monday was swapped to the edamame bowl above, so 250 g breakfast milk on Tuesday plus 3 × 250 g add-on milk.
-assert.match(prep.node('#main').innerHTML,/Plain low-fat milk · 1000 g/);
-assert.match(prep.node('#main').innerHTML,/start with about/);
+assert.match(prep.node('#main').innerHTML,/grocery-name">Plain low-fat milk<\/span><span class="grocery-amount">1 kg</);
+assert.match(prep.node('#main').innerHTML,/curd to strain at home/);
 assert.match(prep.node('#main').innerHTML,/This menu week uses about 3 kg of strained dahi, or roughly 6 kg of curd/);
 prep.listeners.change({target:{id:'prep-days',value:'7',dataset:{}}});
 assert.match(prep.node('#main').innerHTML,/North Indian classics · full week/);
@@ -378,7 +384,9 @@ assert.doesNotMatch(monthHtml,/data-grocery="dahi" checked/);
 assert.match(monthHtml,/This month uses about/);
 assert.match(prepReload.run('groceryText()'),/^Groceries · Month · month, all 4 menu weeks\n/);
 assert.deepStrictEqual(JSON.parse(prepReload.run('JSON.stringify(groceryTotals(0,28))')),JSON.parse(prepReload.run('JSON.stringify([0,1,2,3].map(w=>groceryTotals(w,7)).reduce((sum,t)=>{for(const [k,g] of Object.entries(t))sum[k]=(sum[k]||0)+g;return sum},{}))')));
-assert.match(monthHtml,/Cooked quinoa, unsalted · \d+ g \(buy about \d+ g dry quinoa\)/);
+assert.match(monthHtml,/<span class="grocery-name">Dry quinoa<small>makes about [\d.,]+ k?g cooked<\/small><\/span><span class="grocery-amount">[\d.,]+ k?g<\/span>/);
+assert.match(monthHtml,/class="icon-button home-toggle" data-pantry="quinoa" aria-pressed="false" aria-label="I have Dry quinoa at home"/);
+assert.doesNotMatch(monthHtml,/Have at home<\/button>/);
 prepReload.listeners.change({target:{dataset:{grocery:'quinoa'},checked:true}});
 assert.deepStrictEqual(JSON.parse(prepReload.run("localStorage.getItem('ff-groceries')")),{0:{dahi:true},month:{quinoa:true}});
 assert.ok(prepReload.run("recordChecks['ff-groceries']({month:{quinoa:true},3:{dahi:false}})"));
@@ -921,7 +929,16 @@ health.run("checkins={};healthLog={}");
 assert.equal(health.run("saveHealth('Steps: 8421\\nExercise: 32\\nResting HR: 61')"),true);
 assert.deepEqual(JSON.parse(storage.get('ff-health')),{[health.run('today')]:{steps:8421,restingHR:61}});
 assert.equal(health.run('checkins[today].minutes'),32);
-assert.match(health.node('#main').innerHTML,/<strong>8,421<\/strong><small>steps<\/small>/);
+assert.match(health.node('#main').innerHTML,/tile-title">Steps<\/span><\/span><strong class="tile-value">8,421<\/strong><span class="tile-caption">In the 8,000–10,000 range/);
+assert.match(health.node('#main').innerHTML,/tile-title">Resting heart rate<\/span><\/span><strong class="tile-value">61 bpm<\/strong><span class="tile-caption">today/);
+assert.doesNotMatch(health.node('#main').innerHTML,/Bring in steps/);
+// Yesterday's steps still show, with a nudge to paste today's.
+health.run("healthLog={[dateKey(offset(dateFrom(today),-1))]:{steps:9100}};render()");
+assert.match(health.node('#main').innerHTML,/tile-value">9,100<\/strong><span class="tile-caption">yesterday · paste today’s/);
+// With no Health numbers yet, the empty tiles are left out and the Apple Health card explains what it brings in.
+health.run("healthLog={};render()");
+assert.doesNotMatch(health.node('#main').innerHTML,/tile-title">(Steps|Resting heart rate)</);
+assert.match(health.node('#main').innerHTML,/Apple Health<\/h2>[\s\S]*Bring in steps, exercise minutes and resting heart rate/);
 assert.equal(health.run("saveHealth('hello')"),false);
 for(const [value,valid] of [['{"2026-12-07":{"steps":8000,"restingHR":60}}',true],['{"2026-12-07":{"steps":-1}}',false],['{"2026-12-07":{"restingHR":300}}',false],['{"2026-12-07":{"mood":3}}',false]])
  assert.equal(health.run("parseRecord('ff-health',"+JSON.stringify(value)+")!==undefined"),valid,value);
@@ -932,18 +949,53 @@ rings.run("checkins={};log={};calorieLog={};workoutSets={};backupAt=null;savedRi
 assert.equal((rings.node('#main').innerHTML.match(/class="ring-track ring-/g)||[]).length,3);
 assert.match(rings.node('#main').innerHTML,/<nav class="week-strip" aria-label="This week">/);
 assert.match(rings.node('#main').innerHTML,/class="strip-day is-today"[^>]*aria-current="date"/);
-assert.match(rings.node('#main').innerHTML,/<h2 id="weekly-title">Last week<\/h2>/);
+// The spoken name of each strip day includes its visible number, and the letter is not read twice.
+assert.match(rings.node('#main').innerHTML,/class="strip-day is-today"[^>]*><small aria-hidden="true">W<\/small><strong><span class="visually-hidden">Wednesday, December <\/span>9<\/strong>/);
+assert.doesNotMatch(rings.node('#main').innerHTML,/strip-day[^>]*aria-label/);
+// The daily check-in comes straight after the plan, before the tiles.
+assert.ok(rings.node('#main').innerHTML.indexOf('id="checkin"')<rings.node('#main').innerHTML.indexOf('class="tile-grid"'));
+assert.match(rings.node('#main').innerHTML,/<span id="weekly-title">Last week<\/span><small>\d+ of \d+ workouts · \d+ min active<\/small>/);
 // Last week's review leaves out days before the program and hides when the program starts this week.
 rings.run("programStart=dateKey(offset(mondayOf(dateFrom(today)),-3));render()");
 assert.match(rings.node('#main').innerHTML,/Workouts<\/dt><dd>0 of 1</);
 assert.match(rings.node('#main').innerHTML,/Meals done<\/dt><dd>0 of 9</);
 assert.match(rings.node('#main').innerHTML,/Aim for every lifting day this week\./);
+// Walking advice: within 10 minutes of 150 counts as met; otherwise the gap is rounded up to 5 minutes.
+rings.run("var savedMinutes=weekMinutes;weekMinutes=()=>149;log={[programStart]:{[workoutSlot]:'done'}};render()");
+assert.match(rings.node('#main').innerHTML,/Strong week\. Keep the same plan\./);
+rings.run("weekMinutes=()=>97;render()");
+assert.match(rings.node('#main').innerHTML,/Add about 55 minutes of brisk walking this week\./);
+rings.run("weekMinutes=savedMinutes;log={};render()");
+// Charts: every axis label sits inside the chart, and target lines are labelled on the axis, away from the latest reading.
+const minutesSvg=rings.run("minutesChart([['2026-11-02',40],['2026-11-09',120],['2026-11-16',210],['2026-11-23',90],['2026-11-30',160],['2026-12-07',30]])");
+assert.ok([...minutesSvg.matchAll(/<text[^>]* y="(-?[\d.]+)"/g)].every(([,y])=>Number(y)>=8),'An axis label sits above the chart');
+assert.match(minutesSvg,/>300<\/text>/);
+const bpSvg=rings.run("lineChart('Blood pressure','mm Hg',[{name:'Top',cls:'a',points:[[today,138]]},{name:'Bottom',cls:'b',points:[[today,84]]}],[[130,'130'],[80,'80']],0,'',28)");
+assert.equal((bpSvg.match(/class="guide-label" x="28"/g)||[]).length,2);
+assert.equal((bpSvg.match(/>80<\/text>/g)||[]).length,1);
+// Two latest values close together get labels at least 14 units apart.
+const closeSvg=rings.run("lineChart('Weight','kg',[{name:'Weigh-in',cls:'a',points:[[dateKey(offset(dateFrom(today),-3)),75.4],[today,74.8]]},{name:'7-day average',cls:'trend',points:[[dateKey(offset(dateFrom(today),-3)),75.2],[today,75]]}],[],1,'',28)");
+const endYs=[...closeSvg.matchAll(/class="end-label" x="[\d.]+" y="(-?[\d.]+)"/g)].map(([,y])=>Number(y));
+assert.equal(endYs.length,2);
+assert.ok(Math.abs(endYs[0]-endYs[1])>=13.9,'Latest-value labels overlap');
+// Calorie bars turn red only when a day is more than 10% over target.
+rings.run("var savedCalories=calorieLog,savedTarget=calorieTarget;calorieTarget=()=>({target:2100,source:'trend'});calorieLog={[dateKey(offset(dateFrom(today),-1))]:{intake:3200},[dateKey(offset(dateFrom(today),-2))]:{intake:1900}}");
+const calorieSvg=rings.run('calorieBars()');
+rings.run("calorieLog=savedCalories;calorieTarget=savedTarget");
+assert.equal((calorieSvg.match(/class="bar key-cal over"/g)||[]).length,1);
+assert.match(calorieSvg,/key-over"><\/i>Over/);
+assert.equal((calorieSvg.match(/class="bar key-cal/g)||[]).length,2);
 rings.run("programStart=today;render()");
 assert.doesNotMatch(rings.node('#main').innerHTML,/weekly-title/);
 rings.run("programStart=savedRings;render()");
 assert.doesNotMatch(rings.node('#main').innerHTML,/data-backup-reminder/);
 rings.run("log={[today]:{scheduleVersion:2,0:'done'}};render()");
+// A few days of records don't need a backup nudge yet; a week of them does.
+assert.doesNotMatch(rings.node('#main').innerHTML,/data-backup-reminder/);
+rings.run("log={[dateKey(offset(dateFrom(today),-7))]:{scheduleVersion:2,0:'done'},[today]:{scheduleVersion:2,0:'done'}};render()");
 assert.match(rings.node('#main').innerHTML,/data-backup-reminder[\s\S]*You haven’t saved a backup yet/);
+// The backup nudge sits at the end of Today, after the daily check-in.
+assert.ok(rings.node('#main').innerHTML.indexOf('data-backup-reminder')>rings.node('#main').innerHTML.indexOf('id="checkin"'));
 assert.match(rings.node('#main').innerHTML,/class="ring-fill ring-calories"/);
 rings.run("backupAt=dateKey(offset(dateFrom(today),-3));render()");
 assert.doesNotMatch(rings.node('#main').innerHTML,/data-backup-reminder/);
