@@ -15,7 +15,7 @@ Four tabs keep each screen short: **Today**, **Meals** (Plan, My menu, Recipes a
 ### Today
 
 - See three rings: calories eaten against your target, today's workout sets (or 30 minutes of movement on a rest day), and protein against your goal.
-- Check off meals, add-ons and the workout. A week strip marks days with every meal done or a workout logged.
+- Check off meals, add-ons and the workout. Each meal shows a small photo. A week strip marks days with every meal done or a workout logged.
 - Get a protein tip when the meals left today won't reach your goal.
 - Log the daily check-in straight below the plan. Tiles show the 7-day average weight, blood pressure, calories against your burn and the meal streak; steps and resting heart rate appear once you paste them from Apple Health.
 - Open **Last week**, folded to one line, for a review of workouts, active minutes, weight and meals with one thing to change.

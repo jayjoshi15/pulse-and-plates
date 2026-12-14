@@ -461,10 +461,13 @@ const fold=(id,title,body,extra='')=>'<details class="fold" id="'+id+'"'+openAtt
 const weekButtons=()=>'<div class="weeks" aria-label="Menu week">'+currentMenus().map((m,i)=>'<button class="week" data-week="'+i+'" aria-pressed="'+(week===i)+'">Week '+(i+1)+'</button>').join('')+'</div>';
 const dayButtons=(attribute,current)=>'<div class="days" aria-label="Day of week">'+days.map((d,i)=>'<button class="day" data-'+attribute+'="'+i+'" aria-pressed="'+(i===current)+'">'+d+'</button>').join('')+'</div>';
 const photoOf=id=>typeof mealPhotos==='object'&&Object.hasOwn(mealPhotos,id)?mealPhotos[id]:null;
+// Thumbnails use small square copies, loaded straight away: lists such as My menu and the meal pickers show
+// dozens at once, and full-size photos there use enough memory that iPhone Safari can leave some blank.
 function mealArt(id,size='card'){
  const photo=photoOf(id);
  if(!photo)return '<span class="meal-art" aria-hidden="true"></span>';
- return '<img class="meal-photo" src="assets/meals/'+id+'.webp" width="'+photo.width+'" height="'+photo.height+'" alt="'+escapeHtml(photo.alt)+'"'+(size==='thumb'?' loading="lazy"':'')+' decoding="async">';
+ if(size==='thumb')return '<img class="meal-photo" src="assets/meals/thumbs/'+id+'.webp" width="192" height="192" alt="'+escapeHtml(photo.alt)+'" decoding="async">';
+ return '<img class="meal-photo" src="assets/meals/'+id+'.webp" width="'+photo.width+'" height="'+photo.height+'" alt="'+escapeHtml(photo.alt)+'" decoding="async">';
 }
 function photoCredit(id){
  const photo=photoOf(id);
@@ -1278,10 +1281,10 @@ function todayTargets(){
   {key:'move',label:'Active this week',value:weekMinutes(mondayOf(dateFrom(today))),goal:150,unit:' min'}
  ];
 }
-function taskRow(slot,label,title,meta,open,done,change=''){
+function taskRow(slot,label,title,meta,open,done,change='',photo=''){
  return '<li class="task'+(done?' is-done':'')+'"><button class="check" type="button" data-today-task="'+slot+'" aria-pressed="'+done+'" aria-label="'+(slot>workoutSlot?title:label)+' done">'+
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 12.5 3.6 3.6L17.5 8.7"/></svg></button>'+
-  '<button class="task-main" type="button" '+open+'><small>'+label+'</small><strong>'+title+'</strong><span>'+meta+'</span></button>'+
+  '<button class="task-main'+(photo?' with-photo':'')+'" type="button" '+open+'>'+(photo?'<span class="meal-thumb task-thumb">'+mealArt(photo,'thumb')+'</span>':'')+'<span class="task-text"><small>'+label+'</small><strong>'+title+'</strong><span>'+meta+'</span></span></button>'+
   (change&&!done?'<button type="button" class="icon-button task-change" '+change+' aria-label="Choose a different '+label.toLowerCase()+'">'+svg('swap')+'</button>':'')+'</li>';
 }
 function tile(icon,tone,title,value,caption,action,status=''){
@@ -1459,10 +1462,10 @@ function summary(){
   ids.map((id,i)=>{
    const slot=mealSlots[i], r=recipes[id], [kcal,protein]=mealNutrition(id,trim), where=' data-w="'+weekOf(date)+'" data-d="'+dayOf(date)+'"';
    const change=previousPlan?'':i===0?'data-swap-breakfast'+where:'data-swap-meal="'+slot+'"'+where;
-   return taskRow(slot,slots[slot],r.name,kcal+' kcal · '+protein+' g protein','data-recipe="'+id+'" data-today-slot="'+slot+'"'+(trims(id,trim)?' data-trim':''),entry[slot]==='done',change);
+   return taskRow(slot,slots[slot],r.name,kcal+' kcal · '+protein+' g protein','data-recipe="'+id+'" data-today-slot="'+slot+'"'+(trims(id,trim)?' data-trim':''),entry[slot]==='done',change,id);
   }).join('')+
   taskRow(workoutSlot,'Workout',workout.name,workout.duration,'data-open-workout="'+today+'"',entry[workoutSlot]==='done')+
-  datedAddOns(today,previousPlan).map(id=>{const r=recipes[id];return taskRow(addOnSlots[id],'Add-on',r.name,r.nutrition[0]+' kcal · '+r.nutrition[1]+' g protein','data-recipe="'+id+'"',entry[addOnSlots[id]]==='done')}).join('')+'</ul></section></div>'+
+  datedAddOns(today,previousPlan).map(id=>{const r=recipes[id];return taskRow(addOnSlots[id],'Add-on',r.name,r.nutrition[0]+' kcal · '+r.nutrition[1]+' g protein','data-recipe="'+id+'"',entry[addOnSlots[id]]==='done','',id)}).join('')+'</ul></section></div>'+
   '<details class="fold checkin-card" id="checkin"'+openAttr('checkin')+'><summary>Daily check-in<small>'+checkinSummary(today)+'</small></summary><div class="fold-body">'+checkinForm(today)+'</div></details>'+
   proteinTip(data[2])+extrasCard(today)+
   '<div class="tile-grid">'+tiles.join('')+'</div>'+

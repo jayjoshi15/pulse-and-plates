@@ -238,10 +238,12 @@ input[type=checkbox]:checked{border-color:var(--accent);background:var(--accent)
 .check svg{width:18px;height:18px;fill:none;stroke:var(--accent-ink);stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.4);transition:opacity .2s,transform .3s var(--ease)}
 .check[aria-pressed=true]{border-color:var(--accent);background:var(--accent)}
 .check[aria-pressed=true] svg{opacity:1;transform:none}
-.task-main{flex:1;min-width:0;display:grid;gap:1px;padding:6px 0;border:0;background:none;text-align:left}
+.task-main{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:6px 0;border:0;background:none;color:inherit;text-align:left}
+.task-text{flex:1;min-width:0;display:grid;gap:1px}
 .task-main small{color:var(--muted);font-size:.75rem;font-weight:650;letter-spacing:.04em;text-transform:uppercase}
 .task-main strong{font-size:1rem;font-weight:600}
-.task-main span{color:var(--muted);font-size:.85rem}
+.task-text>span{color:var(--muted);font-size:.85rem}
+.task-thumb{width:44px;height:44px;border-radius:10px}
 .task.is-done strong{color:var(--muted)}
 .task-change{background:transparent;color:var(--muted)}
 .task-change .nav-icon svg{width:20px;height:20px}

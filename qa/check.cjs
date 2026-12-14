@@ -35,6 +35,9 @@ const home=setup('');
 assert.equal(home.run('route()'),'today');
 assert.match(home.node('#main').innerHTML,/Today’s progress/);
 assert.match(home.node('#main').innerHTML,/data-checkin="/);
+// Today's meal rows carry the meal's thumbnail; the workout row doesn't.
+assert.equal((home.node('#main').innerHTML.match(/<span class="meal-thumb task-thumb"><img class="meal-photo" src="assets\/meals\/thumbs\/\w+\.webp"/g)||[]).length,3);
+assert.match(home.node('#main').innerHTML,/<button class="task-main" type="button" data-open-workout="[^"]+"><span class="task-text">/);
 assert.equal((home.node('#tabbar').innerHTML.match(/<a /g)||[]).length,4);
 assert.equal((home.node('#nav').innerHTML.match(/<a /g)||[]).length,7);
 assert.match(home.node('#tabbar').innerHTML,/href="#today" aria-current="page"/);
@@ -1186,10 +1189,16 @@ assert.equal(app.run("Object.entries(mealPhotos).every(([id,photo])=>recipes[id]
 assert.match(app.run("photoCredit('palak')"),/Photo of a similar dish by <a href="https:\/\/commons\.wikimedia\.org\/wiki\/File:[^"]+" target="_blank" rel="noopener">[^<]+<\/a>, <a href="https:\/\/creativecommons\.org\/licenses\/by-sa\/4\.0" target="_blank" rel="noopener">CC BY-SA 4\.0<\/a>\. Cropped\./);
 assert.equal(app.run("photoCredit('milktopup')"),'');
 assert.match(app.run("mealArt('milktopup')"),/class="meal-art"/);
+// Each meal photo also has a small square thumbnail for lists, cached too and loaded without lazy loading.
+for(const id of JSON.parse(app.run('JSON.stringify(Object.keys(mealPhotos))')))images.push('assets/meals/thumbs/'+id+'.webp');
 for(const file of images){
  assert.ok(fs.existsSync(path.join(docs,file)),file);
  assert.ok(cached.includes(scope+file),'Offline asset '+file);
 }
+assert.match(app.run("mealArt('palak','thumb')"),/^<img class="meal-photo" src="assets\/meals\/thumbs\/palak\.webp" width="192" height="192" alt="[^"]+" decoding="async">$/);
+assert.doesNotMatch(app.run("mealArt('palak','thumb')+mealArt('palak')"),/loading=/);
+assert.match(app.run("mealArt('palak')"),/src="assets\/meals\/palak\.webp" width="720" height="900"/);
+for(const file of fs.readdirSync(path.join(docs,'assets/meals/thumbs')))assert.ok(fs.existsSync(path.join(docs,'assets/meals',file)),'Thumbnail without a photo: '+file);
 const version=vm.runInContext('version',worker);
 const html=fs.readFileSync(path.join(docs,'index.html'),'utf8');
 const queries=[...html.matchAll(/\?v=(\w+)/g)].map(match=>match[1]);

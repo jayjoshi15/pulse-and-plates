@@ -1,5 +1,5 @@
 // Bump version together with the ?v= query strings in index.html whenever an asset changes.
-const version = '28';
+const version = '29';
 const cachePrefix = 'pulse-and-plates:' + self.registration.scope + ':';
 const cacheName = cachePrefix + version;
 const root = self.registration.scope;
@@ -78,6 +78,46 @@ const assets = new Set([
   './assets/meals/tawa.webp',
   './assets/meals/tikka.webp',
   './assets/meals/toorchilla.webp',
+  './assets/meals/thumbs/bhurji.webp',
+  './assets/meals/thumbs/chaased.webp',
+  './assets/meals/thumbs/chaat.webp',
+  './assets/meals/thumbs/chanadahi.webp',
+  './assets/meals/thumbs/chilla.webp',
+  './assets/meals/thumbs/chole.webp',
+  './assets/meals/thumbs/cocoa.webp',
+  './assets/meals/thumbs/crispquinoa.webp',
+  './assets/meals/thumbs/dahibowl.webp',
+  './assets/meals/thumbs/dalpaneer.webp',
+  './assets/meals/thumbs/edamamedahi.webp',
+  './assets/meals/thumbs/gingerquinoa.webp',
+  './assets/meals/thumbs/kadai.webp',
+  './assets/meals/thumbs/kadhi.webp',
+  './assets/meals/thumbs/khaman.webp',
+  './assets/meals/thumbs/khichdikadhi.webp',
+  './assets/meals/thumbs/lassi.webp',
+  './assets/meals/thumbs/lemonquinoa.webp',
+  './assets/meals/thumbs/lobia.webp',
+  './assets/meals/thumbs/magpaneer.webp',
+  './assets/meals/thumbs/mango.webp',
+  './assets/meals/thumbs/masoor.webp',
+  './assets/meals/thumbs/masoorchilla.webp',
+  './assets/meals/thumbs/mintquinoa.webp',
+  './assets/meals/thumbs/mixeddal.webp',
+  './assets/meals/thumbs/moong.webp',
+  './assets/meals/thumbs/moongchilla.webp',
+  './assets/meals/thumbs/nutsdahi.webp',
+  './assets/meals/thumbs/nutstopup.webp',
+  './assets/meals/thumbs/oats.webp',
+  './assets/meals/thumbs/palak.webp',
+  './assets/meals/thumbs/paratha.webp',
+  './assets/meals/thumbs/peas.webp',
+  './assets/meals/thumbs/pepper.webp',
+  './assets/meals/thumbs/ragi.webp',
+  './assets/meals/thumbs/rajma.webp',
+  './assets/meals/thumbs/tametapaneer.webp',
+  './assets/meals/thumbs/tawa.webp',
+  './assets/meals/thumbs/tikka.webp',
+  './assets/meals/thumbs/toorchilla.webp',
 ].map(file => new URL(file, root).href));
 
 self.addEventListener('install', event => {
