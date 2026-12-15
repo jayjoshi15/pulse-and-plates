@@ -174,7 +174,7 @@ const recordChecks={
   (key==='ml'&&Number.isInteger(item)&&item>=0&&item<=10000)||(key==='creatine'&&item===true))),
  'ff-water-goal':value=>Number.isInteger(value)&&value>=1000&&value<=6000,
  'ff-favs':value=>everyEntry(value,(id,on)=>Object.hasOwn(recipes,id)&&on===true),
- 'ff-batch-prep':value=>everyEntry(value,(w,items)=>/^[0-3]$/.test(w)&&everyEntry(items,(k,done)=>Object.hasOwn(foods,k)&&typeof done==='boolean')),
+ 'ff-batch-prep':value=>everyEntry(value,(w,items)=>/^[0-3]$/.test(w)&&everyEntry(items,(k,done)=>(Object.hasOwn(foods,k)||(k.startsWith('dish:')&&Object.hasOwn(recipes,k.slice(5))))&&typeof done==='boolean')),
  'ff-supps':value=>everyEntry(value,(key,on)=>Object.hasOwn(supplementChecks,key)&&on===true),
  'ff-reschedule':value=>everyEntry(value,(date,plan)=>validDate(date)&&(plan==='moved'||plan==='travel'||(Number.isInteger(plan)&&plan>=0&&plan<=6))),
  'ff-equipment-lb':value=>everyEntry(value,(type,step)=>Object.hasOwn(equipmentStepsLb,type)&&Number.isFinite(step)&&step>0&&step<=45),
@@ -253,7 +253,7 @@ function weekOf(date){
  const diff=(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/86400000;
  return (Math.floor(diff/7)%4+4)%4;
 }
-let week=weekOf(dateFrom(today)), day=dayOf(dateFrom(today)), gymDay=day, query='', prepDays=3, prepView='list';
+let week=weekOf(dateFrom(today)), day=dayOf(dateFrom(today)), gymDay=day, query='', prepDays=3, prepStart=0, prepView='list';
 let gymMonday=mondayOf(dateFrom(today));
 let selectedDate=today, month=dateFrom(today);
 let log=read('ff-log',{}), groceries=read('ff-groceries',{});
@@ -446,12 +446,21 @@ function streak(){
  }
  return count;
 }
-// Groceries follow each day's swaps and trims, plus the daily add-on.
-// count is 3 (Mon–Wed), 7 (one menu week) or 28 (a month: all four menu weeks).
-function groceryTotals(w,count){
- const totals={}, target=calorieTarget()?.target;
+// Groceries & bulk prep follow each day's swaps and trims, plus the daily add-on.
+// count is 2 or 3 (starting at startDay, wrapping across weeks), 7 (one menu week) or 28 (all four menu weeks).
+function prepWindow(w,count,start=0){
+ const out=[];
  for(let n=0;n<count;n++){
-  const menu=dayMenu(count===28?Math.floor(n/7):w,n%7,dayTarget(target,n%7));
+  if(count===28)out.push([Math.floor(n/7),n%7]);
+  else if(count===7)out.push([w,n]);
+  else{const off=start+n;out.push([(w+Math.floor(off/7))%4,off%7])}
+ }
+ return out;
+}
+function groceryTotals(w,count,start=0){
+ const totals={}, target=calorieTarget()?.target;
+ for(const [wk,d] of prepWindow(w,count,start)){
+  const menu=dayMenu(wk,d,dayTarget(target,d));
   for(const id of menu.ids.concat(menu.extras))for(const [key,g] of mealItems(id,menu.trim))totals[key]=(totals[key]||0)+g;
  }
  return totals;
@@ -701,7 +710,7 @@ function plan(){
  '<section id="weekly"><div class="picker">'+weekButtons()+dayButtons('day',day)+'</div>'+
  '<p class="secondary menu-line">'+currentMenus()[week].name+(lean?' · lean-out portions':'')+(menu.extras.length?' · with add-on':'')+(menu.trim?' · trimmed to target':'')+'</p>'+
  targetCard(menu,goal,isToday?extraSums(today):[0,0])+microCard(menu)+
- '<div class="view-head"><h2>'+(isToday?'Today’s meals':dayNames[day]+'’s meals')+'</h2>'+viewToggle()+'</div>'+
+ '<div class="view-head"><h2>'+(isToday?'Today’s meals':dayNames[day]+'’s meals')+'</h2><div class="view-actions"><button type="button" class="button small" data-open-bulk-prep>'+svg('cook')+'Bulk prep (2–3d)</button>'+viewToggle()+'</div></div>'+
  (mealView==='cards'?mealCarousel(meals,menu.trim,start):'<div class="meal-grid daily-meals">'+meals.map(meal=>card(meal.id,meal.label==='Add-on'?'Daily add-on':meal.label,menu.trim)).join('')+'</div>')+
  '<div class="meal-options"><div><label for="addon-select">Daily add-on</label><select id="addon-select">'+Object.keys(addOnPlans).map(key=>'<option value="'+key+'" '+(addOn===key?'selected':'')+'>'+addOnLabels[key]+(key==='none'?'':' · +'+sums(addOnPlans[key])[0]+' kcal')+'</option>').join('')+'</select></div></div></section>'+
  fold('portions','Portions and calories',planCalories(menu.ids,menu.totals[0])+'<p>'+portionNote+'</p><p>For resistance training'+(lean?' while losing fat':'')+', '+proteinReference+' is a practical reference. '+(lean?'A higher intake helps you keep muscle in a calorie deficit.':'Gains tend to level off around that intake.')+' If you have kidney disease, ask your clinician what protein intake suits you. Replace the generic dahi, paneer, tofu, milk and roasted edamame values with your own labels in <a href="#settings">Settings</a>.</p><p>Sodium excludes added salt. A quarter teaspoon of salt adds about 580 mg of sodium. <a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">Protein and resistance training review</a> · <a href="https://www.heart.org/en/healthy-living/healthy-eating/eat-smart/sodium/how-much-sodium-should-i-eat-per-day">AHA sodium guidance</a></p>');
@@ -878,26 +887,31 @@ function groceryParts(key,g){
 const groceryLabel=(key,g)=>{const [name,amount,note]=groceryParts(key,g);return name+' · '+amount+(note?' ('+note+')':'')};
 // The month list keeps its own ticks, so ticking it does not tick a week's list.
 const groceryKey=()=>prepDays===28?'month':week;
-const periodText=count=>count===28?'month, all 4 menu weeks':count===7?'full week':'Mon–Wed';
+const periodText=(count,start=prepStart)=>count===28?'month, all 4 menu weeks':count===7?'full week':count===3&&start===0?'Mon–Wed':days[start%7]+'–'+days[(start+count-1)%7]+' ('+count+' days)';
 const listName=()=>prepDays===28?'Month':currentMenus()[week].name;
 function groceryList(){
- const totals=groceryTotals(week,prepDays);
+ const totals=groceryTotals(week,prepDays,prepDays<=3?prepStart:0);
  const items=Object.entries(totals).sort((a,b)=>foods[a[0]][0].localeCompare(foods[b[0]][0]));
  return {items,toBuy:items.filter(([key])=>!pantry[key]),home:items.filter(([key])=>pantry[key])};
 }
 function groceryText(){
  const {toBuy}=groceryList();
- return ['Groceries · '+listName()+' · '+periodText(prepDays),...aisles.flatMap(([name])=>{
+ return ['Groceries · '+listName()+' · '+periodText(prepDays,prepDays<=3?prepStart:0),...aisles.flatMap(([name])=>{
   const list=toBuy.filter(([key])=>aisleOf(key)===name);
   return list.length?['',name,...list.map(([key,g])=>'- '+groceryLabel(key,g))]:[];
  })].join('\n');
 }
-// Batch prep: what to cook, prep and chop once for the days on the list, and which meals use it.
+// Batch prep: what to cook, prep and chop once for 2–3 days (or a week), with scaled dishes & time saved.
 const batchGroups=[
  ['Cook once',['quinoa','rice','masoor','mixdal','mag','chana','rajma','lobia','edamame']],
  ['Prep protein',['paneer','tofu','dahi']],
  ['Chop ahead',['onion','tomato','pepper','carrot','cabbage','spinach','ginger','garlic','chilli','cilantro','mint']]
 ];
+const batchPhaseMeta={
+ 'Cook once':'Step 1 · Start hands-off pots & pressure cooker first',
+ 'Prep protein':'Step 2 · Prep protein while pots simmer',
+ 'Chop ahead':'Step 3 · One cutting board — chop once for every dish'
+};
 function batchTask(key,g){
  if(dryGrams(key,g))return 'Cook '+massText(dryGrams(key,g))+' '+dryFoods[key][1]+' → about '+massText(g)+' cooked';
  if(key==='edamame')return 'Boil '+massText(g)+' frozen shelled edamame for 4–5 min';
@@ -906,27 +920,117 @@ function batchTask(key,g){
  if(key==='dahi')return 'Strain about '+massText(Math.round(g*2/100)*100)+' curd → '+massText(g)+' strained dahi';
  return 'Chop '+massText(g)+' '+foods[key][0].toLowerCase();
 }
-function batchPrep(){
- const count=prepDays===28?7:prepDays, totals={}, uses={}, target=calorieTarget()?.target, checked=batchPrepLog[week]||{};
- for(let n=0;n<count;n++){
-  const menu=dayMenu(week,n,dayTarget(target,n));
+function dishPrepNote(r){
+ const keys=r.items.map(([k])=>k);
+ if(r.ready)return 'No stove needed · assemble fresh in '+r.time+' min';
+ if(keys.includes('atta'))return 'Batch the curry/filling · make fresh tawa roti in 5 min';
+ if(keys.includes('tofu'))return 'Air-fry or crisp tofu fresh (or re-crisp 4 min)';
+ if(keys.includes('dahi'))return 'Pack hot base in boxes · keep dahi chilled separately';
+ return 'Pack in airtight boxes · fridge 3–4 days';
+}
+function batchPlan(w=week,count=prepDays===28?7:prepDays,start=prepDays<=3?prepStart:0){
+ const totals={}, uses={}, dishMap={}, target=calorieTarget()?.target;
+ const win=prepWindow(w,count,start);
+ const slotNames=['Breakfast','Lunch','Dinner'];
+ const mainSet=new Set();
+ for(const [wk,d] of win){
+  const menu=dayMenu(wk,d,dayTarget(target,d));
+  menu.ids.forEach((id,idx)=>{
+   const r=recipes[id];
+   if(!r)return;
+   if(idx>0)mainSet.add(id);
+   const entry=dishMap[id]??={id,name:r.name,time:r.time,ready:Boolean(r.ready),count:0,slots:[],trim:false,note:dishPrepNote(r)};
+   entry.count++;
+   entry.slots.push(days[d]+' '+slotNames[idx]);
+   if(menu.trim)entry.trim=true;
+  });
   for(const id of menu.ids.concat(menu.extras))for(const [key,g] of mealItems(id,menu.trim)){
    if(!batchGroups.some(([,keys])=>keys.includes(key)))continue;
    totals[key]=(totals[key]||0)+g;
    (uses[key]??=new Set()).add(recipes[id].name);
   }
  }
- const allKeys=batchGroups.flatMap(([,keys])=>keys.filter(key=>totals[key]));
+ const dishes=Object.values(dishMap);
+ const cooked=dishes.filter(x=>!x.ready).sort((a,b)=>b.count-a.count||b.time-a.time);
+ const ready=dishes.filter(x=>x.ready).sort((a,b)=>b.count-a.count);
+ const freshMin=cooked.reduce((s,d)=>s+d.time*d.count,0);
+ const scaledSum=cooked.reduce((s,d)=>s+d.time+(d.count-1)*Math.round(d.time*0.18),0);
+ const bulkMin=cooked.length?Math.min(freshMin,Math.max(15,Math.round(scaledSum*(cooked.length>1?0.68:0.9)))):0;
+ const savedMin=Math.max(0,freshMin-bulkMin);
+ const boxes=cooked.reduce((s,d)=>s+d.count,0);
+ return {count,start,win,totals,uses,cooked,ready,freshMin,bulkMin,savedMin,boxes,uniqueMains:mainSet.size};
+}
+function batchText(){
+ const p=batchPlan(), range=periodText(p.count,p.start);
+ const lines=['Bulk cooking prep · '+currentMenus()[week].name+' · '+range,
+  '1 session (~'+p.bulkMin+' min) saves ~'+p.savedMin+' min across '+p.boxes+' cooked meals',''];
+ if(p.cooked.length){
+  lines.push('Dishes to batch-cook:');
+  for(const d of p.cooked)lines.push('- '+d.count+'× '+d.name+' ('+d.slots.join(', ')+') — '+d.note);
+  lines.push('');
+ }
+ for(const [name,keys] of batchGroups){
+  const list=keys.filter(k=>p.totals[k]);
+  if(!list.length)continue;
+  lines.push(name+':');
+  for(const k of list)lines.push('- '+batchTask(k,p.totals[k]));
+  lines.push('');
+ }
+ return lines.join('\n').trim();
+}
+function bulkRepeatWindow(){
+ const count=prepDays===2?2:3, win=prepWindow(week,count,prepStart);
+ if(win.length<2)return;
+ const [w0,d0]=win[0], base=idsFor(w0,d0);
+ const era=earlierEra(today), main={...swaps[era].main};
+ const setMain=(wk,d,slot,id)=>{
+  const planned=currentMenus()[wk].sets[cycle[d]][slot===1?1:2];
+  if(id===planned)delete main[mealSwapKey(wk,d,slot)];
+  else main[mealSwapKey(wk,d,slot)]=id;
+ };
+ for(let i=1;i<win.length;i++){
+  const [wk,d]=win[i];
+  setMain(wk,d,1,base[1]);
+  setMain(wk,d,3,base[2]);
+ }
+ if(saveMenuPicks({...swaps[era].breakfast},main)){
+  render(false,'[data-prep-view="batch"]');
+  toast('Repeated '+days[d0]+'’s lunch & dinner across '+count+' days ('+count+'× each).',{icon:'cook',tone:'accent'});
+ }
+}
+function batchPrep(){
+ const p=batchPlan(), checked=batchPrepLog[week]||{};
+ const rawKeys=batchGroups.flatMap(([,keys])=>keys.filter(key=>p.totals[key]));
+ const dishKeys=p.cooked.map(d=>'dish:'+d.id);
+ const allKeys=rawKeys.concat(dishKeys);
  const doneCount=allKeys.filter(key=>checked[key]).length;
- return '<section class="card batch-card" aria-labelledby="batch-title"><div class="card-head"><h2 id="batch-title">Batch prep</h2><span class="fine" data-batch-count>'+doneCount+' of '+allKeys.length+' done · '+(count===3?'Mon–Wed':'Full week')+'</span></div>'+
-  '<p class="secondary">'+currentMenus()[week].name+' · cook, prep and chop once for '+(count===3?'the next three days':'the week')+'. Follows your picks and trims.'+(prepDays===28?' Batch prep shows one week at a time.':'')+'</p>'+
-  (doneCount?'<div class="batch-actions"><button type="button" class="button small" data-batch-clear>Clear ticks</button></div>':'')+
+ const rangeLabel=p.count===7?'Full week':periodText(p.count,p.start);
+ const eatBy=dayDate.format(offset(dateFrom(today),Math.min(3,p.count)));
+ const canShortcut=p.count<=3&&p.uniqueMains>2;
+ const firstDayName=days[p.start%7];
+ return '<section class="card batch-card" aria-labelledby="batch-title"><div class="card-head"><h2 id="batch-title">Batch prep</h2><span class="fine" data-batch-count>'+doneCount+' of '+allKeys.length+' done · '+rangeLabel+'</span></div>'+
+  '<p class="secondary">'+currentMenus()[week].name+' · cook, prep and chop once for '+(p.count===7?'the week':'these '+p.count+' days ('+rangeLabel+')')+'. Follows your picks and trims.'+(prepDays===28?' Batch prep shows one week at a time.':'')+'</p>'+
+  '<div class="bulk-hero"><div class="bulk-stat"><span>One session</span><strong>~'+p.bulkMin+' min</strong><small>vs '+p.freshMin+' min daily</small></div>'+
+  '<div class="bulk-stat accent"><span>Time saved</span><strong>'+(p.savedMin?p.savedMin+' min':'—')+'</strong><small>'+(p.freshMin?Math.round(p.savedMin/p.freshMin*100)+'% less stove time':'All no-cook')+'</small></div>'+
+  '<div class="bulk-stat"><span>Meal boxes</span><strong>'+p.boxes+'</strong><small>Eat by '+eatBy+'</small></div></div>'+
+  (canShortcut?'<div class="bulk-shortcut"><div><strong>Cook fewer pots for '+rangeLabel+'</strong><p class="fine">You currently have '+p.uniqueMains+' different lunches &amp; dinners. Repeat '+firstDayName+'’s lunch &amp; dinner across all '+p.count+' days to batch just 2 pots ('+p.count+'× each).</p></div>'+
+   '<button type="button" class="button primary small" data-bulk-repeat>Repeat '+firstDayName+' mains ('+p.count+'×)</button></div>':'')+
+  '<div class="batch-actions"><button type="button" class="button small" data-share-batch>'+svg('share')+'Share prep plan</button>'+
+  (doneCount?'<button type="button" class="button small" data-batch-clear>Clear ticks</button>':'')+'</div>'+
+  '<p class="fine" id="batch-status" role="status"></p>'+
+  (p.cooked.length?'<h3 class="aisle">Dishes to batch-cook ('+p.cooked.length+')</h3><div class="bulk-dishes">'+p.cooked.map(d=>'<article class="bulk-dish">'+
+   '<span class="meal-thumb">'+mealArt(d.id,'thumb')+'</span><div class="bulk-dish-body"><div class="bulk-dish-head"><strong>'+d.name+'</strong><span class="batch-mult">'+d.count+'× batch</span></div>'+
+   '<small class="bulk-slots">'+d.slots.join(' · ')+'</small><small class="bulk-note">'+d.note+'</small></div>'+
+   '<button type="button" class="button small" data-recipe-batch="'+d.id+'" data-batch-servings="'+d.count+'"'+(d.trim?' data-trim':'')+'>Open '+d.count+'× recipe</button></article>').join('')+'</div>':'')+
+  (p.ready.length?'<p class="fine bulk-ready"><strong>No-cook / 5-min assembly:</strong> '+p.ready.map(d=>d.name+' ('+d.count+'×)').join(' · ')+'</p>':'')+
   batchGroups.map(([name,keys])=>{
-   const list=keys.filter(key=>totals[key]);
-   return list.length?'<h3 class="aisle">'+name+'</h3><ul class="batch-list">'+list.map(key=>{const meals=[...uses[key]];
-    return '<li><label><input type="checkbox" data-batch-item="'+key+'"'+(checked[key]?' checked':'')+'><span class="batch-text"><strong>'+batchTask(key,totals[key])+'</strong><small>'+meals.length+' meal'+(meals.length===1?'':'s')+': '+meals.slice(0,4).join(', ')+(meals.length>4?' and '+(meals.length-4)+' more':'')+'</small></span></label></li>'}).join('')+'</ul>':'';
+   const list=keys.filter(key=>p.totals[key]);
+   return list.length?'<h3 class="aisle">'+name+'</h3><ul class="batch-list">'+list.map(key=>{const meals=[...p.uses[key]];
+    return '<li><label><input type="checkbox" data-batch-item="'+key+'"'+(checked[key]?' checked':'')+'><span class="batch-text"><strong>'+batchTask(key,p.totals[key])+'</strong><small>'+meals.length+' meal'+(meals.length===1?'':'s')+': '+meals.slice(0,4).join(', ')+(meals.length>4?' and '+(meals.length-4)+' more':'')+'</small></span></label></li>'}).join('')+'</ul><p class="fine batch-phase-note">'+batchPhaseMeta[name]+'</p>':'';
   }).join('')+
-  '<p class="fine">Cool cooked grains and beans within an hour and keep them in the fridge for 3–4 days; freeze portions for later in the week. Keep cubed paneer under water in a closed box for up to 3 days.</p></section>';
+  (p.cooked.length?'<h3 class="aisle">Cook &amp; box portions</h3><ul class="batch-list">'+p.cooked.map(d=>{const k='dish:'+d.id;
+   return '<li><label><input type="checkbox" data-batch-item="'+k+'"'+(checked[k]?' checked':'')+'><span class="batch-text"><strong>Cook '+d.count+'× '+d.name+' → pack '+d.count+' container'+(d.count===1?'':'s')+'</strong><small>'+d.slots.join(', ')+' · '+d.note+'</small></span></label></li>'}).join('')+'</ul>':'')+
+  '<p class="fine">Cool cooked grains and beans within an hour and keep them in the fridge for 3–4 days (eat by '+eatBy+'); freeze portions for later in the week. Keep cubed paneer under water in a closed box for up to 3 days.</p></section>';
 }
 const prepToggle=()=>'<div class="view-toggle prep-toggle" role="group" aria-label="Groceries view">'+[['list','Shopping list'],['batch','Batch prep']].map(([key,label])=>
  '<button type="button" data-prep-view="'+key+'" aria-pressed="'+(prepView===key)+'">'+label+'</button>').join('')+'</div>';
@@ -939,13 +1043,25 @@ function prep(){
   return '<li class="grocery'+(pantry[key]?' at-home':'')+'"><label><input type="checkbox" data-grocery="'+key+'" '+(checked[key]?'checked':'')+'> <span class="grocery-name">'+name+(note?'<small>'+note+'</small>':'')+'</span><span class="grocery-amount">'+amount+'</span></label>'+
    '<button type="button" class="icon-button home-toggle" data-pantry="'+key+'" aria-pressed="'+Boolean(pantry[key])+'" aria-label="'+(pantry[key]?'Move '+name+' back to the list':'I have '+name+' at home')+'" title="'+(pantry[key]?'Back to the list':'Have at home')+'">'+svg('home')+'</button></li>';
  };
- const trimmedDays=Array.from({length:count},(_,n)=>dayMenu(count===28?Math.floor(n/7):week,n%7).trim).filter(Boolean).length;
+ const win=prepWindow(week,count,count<=3?prepStart:0);
+ const trimmedDays=win.map(([wk,d])=>dayMenu(wk,d).trim).filter(Boolean).length;
+ const checkedBuy=toBuy.filter(([key])=>checked[key]).length;
+ const startStrip=count<=3?'<div class="prep-start-bar" role="group" aria-label="Bulk prep start day"><span class="fine">Start day</span><div class="day-pills">'+
+  days.map((name,i)=>'<button type="button" class="chip" data-prep-start="'+i+'" aria-pressed="'+(prepStart===i)+'">'+name+'</button>').join('')+
+  '<button type="button" class="chip accent-chip" data-prep-start-today>From today</button></div></div>':'';
  return head('Meals',segments('plan'),quickAddButton())+
- '<div class="picker">'+(count===28?'':weekButtons())+'<div class="inline-select"><label for="prep-days">List for</label><select id="prep-days"><option value="3" '+(count===3?'selected':'')+'>Mon–Wed</option><option value="7" '+(count===7?'selected':'')+'>Week</option><option value="28" '+(count===28?'selected':'')+'>Month</option></select></div></div>'+
+ '<div class="picker">'+(count===28?'':weekButtons())+'<div class="inline-select"><label for="prep-days">List for</label><select id="prep-days">'+
+ '<option value="2" '+(count===2?'selected':'')+'>2 days</option>'+
+ '<option value="3" '+(count===3?'selected':'')+'>'+(prepStart===0?'Mon–Wed':'3 days')+'</option>'+
+ '<option value="7" '+(count===7?'selected':'')+'>Week</option>'+
+ '<option value="28" '+(count===28?'selected':'')+'>Month</option></select></div></div>'+
+ startStrip+
  prepToggle()+(prepView==='batch'?batchPrep():
- '<section class="card grocery-card"><div class="card-head"><h2>Shopping list</h2><span class="fine" data-grocery-count>'+groceryCount(toBuy.filter(([key])=>checked[key]).length,toBuy.length)+'</span></div>'+
- '<p class="secondary">'+(count===28?'All 4 menu weeks, 28 days':currentMenus()[week].name+' · '+periodText(count))+' · one person · follows your swaps'+(trimmedDays?' and '+trimmedDays+' trimmed day'+(trimmedDays===1?'':'s'):'')+'</p>'+
- '<div class="actions"><button type="button" class="button" data-share-list>'+svg('share')+'Share list</button></div><p class="fine" id="list-status" role="status"></p>'+
+ '<section class="card grocery-card"><div class="card-head"><h2>Shopping list</h2><span class="fine" data-grocery-count>'+groceryCount(checkedBuy,toBuy.length)+'</span></div>'+
+ '<p class="secondary">'+(count===28?'All 4 menu weeks, 28 days':currentMenus()[week].name+' · '+periodText(count,count<=3?prepStart:0))+' · one person · follows your swaps'+(trimmedDays?' and '+trimmedDays+' trimmed day'+(trimmedDays===1?'':'s'):'')+'</p>'+
+ '<div class="actions"><button type="button" class="button" data-share-list>'+svg('share')+'Share list</button>'+
+ '<button type="button" class="button" data-prep-view="batch">'+svg('cook')+'Bulk prep plan</button>'+
+ (checkedBuy?'<button type="button" class="button" data-grocery-clear>Clear checked</button>':'')+'</div><p class="fine" id="list-status" role="status"></p>'+
  '<p class="fine home-hint">'+svg('home')+' Tap the house for items you already have. They move to At home.</p>'+
  aisles.map(([name])=>{const list=toBuy.filter(([key])=>aisleOf(key)===name);return list.length?'<h3 class="aisle">'+name+'</h3><ul class="checklist">'+list.map(row).join('')+'</ul>':''}).join('')+
  (home.length?'<details class="at-home-list"><summary>At home · '+home.length+' item'+(home.length===1?'':'s')+'</summary><ul class="checklist">'+home.map(row).join('')+'</ul></details>':'')+'</section>'+
@@ -2887,7 +3003,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='40';
+const appVersion='41';
 function storageBytes(){
  try{
   const data=backupData().data;
@@ -3406,6 +3522,7 @@ function recipeContent(){
  if(cooking){content.innerHTML=cookContent(r,items);return}
  content.innerHTML=(photoOf(activeRecipe)?'<div class="recipe-photo">'+mealArt(activeRecipe)+'</div>':'')+'<div class="kicker">'+(r.ready?'Ready to eat':'Full recipe')+'</div><h2 id="recipe-title">'+r.name+'</h2><p class="secondary">'+r.time+' min active · '+kcal+' kcal · '+protein+' g protein · '+sodium+' mg sodium per serving'+(trims(activeRecipe,activeTrim)?' · trimmed for your target':'')+'</p>'+
  '<div class="actions"><button class="button" data-portion="-1" aria-label="Fewer servings" '+(portions===1?'disabled':'')+'>−</button><span class="pill" aria-live="polite">'+portions+' '+(portions===1?'serving':'servings')+'</span><button class="button" data-portion="1" aria-label="More servings" '+(portions===8?'disabled':'')+'>+</button>'+
+ '<div class="batch-presets" role="group" aria-label="Bulk batch multiplier">'+[1,2,3].map(n=>'<button type="button" class="chip" data-portion-set="'+n+'" aria-pressed="'+(portions===n)+'">'+n+'×</button>').join('')+'</div>'+
  '<button class="button primary" type="button" data-cook-start>'+svg('cook')+'Cook mode</button></div>'+
  '<h3 class="recipe-heading">Ingredients</h3><ul class="ingredients">'+items.map(([key,g])=>'<li>'+g*portions+' g '+foods[key][0]+dryNote(key,g*portions)+'</li>').join('')+'</ul><h3>Method</h3>'+(portions>1&&!r.ready?'<p class="fine">Scale recipe water and piece counts by '+portions+'. Cook in batches to avoid crowding, and check doneness.</p>':'')+'<ol>'+r.steps.map(step=>'<li>'+step+'</li>').join('')+'</ol><p class="fine">Nutrition is approximate, especially for homemade dahi and paneer. Sodium excludes added salt. Use labels for packaged foods. All recipes are egg-free and contain no protein supplements.</p>'+photoCredit(activeRecipe);
 }
@@ -3481,8 +3598,8 @@ function stopCooking(){
  dialog.classList.remove('cooking');
  if(!focusSession)keepAwake(false);
 }
-function openRecipe(id,trim,trigger,cook=false){
- activeRecipe=id;activeTrim=Boolean(trim);portions=1;cooking=cook;cookTicks=new Set();cookStep=-1;
+function openRecipe(id,trim,trigger,cook=false,initialPortions=1){
+ activeRecipe=id;activeTrim=Boolean(trim);portions=Math.max(1,Math.min(8,Number(initialPortions)||1));cooking=cook;cookTicks=new Set();cookStep=-1;
  opener=trigger;
  recipeContent();
  if(!dialog.open)dialog.showModal();
@@ -3832,7 +3949,7 @@ document.addEventListener('change',e=>{
    if(saved)document.querySelector('#water-goal-status').textContent='Daily water goal set to '+(ml/1000).toFixed(1)+' L.';
   }
  }
- if(e.target.dataset.batchItem&&Object.hasOwn(foods,e.target.dataset.batchItem)){
+ if(e.target.dataset.batchItem&&(Object.hasOwn(foods,e.target.dataset.batchItem)||(e.target.dataset.batchItem.startsWith('dish:')&&Object.hasOwn(recipes,e.target.dataset.batchItem.slice(5))))){
   const key=e.target.dataset.batchItem, next={...batchPrepLog,[week]:{...(batchPrepLog[week]||{})}};
   if(e.target.checked)next[week][key]=true;else delete next[week][key];
   if(!Object.keys(next[week]).length)delete next[week];
@@ -4123,6 +4240,7 @@ document.addEventListener('click',e=>{
  if(!button){backTap(e);return}
  const ds=button.dataset;
  if(ds.recipe){openRecipe(ds.recipe,'trim'in ds,button);cookSlot=ds.todaySlot===undefined?null:Number(ds.todaySlot);return}
+ if(ds.recipeBatch&&Object.hasOwn(recipes,ds.recipeBatch)){openRecipe(ds.recipeBatch,'trim'in ds,button,false,Number(ds.batchServings)||2);cookSlot=null;return}
  if(ds.cook){openRecipe(ds.cook,'trim'in ds,button,true);cookSlot=null;return}
  if('cookStart'in ds){cooking=true;cookTicks=new Set();cookStep=-1;recipeContent();keepAwake(true);dialog.scrollTop=0;dialog.querySelector('.cook-focus')?.focus({preventScroll:true});return}
  if('cookStop'in ds){stopCooking();recipeContent();dialog.querySelector('[data-cook-start]')?.focus();return}
@@ -4149,6 +4267,7 @@ document.addEventListener('click',e=>{
  }
  if(ds.cookTimer){runCookTimer(Number(ds.cookTimer),ds.stepIndex);return}
  if(ds.portion){portions+=Number(ds.portion);recipeContent();(dialog.querySelector('[data-portion="'+ds.portion+'"]:enabled')||dialog.querySelector('.close')).focus();return}
+ if(ds.portionSet){portions=Math.max(1,Math.min(8,Number(ds.portionSet)||1));recipeContent();dialog.querySelector('[data-portion-set="'+portions+'"]')?.focus();return}
  if('openMenu'in ds){openSheet(menuSheet(),button);return}
  if(ds.flip){flipCard(ds.flip);return}
  if(ds.dot!==undefined){const carousel=main.querySelector('[data-carousel]');scrollToCard(carousel,carousel?.querySelectorAll('.meal-card')[Number(ds.dot)]);return}
@@ -4480,6 +4599,32 @@ document.addEventListener('click',e=>{
   return;
  }
  if(ds.prepView){prepView=ds.prepView==='batch'?'batch':'list';render(false,'[data-prep-view="'+prepView+'"]');return}
+ if('openBulkPrep'in ds){
+  week=weekOf(dateFrom(today));prepStart=dayOf(dateFrom(today));prepDays=3;prepView='batch';
+  if(route()==='prep')render(false);else location.hash='#prep';
+  return;
+ }
+ if(ds.prepStart!==undefined&&/^[0-6]$/.test(ds.prepStart)){
+  prepStart=Number(ds.prepStart);
+  render(false,'[data-prep-start="'+prepStart+'"]');
+  return;
+ }
+ if('prepStartToday'in ds){
+  week=weekOf(dateFrom(today));prepStart=dayOf(dateFrom(today));
+  render(false,'[data-prep-start="'+prepStart+'"]');
+  return;
+ }
+ if('bulkRepeat'in ds){bulkRepeatWindow();return}
+ if('shareBatch'in ds){shareText(batchText(),document.querySelector('#batch-status'),'Prep plan shared.','Prep plan copied. Paste it into Notes or Reminders.');return}
+ if('groceryClear'in ds){
+  const listKey=groceryKey(), next={...groceries};
+  delete next[listKey];
+  if(saveChoice('ff-groceries',next,'Your browser could not clear checked items.')){
+   groceries=next;render(false,'[data-share-list]');
+   toast('Cleared checked grocery items.');
+  }
+  return;
+ }
  if('quickAdd'in ds){openSheet(quickAddSheet(),button);return}
  if(ds.quickPreset){
   const preset=quickPresets.find(([id])=>id===ds.quickPreset);

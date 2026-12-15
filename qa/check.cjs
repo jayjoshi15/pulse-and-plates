@@ -1471,8 +1471,31 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeFilter:'all'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v40<\/strong>/);
+assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v41<\/strong>/);
 assert.doesNotMatch(st.node('#main').innerHTML,/Wikimedia Commons/);
+// v41: 2–3 day bulk cooking prep (any start day, scaled dish cards, time saved, 1-tap bulk repeat, bulk grocery window).
+{
+ const bk=setup('#prep');
+ assert.match(bk.node('#main').innerHTML,/<option value="2" >/);
+ assert.match(bk.node('#main').innerHTML,/data-prep-start="3"/);
+ bk.listeners.change({target:{id:'prep-days',value:'2',dataset:{}}});
+ bk.click({prepStart:'3'});
+ assert.equal(bk.run("periodText(2,3)"),'Thu–Fri (2 days)');
+ assert.ok(bk.run("Object.keys(groceryTotals(0,2,3)).length")>0);
+ bk.click({prepView:'batch'});
+ const bHtml=bk.node('#main').innerHTML;
+ assert.match(bHtml,/bulk-hero[\s\S]*Time saved[\s\S]*Meal boxes/);
+ assert.match(bHtml,/data-recipe-batch="[^"]+" data-batch-servings="\d+"/);
+ assert.match(bk.run("batchText()"),/Bulk cooking prep · /);
+ // Bulk-repeat Day 1 mains across a 3-day window collapses lunch & dinner into 2 batched pots (3x each).
+ bk.listeners.change({target:{id:'prep-days',value:'3',dataset:{}}});
+ bk.click({prepStart:'0'});
+ const beforeMains=bk.run("batchPlan(0,3,0).uniqueMains");
+ assert.ok(beforeMains>=3,'Expected >=3 unique mains before bulk repeat');
+ bk.click({bulkRepeat:''});
+ assert.equal(bk.run("batchPlan(0,3,0).uniqueMains"),2);
+ storage.delete('ff-meal-swaps-v2');storage.delete('ff-meal-swaps');storage.delete('ff-ready-breakfasts-v2');storage.delete('ff-ready-breakfasts');
+}
 // v40: Clear set-kind labels + full lb support across gym loads, body weight, check-in dial, profile and charts.
 {
  assert.match(st.run("setKindRow('w')"),/>Warm-up<\/button>[\s\S]*>Drop<\/button>[\s\S]*>Failure<\/button>[\s\S]*Warm-up: lighter prep set/);
