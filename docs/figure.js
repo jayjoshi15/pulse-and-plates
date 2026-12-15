@@ -658,7 +658,8 @@ function figureCamera(model,yawDegrees,elevDegrees,aspect,yawSpread=0) {
  const high=[0,1,2].map(i=>Math.max(...points.map(p=>p[i]))+.12);
  low[1]=Math.max(0,low[1]-.02);
  const target=mixPoint(low,high,.5);
- const tan=Math.tan(15*Math.PI/180);
+ // 40-degree cinematic studio lens gives authentic 3D foreshortening and volume.
+ const tan=Math.tan(20*Math.PI/180);
  const elev=elevDegrees*Math.PI/180;
  let distance=0;
  for(let spread=-yawSpread;spread<=yawSpread;spread+=Math.max(15,yawSpread/6||15)){
@@ -669,12 +670,12 @@ function figureCamera(model,yawDegrees,elevDegrees,aspect,yawSpread=0) {
   for(const p of points){
    const d=v3.sub(p,target);
    const toward=v3.dot(d,back);
-   distance=Math.max(distance,toward+(Math.abs(v3.dot(d,right))+.1)/(tan*aspect),toward+(Math.abs(v3.dot(d,upward))+.1)/tan);
+   distance=Math.max(distance,toward+(Math.abs(v3.dot(d,right))+.09)/(tan*aspect),toward+(Math.abs(v3.dot(d,upward))+.09)/tan);
   }
   if(!yawSpread)break;
  }
- const radius=v3.len(v3.sub(high,low))/2+.15;
- return {target,distance:distance*1.04,radius,tan};
+ const radius=v3.len(v3.sub(high,low))/2+.16;
+ return {target,distance:distance*1.02,radius,tan};
 }
 
 const figureShader = `
@@ -697,12 +698,17 @@ uniform float FT;
 uniform float HQ;
 uniform float GN;
 uniform float LIGHT;
+uniform float ACT;
 
 bool gTag;
 float gMain;
 float gHelp;
+float gFiber;
+float gApparel;
+float gEdge;
 
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float smax(float a,float b,float k){return -smin(-a,-b,k);}
 float sdE(vec3 p,vec3 r){float k0=length(p/r);float k1=length(p/(r*r));return k0*(k0-1.)/max(k1,1e-4);}
 float sdCap(vec3 p,vec3 a,vec3 b,float r){vec3 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h)-r;}
 float sdRC(vec3 p,vec3 a,vec3 b,float r1,float r2){
@@ -714,84 +720,232 @@ float sdRC(vec3 p,vec3 a,vec3 b,float r1,float r2){
  return (sqrt(x2*a2*il2)+y*rr)*il2-r1;
 }
 float sdBox(vec3 p,vec3 b,float r){vec3 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r;}
-float sdCyl(vec3 p,vec3 c,vec3 ax,float r,float h){vec3 d=p-c;float y=dot(d,ax);float x=length(d-ax*y);vec2 q=vec2(x-r+.008,abs(y)-h+.008);return min(max(q.x,q.y),0.)+length(max(q,0.))-.008;}
-// An ellipsoid laid along a limb: r is (across, along, toward the front).
+float sdCyl(vec3 p,vec3 c,vec3 ax,float r,float h){vec3 d=p-c;float y=dot(d,ax);float x=length(d-ax*y);vec2 q=vec2(x-r+.007,abs(y)-h+.007);return min(max(q.x,q.y),0.)+length(max(q,0.))-.007;}
+
+// Ellipsoid aligned along a limb: r is (across, along, toward front).
 float limbE(vec3 p,vec3 a,vec3 b,vec3 n,float t,float off,vec3 r){
  vec3 ax=normalize(b-a);n=normalize(n-ax*dot(n,ax)+1e-4);vec3 c=mix(a,b,t)+n*off;vec3 d=p-c;
  return sdE(vec3(dot(d,cross(ax,n)),dot(d,ax),dot(d,n)),r);
 }
-float tag(float d,float level){
- if(gTag&&level>.5){float c=smoothstep(.024,.01,d);if(level>1.5)gMain=max(gMain,c);else gHelp=max(gHelp,c);}
+
+// Tags worked muscle weight with smooth feathered falloff and anatomical fiber striation signal.
+float tagF(float d,float level,float fiber){
+ if(gTag&&level>.5){
+  float c=smoothstep(.022,.004,d);
+  if(c>.01){
+   if(level>1.5){if(c>gMain){gMain=c;gFiber=mix(gFiber,fiber,c);}}
+   else{if(c>gHelp){gHelp=c;if(gMain<.25)gFiber=mix(gFiber,fiber,c);}}
+  }
+ }
  return d;
 }
 
 float torso(vec3 p){
- vec3 d=p-J[0];vec3 q=vec3(dot(d,TS),dot(d,TU),dot(d,TF));vec3 m=vec3(abs(q.x),q.yz);
- float t=sdE(q-vec3(0.,.02,-.008),vec3(.146,.105,.098));
- t=smin(t,sdE(q-vec3(0.,.16,.0),vec3(.136,.12,.09)),.07);
- t=smin(t,sdE(q-vec3(0.,.3,-.01),vec3(.164,.14,.104)),.07);
- t=smin(t,sdE(q-vec3(0.,.425,-.028),vec3(.188,.068,.088)),.05);
- t=smin(t,tag(sdE(m-vec3(.072,.37,.06),vec3(.084,.068,.042)),MU[0].x),.035);
- t=smin(t,tag(sdE(q-vec3(0.,.19,.07),vec3(.082,.15,.034)),MU[2].z),.03);
- t=smin(t,tag(sdE(m-vec3(.12,.15,.0),vec3(.04,.11,.062)),MU[2].w),.03);
- t=smin(t,tag(sdE(m-vec3(.118,.29,-.045),vec3(.058,.14,.066)),MU[1].w),.035);
- t=smin(t,tag(sdE(q-vec3(0.,.38,-.08),vec3(.11,.09,.036)),MU[2].x),.035);
- t=smin(t,tag(sdE(m-vec3(.07,.47,-.025),vec3(.08,.045,.05)),MU[2].x),.04);
- t=smin(t,tag(sdE(m-vec3(.042,.15,-.08),vec3(.045,.13,.035)),MU[2].y),.03);
- t=smin(t,tag(sdE(m-vec3(.07,-.01,-.07),vec3(.08,.088,.062)),MU[3].x),.035);
- vec3 h=p-J[2];vec3 hq=vec3(dot(h,TS),dot(h,TU),dot(h,TF));vec3 hm=vec3(abs(hq.x),hq.yz);
- float head=sdE(hq-vec3(0.,.02,-.012),vec3(.077,.084,.092));
- head=smin(head,sdE(hq-vec3(0.,-.03,.03),vec3(.06,.06,.062)),.045);
- head=smin(head,sdE(hq-vec3(0.,-.008,.094),vec3(.012,.022,.016)),.012);
- head=smin(head,sdE(hm-vec3(.077,-.002,-.008),vec3(.012,.026,.018)),.01);
- float neck=sdCap(p,J[1]-TU*.03,J[2]-TU*.05,.054);
- t=smin(t,neck,.05);
+ vec3 d=p-J[0];
+ vec3 q=vec3(dot(d,TS),dot(d,TU),dot(d,TF));
+ vec3 m=vec3(abs(q.x),q.yz);
+ float actSwell=1.+.045*ACT;
+
+ // Athletic V-taper core: tapered waist, broad ribcage, muscular shoulder yoke.
+ float t=sdE(q-vec3(0.,.012,-.008),vec3(.142,.098,.094));
+ t=smin(t,sdE(q-vec3(0.,.145,.002),vec3(.126,.115,.084)),.055);
+ t=smin(t,sdE(q-vec3(0.,.305,-.006),vec3(.164,.138,.102)),.058);
+ t=smin(t,sdE(q-vec3(0.,.43,-.022),vec3(.194,.064,.086)),.042);
+
+ // Sculpted Pectoralis Major with distinct lower shelf and center sternum cleft.
+ float pecFiber=sin(atan(m.y-.348,m.x+.032)*34.+m.x*42.);
+ float pec=sdE(m-vec3(.076,.368,.064),vec3(.086,.063*actSwell,.043*actSwell));
+ pec=smax(pec,-sdE(q-vec3(0.,.365,.118),vec3(.022,.088,.04)),.015);
+ t=smin(t,tagF(pec,MU[0].x,pecFiber),.024);
+
+ // Sculpted 6-pack Rectus Abdominis (3 paired pods) + linea alba center line.
+ float abFiber=sin(m.x*195.+q.y*16.);
+ float ab1=sdE(m-vec3(.036,.264,.076),vec3(.037,.034,.024));
+ float ab2=sdE(m-vec3(.034,.195,.077),vec3(.035,.033,.023));
+ float ab3=sdE(m-vec3(.028,.126,.074),vec3(.031,.036,.022));
+ float absBlock=smin(smin(ab1,ab2,.015),ab3,.015);
+ t=smin(t,tagF(absBlock,MU[2].z,abFiber),.02);
+
+ // Serratus & sculpted oblique wall.
+ float obFiber=sin((m.y*.95-m.x*.85)*165.);
+ float ob=sdE(m-vec3(.116,.152,.01),vec3(.036,.106,.058));
+ t=smin(t,tagF(ob,MU[2].w,obFiber),.025);
+
+ // Flaring Latissimus Dorsi wings.
+ float latFiber=sin((m.x*1.12-m.y*.74)*180.);
+ float lat=sdE(m-vec3(.126,.295,-.042),vec3(.058*actSwell,.142,.064));
+ t=smin(t,tagF(lat,MU[1].w,latFiber),.026);
+
+ // Upper back rhomboid / scapular diamond + thick athletic Trapezius hood.
+ float ubFiber=sin((m.y*1.1+m.x*.55)*175.);
+ float scap=sdE(m-vec3(.058,.378,-.082),vec3(.062,.082,.038));
+ float trap=sdE(m-vec3(.074,.474,-.02),vec3(.088,.054,.052));
+ t=smin(t,tagF(smin(scap,trap,.03),MU[2].x,ubFiber),.026);
+
+ // Erector spinae lower-back pillars.
+ float lbFiber=sin(m.x*185.);
+ float erector=sdE(m-vec3(.042,.158,-.078),vec3(.038,.126,.034));
+ t=smin(t,tagF(erector,MU[2].y,lbFiber),.022);
+
+ // Sculpted Gluteus Maximus + crisp gluteal fold.
+ float glFiber=sin((m.y*.9-m.x*.7)*155.);
+ float glute=sdE(m-vec3(.072,-.008,-.072),vec3(.078,.088,.062));
+ t=smin(t,tagF(glute,MU[3].x,glFiber),.024);
+
+ // Carve dramatic anatomical center furrows: dorsal spinal groove.
+ t=smax(t,-sdCap(q,vec3(0.,.06,-.112),vec3(0.,.42,-.108),.017),.018);
+
+ // Clavicle (collarbone) ridges for crisp upper-chest lighting catch.
+ t=smin(t,sdCap(m,vec3(.02,.448,.06),vec3(.145,.46,.024),.013),.016);
+
+ // Matte carbon compression shorts mask on hips & pelvis ONLY (waistband at q.y ~ 0.068 down to hip fold).
+ if(gTag&&q.y<.072&&q.y>-.15&&length(q.xz)<.21){
+  float wBand=smoothstep(.074,.058,q.y);
+  gApparel=max(gApparel,wBand);
+  if(abs(q.y-.064)<.009)gEdge=max(gEdge,1.-abs(q.y-.064)/.009);
+ }
+
+ // Sculpted heroic minimalist athletic head with short dark athletic hair (solid, realistic, zero alien look).
+ vec3 h=p-J[2];
+ vec3 hq=vec3(dot(h,TS),dot(h,TU),dot(h,TF));
+ vec3 hm=vec3(abs(hq.x),hq.yz);
+ float cranium=sdE(hq-vec3(0.,.02,-.012),vec3(.076,.084,.09));
+ float jaw=sdE(hq-vec3(0.,-.034,.025),vec3(.056,.058,.062));
+ float brow=sdE(hq-vec3(0.,.012,.062),vec3(.048,.014,.018));
+ float chin=sdE(hq-vec3(0.,-.076,.042),vec3(.028,.024,.028));
+ float nose=sdCap(hq,vec3(0.,.012,.074),vec3(0.,-.02,.085),.009);
+ float hairCap=sdE(hq-vec3(0.,.046,-.022),vec3(.077,.068,.088));
+ float head=smin(cranium,jaw,.04);
+ head=smin(head,chin,.026);
+ head=smin(head,brow,.028);
+ head=smin(head,nose,.014);
+ head=smin(head,hairCap,.012);
+ head=smin(head,sdE(hm-vec3(.076,-.004,-.008),vec3(.011,.024,.016)),.01);
+ if(gTag&&hairCap<.008&&(hq.y>.042||(hq.y>.005&&hq.z<-.015)))gApparel=4.;
+
+ // Strong athletic neck + subtle sternocleidomastoid collar transition.
+ float neck=sdCap(p,J[1]-TU*.025,J[2]-TU*.048,.056);
+ neck=smin(neck,sdCap(m,vec3(.016,.448,.048),vec3(.03,.555,.006),.014),.02);
+ t=smin(t,neck,.044);
  return smin(t,head,.03);
 }
 
 float delt(vec3 p,vec3 sh,vec3 el){
  vec3 ax=normalize(el-sh);
- vec3 c=sh+ax*.03+TU*.005;
- float d=sdE(p-c,vec3(.068,.07,.068));
+ vec3 c=sh+ax*.016-TU*.008;
+ // Three sculpted deltoid heads (anterior, lateral, posterior) blended smoothly into shoulder yoke.
+ float dAnt=sdE(p-(c+TF*.022-TU*.006),vec3(.048,.052,.045));
+ float dLat=sdE(p-(c+ax*.01),vec3(.055,.058,.052));
+ float dPost=sdE(p-(c-TF*.024-TU*.004),vec3(.046,.05,.045));
+ float d=smin(smin(dAnt,dLat,.026),dPost,.026);
  if(gTag){
-  vec3 dir=normalize(p-c);float f=dot(dir,TF);
-  float front=smoothstep(.5,.62,f),rear=smoothstep(-.5,-.62,f);
+  vec3 dir=normalize(p-c);
+  float f=dot(dir,TF);
+  float dFib=sin(atan(dot(dir,cross(TU,TF)),f)*24.+dot(p-c,ax)*55.);
+  float front=smoothstep(.38,.58,f),rear=smoothstep(-.38,-.58,f);
   float sideW=1.-max(front,rear);
-  tag(d,MU[0].y*step(.5,front));
-  tag(d,MU[0].z*step(.5,sideW));
-  tag(d,MU[0].w*step(.5,rear));
+  tagF(d,MU[0].y*step(.4,front),dFib);
+  tagF(d,MU[0].z*step(.4,sideW),dFib);
+  tagF(d,MU[0].w*step(.4,rear),dFib);
  }
  return d;
 }
 
 float arm(vec3 p,vec3 sh,vec3 el,vec3 ha,vec3 n,vec3 fn){
- float d=sdRC(p,sh,el,.053,.04);
- d=smin(d,tag(limbE(p,sh,el,n,.56,.021,vec3(.04,.105,.038)),MU[1].x),.02);
- d=smin(d,tag(limbE(p,sh,el,-n,.42,.023,vec3(.043,.115,.038)),MU[1].y),.02);
- d=smin(d,delt(p,sh,el),.035);
- float fore=sdRC(p,el,ha,.043,.028);
- fore=smin(fore,tag(limbE(p,el,ha,fn,.28,.006,vec3(.038,.1,.032)),MU[1].z),.02);
- fore=smin(fore,limbE(p,el,ha,fn,1.13,0.,vec3(.022,.052,.036)),.02);
- return smin(d,fore,.02);
+ float actSwell=1.+.04*ACT;
+ vec3 uax=normalize(el-sh);
+ vec3 un=normalize(n-uax*dot(n,uax)+1e-4);
+ vec3 us=cross(uax,un);
+ vec3 ud=p-mix(sh,el,.5);
+ float uFib=sin(dot(ud,us)*175.+dot(ud,uax)*14.);
+
+ float d=sdRC(p,sh,el,.051,.037);
+ // Sculpted Bicep peak + long/short head split.
+ float bic=limbE(p,sh,el,n,.55,.023,vec3(.038,.102,.04*actSwell));
+ d=smin(d,tagF(bic,MU[1].x,uFib),.016);
+ // Horseshoe Triceps (lateral + long head).
+ float triLat=limbE(p,sh,el,-n,.40,.024,vec3(.042,.108,.038*actSwell));
+ float triMed=limbE(p,sh,el,-n,.58,.018,vec3(.034,.076,.032));
+ d=smin(d,tagF(smin(triLat,triMed,.018),MU[1].y,uFib),.016);
+ d=smin(d,delt(p,sh,el),.026);
+
+ // Sculpted tapered Forearm (brachioradialis ridge tapering to slender wrist).
+ vec3 fax=normalize(ha-el);
+ vec3 ffn=normalize(fn-fax*dot(fn,fax)+1e-4);
+ vec3 fs=cross(fax,ffn);
+ vec3 fd=p-mix(el,ha,.32);
+ float fFib=sin(dot(fd,fs)*185.);
+ float fore=sdRC(p,el,ha,.044,.025);
+ fore=smin(fore,tagF(limbE(p,el,ha,fn,.26,.009,vec3(.038,.098,.033)),MU[1].z,fFib),.016);
+ // Athletic clenched fist / grip hand.
+ vec3 handC=ha+fax*.035;
+ vec3 hd=p-handC;
+ float fist=sdBox(vec3(dot(hd,fs),dot(hd,fax),dot(hd,ffn)),vec3(.024,.042,.032),.015);
+ fore=smin(fore,fist,.016);
+ return smin(d,fore,.016);
 }
 
 float leg(vec3 p,vec3 hj,vec3 kn,vec3 ft,vec3 to,vec3 n,vec3 back){
- float d=sdRC(p,hj,kn,.09,.055);
- d=smin(d,tag(limbE(p,hj,kn,n,.47,.03,vec3(.064,.19,.048)),MU[3].y),.025);
- d=smin(d,tag(limbE(p,hj,kn,-n,.45,.032,vec3(.058,.18,.045)),MU[3].z),.025);
- float s=sdRC(p,kn,ft,.053,.033);
- s=smin(s,tag(limbE(p,kn,ft,back,.3,.026,vec3(.048,.12,.04)),MU[3].w),.02);
- vec3 shin=normalize(ft-kn);vec3 fd=normalize(to-ft);
- float foot=limbE(p,ft+shin*.03-fd*.04,to+shin*.012+fd*.03,-shin,.45,.0,vec3(.042,.115,.034));
- return smin(smin(d,s,.03),foot,.035);
+ float actSwell=1.+.04*ACT;
+ vec3 tax=normalize(kn-hj);
+ vec3 tn=normalize(n-tax*dot(n,tax)+1e-4);
+ vec3 ts=cross(tax,tn);
+ vec3 td=p-mix(hj,kn,.48);
+ float qFib=sin(dot(td,ts)*155.+dot(td,tax)*10.);
+
+ float d=sdRC(p,hj,kn,.088,.052);
+ // Sculpted 3-head Quadriceps: rectus femoris front ridge + vastus lateralis sweep + vastus medialis teardrop!
+ float qCenter=limbE(p,hj,kn,n,.46,.034,vec3(.046,.182,.044*actSwell));
+ float qOuter=limbE(p,hj,kn,normalize(n+ts*.55),.44,.032,vec3(.048,.165,.042));
+ float qInner=limbE(p,hj,kn,normalize(n-ts*.5),.68,.028,vec3(.042,.092,.038*actSwell));
+ float quads=smin(smin(qCenter,qOuter,.022),qInner,.022);
+ d=smin(d,tagF(quads,MU[3].y,qFib),.018);
+
+ // Sculpted Hamstrings.
+ float ham=limbE(p,hj,kn,-n,.45,.034,vec3(.058,.178,.044*actSwell));
+ d=smin(d,tagF(ham,MU[3].z,qFib),.02);
+
+ // Patella (kneecap) definition.
+ d=smin(d,sdE(p-(kn+tn*.022),vec3(.028,.03,.02)),.022);
+
+ // Compression shorts thigh coverage down to t ~ 0.44 with crisp hem trim.
+ float thighT=dot(p-hj,tax)/max(length(kn-hj),.001);
+ if(gTag&&thighT>-.15&&thighT<.46&&length(p-mix(hj,kn,clamp(thighT,0.,1.)))<.145){
+  float hem=smoothstep(.46,.42,thighT);
+  gApparel=max(gApparel,hem);
+  if(abs(thighT-.435)<.018)gEdge=max(gEdge,1.-abs(thighT-.435)/.018);
+ }
+
+ // Sculpted Lower Leg: dual-head diamond Gastrocnemius calves tapering into crisp Achilles tendon.
+ vec3 sax=normalize(ft-kn);
+ vec3 sb=normalize(back-sax*dot(back,sax)+1e-4);
+ vec3 ss=cross(sax,sb);
+ vec3 sd2=p-mix(kn,ft,.32);
+ float cFib=sin(dot(sd2,ss)*195.);
+ float s=sdRC(p,kn,ft,.052,.031);
+ float calfL=limbE(p,kn,ft,normalize(sb+ss*.35),.29,.028,vec3(.032,.11,.036*actSwell));
+ float calfR=limbE(p,kn,ft,normalize(sb-ss*.35),.27,.028,vec3(.032,.105,.036*actSwell));
+ s=smin(s,tagF(smin(calfL,calfR,.016),MU[3].w,cFib),.016);
+
+ // Compact, properly proportioned athletic training sneaker aligned strictly to ankle->toe axis.
+ vec3 shin=normalize(ft-kn);
+ vec3 fd=normalize(to-ft);
+ vec3 fUp=normalize(-shin-fd*dot(-shin,fd)+vec3(0.,.001,0.));
+ float foot=limbE(p,ft+shin*.025-fd*.036,to+shin*.01+fd*.025,fUp,.46,0.,vec3(.043,.105,.033));
+ if(gTag&&foot<.014){
+  vec3 heelP=mix(ft,to,.42);
+  float soleH=dot(p-heelP,fUp);
+  gApparel=(soleH<-.011&&soleH>-.024)?3.:2.;
+ }
+ return smin(smin(d,s,.024),foot,.026);
 }
 
 float body(vec3 p){
  float d=torso(p);
- d=smin(d,arm(p,J[3],J[5],J[7],AN[0],AN[6]),.035);
- d=smin(d,arm(p,J[4],J[6],J[8],AN[1],AN[7]),.035);
- d=smin(d,leg(p,J[9],J[11],J[13],J[15],AN[2],AN[4]),.045);
- d=smin(d,leg(p,J[10],J[12],J[14],J[16],AN[3],AN[5]),.045);
+ d=smin(d,arm(p,J[3],J[5],J[7],AN[0],AN[6]),.034);
+ d=smin(d,arm(p,J[4],J[6],J[8],AN[1],AN[7]),.034);
+ d=smin(d,leg(p,J[9],J[11],J[13],J[15],AN[2],AN[4]),.036);
+ d=smin(d,leg(p,J[10],J[12],J[14],J[16],AN[3],AN[5]),.036);
  return d;
 }
 
@@ -799,29 +953,37 @@ vec2 gear(vec3 p){
  vec2 r=vec2(1e3,0.);
  for(int i=0;i<12;i++){
   if(float(i)>=GN)break;
-  vec3 a=GA[i].xyz;vec3 b=GB[i].xyz;float w=GA[i].w;float k=GB[i].w;float d;
+  vec3 a=GA[i].xyz;vec3 b=GB[i].xyz;float w=GA[i].w;float k=GB[i].w;float d;float mat=k+1.;
   if(k<.5)d=sdCap(p,a,b,w);
   else if(k<2.5){
    vec3 u=b-a;float len=length(u);u/=len;
    vec3 wa=abs(u.y)>.9?vec3(1.,0.,0.):normalize(cross(u,vec3(0.,1.,0.)));
    vec3 th=normalize(cross(wa,u));if(th.y+.3*th.z<0.)th=-th;
-   float thick=k<1.5?.035:.018;
+   float thick=k<1.5?.036:.019;
    vec3 c=(a+b)*.5-th*thick;vec3 dd=p-c;
-   d=sdBox(vec3(dot(dd,wa),dot(dd,u),dot(dd,th)),vec3(w,len*.5,thick),k<1.5?.025:.01);
+   d=sdBox(vec3(dot(dd,wa),dot(dd,u),dot(dd,th)),vec3(w,len*.5,thick),k<1.5?.022:.01);
   }
   else if(k<3.5){
+   // Detailed studio dumbbell / barbell: knurled steel handle + chrome collars + twin beveled urethane plates!
    vec3 ax=normalize(b);float hl=length(b);
-   d=sdCap(p,a-b,a+b,.014);
-   d=min(d,sdCyl(p,a+ax*(hl+.012),ax,w,.026));
-   d=min(d,sdCyl(p,a-ax*(hl+.012),ax,w,.026));
+   float bar=sdCap(p,a-b*1.08,a+b*1.08,.015);
+   float col1=sdCyl(p,a+ax*(hl-.018),ax,.024,.012);
+   float col2=sdCyl(p,a-ax*(hl-.018),ax,.024,.012);
+   float pIn1=sdCyl(p,a+ax*(hl+.008),ax,w,.018);
+   float pOut1=sdCyl(p,a+ax*(hl+.034),ax,w*.86,.014);
+   float pIn2=sdCyl(p,a-ax*(hl+.008),ax,w,.018);
+   float pOut2=sdCyl(p,a-ax*(hl+.034),ax,w*.86,.014);
+   float steel=min(bar,min(col1,col2));
+   float plates=min(min(pIn1,pOut1),min(pIn2,pOut2));
+   if(steel<plates){d=steel;mat=1.;}else{d=plates;mat=4.;}
   }
   else if(k<5.5&&k>4.5){
    vec3 u=b-a;float len=length(u);u/=len;
    vec3 c=(a+b)*.5-vec3(0.,.006,0.);vec3 dd=p-c;vec3 wa=normalize(cross(u,vec3(0.,1.,0.)));
-   d=sdBox(vec3(dot(dd,wa),dot(dd,u),dd.y),vec3(w,len*.5,.006),.004);
+   d=sdBox(vec3(dot(dd,wa),dot(dd,u),dd.y),vec3(w,len*.5,.007),.005);
   }
   else d=sdCap(p,a,b,w);
-  if(d<r.x)r=vec2(d,k+1.);
+  if(d<r.x)r=vec2(d,mat);
  }
  return r;
 }
@@ -833,17 +995,17 @@ vec2 map(vec3 p){
 }
 
 vec3 normalAt(vec3 p){
- vec2 e=vec2(.0015,-.0015);
+ vec2 e=vec2(.0012,-.0012);
  return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x);
 }
 
 float shadow(vec3 ro,vec3 rd,float tmax){
- float res=1.,t=.02;
- for(int i=0;i<40;i++){
-  if(float(i)>=mix(18.,40.,HQ))break;
+ float res=1.,t=.018;
+ for(int i=0;i<36;i++){
+  if(float(i)>=mix(14.,36.,HQ))break;
   float h=map(ro+rd*t).x;
-  res=min(res,10.*h/t);
-  t+=clamp(h,.012,.2);
+  res=min(res,11.*h/t);
+  t+=clamp(h,.012,.18);
   if(res<.002||t>tmax)break;
  }
  return clamp(res,0.,1.);
@@ -851,89 +1013,265 @@ float shadow(vec3 ro,vec3 rd,float tmax){
 
 float occlusion(vec3 p,vec3 n){
  float o=0.,s=1.;
- for(int i=1;i<=5;i++){float h=.012+.06*float(i);o+=(h-map(p+n*h).x)*s;s*=.72;}
- return clamp(1.-1.6*o,0.,1.);
+ for(int i=1;i<=5;i++){
+  if(float(i)>mix(4.,5.,HQ))break;
+  float h=.01+.048*float(i);
+  o+=(h-map(p+n*h).x)*s;
+  s*=.7;
+ }
+ return clamp(1.-1.9*o,0.,1.);
 }
 
-vec3 tone(vec3 c){c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);return pow(clamp(c,0.,1.),vec3(1./2.2));}
+// Procedural HDR dark-gym studio environment IBL: overhead softboxes, cool side strip, subtle floor bounce.
+vec3 envStudio(vec3 r,float rough){
+ float y=r.y;
+ vec3 base=mix(vec3(.02,.022,.03),vec3(.06,.07,.095),smoothstep(-.2,.7,y));
+ // Overhead warm key softbox
+ float box1=smoothstep(.42,.88,dot(r,normalize(vec3(-.38,.86,-.34))));
+ // Cool cyan-silver rim softbox strip
+ float box2=smoothstep(.52,.92,dot(r,normalize(vec3(.65,.42,.62))));
+ // Secondary warm accent strip
+ float box3=smoothstep(.65,.94,dot(r,normalize(vec3(-.72,.28,.55))));
+ float sharpness=mix(1.,.35,rough);
+ base+=vec3(1.15,1.08,.98)*box1*sharpness*.85;
+ base+=vec3(.45,.72,1.15)*box2*sharpness*.72;
+ base+=vec3(.92,.68,.55)*box3*sharpness*.32;
+ return base;
+}
+
+// Cook-Torrance GGX PBR specular lobe.
+vec3 ggx(vec3 N,vec3 V,vec3 L,float rough,vec3 F0){
+ vec3 H=normalize(V+L);
+ float NdotL=max(dot(N,L),0.);
+ float NdotV=max(dot(N,V),.001);
+ float NdotH=max(dot(N,H),0.);
+ float VdotH=max(dot(V,H),0.);
+ float a=rough*rough;
+ float a2=a*a;
+ float d=NdotH*NdotH*(a2-1.)+1.;
+ float D=a2/(3.14159*d*d+1e-5);
+ float k=(rough+1.)*(rough+1.)*.125;
+ float G=(NdotV/(NdotV*(1.-k)+k))*(NdotL/(NdotL*(1.-k)+k));
+ vec3 F=F0+(1.-F0)*pow(1.-VdotH,5.);
+ return (D*G*F)/(4.*NdotV*NdotL+.001)*NdotL;
+}
+
+// Shades a hit surface (shared by primary camera rays and planar floor reflection rays).
+vec3 shadeHit(vec3 p,vec3 rd,vec2 hit,vec3 key,vec3 fill,vec3 rim,float isRefl){
+ vec3 n=normalAt(p);
+ vec3 V=-rd;
+ vec3 alb=vec3(.11);
+ float rough=.42;
+ float metal=0.;
+ float mMix=0.;
+ float hMix=0.;
+ float sss=0.;
+ vec3 sssCol=vec3(0.);
+ vec3 activeGlow=vec3(0.);
+
+ if(hit.y<.5){
+  gTag=true;gMain=0.;gHelp=0.;gFiber=0.;gApparel=0.;gEdge=0.;
+  body(p);
+  gTag=false;
+
+  mMix=smoothstep(.08,.9,gMain);
+  hMix=smoothstep(.08,.9,gHelp)*(1.-smoothstep(.12,.8,gMain));
+  float actMask=max(mMix,hMix);
+
+  // Subtle anatomical muscle fiber bump on active muscles (real 3D striation depth!).
+  float fibWave=gFiber;
+  float fibShade=1.+fibWave*.14*actMask;
+  if(actMask>.05&&isRefl<.5){
+   vec3 t1=normalize(cross(n,abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.)));
+   n=normalize(n+t1*(fibWave*.09*actMask));
+  }
+
+  // 100% solid, opaque warm natural athletic skin tone (zero metallic/transparent ghost look!).
+  alb=vec3(.44,.27,.19);
+  rough=.54;
+  metal=0.;
+
+  // Opaque matte charcoal athletic shorts, athletic sneakers, and short dark hair.
+  if(gApparel>.5&&gApparel<1.5){
+   float weave=.94+.06*sin((p.x+p.z)*260.)*sin((p.y-p.z)*260.);
+   vec3 shortsCol=vec3(.042,.045,.052)*weave+vec3(.18,.19,.22)*gEdge*.45;
+   // Solid fabric on unworked areas; clean anatomical highlight blend only when legs/glutes are worked.
+   float clothAmt=gApparel*(1.-.62*actMask);
+   alb=mix(alb,shortsCol,clothAmt);
+   rough=mix(rough,.78,clothAmt);
+  } else if(gApparel>=1.5&&gApparel<2.5){
+   // Matte charcoal-black athletic sneaker upper.
+   alb=vec3(.036,.038,.044);
+   rough=.7;
+  } else if(gApparel>=2.5&&gApparel<3.5){
+   // Crisp clean white-silver athletic sneaker midsole rim.
+   alb=vec3(.78,.80,.84);
+   rough=.38;
+  } else if(gApparel>=3.5){
+   // Short neat matte espresso-black athletic hair.
+   alb=vec3(.026,.022,.020);
+   rough=.86;
+  }
+
+  // Solid, deeply shaded crimson-red (primary) and warm amber-orange (helper) anatomical muscle highlights.
+  float pulse=.76+.34*ACT;
+  vec3 mainCol=vec3(.92,.04,.06)*fibShade;
+  vec3 helpCol=vec3(.96,.38,.03)*fibShade;
+
+  alb=mix(alb,helpCol*.72,hMix);
+  alb=mix(alb,mainCol*.80,mMix);
+  rough=mix(rough,.34,actMask);
+
+  // Warm natural skin subsurface wrap + controlled arterial muscle glow (strictly opaque!).
+  sss=.48*actMask;
+  sssCol=mainCol*mMix*(.36*pulse)+helpCol*hMix*(.22*pulse);
+  activeGlow=mainCol*mMix*(.09*pulse)+helpCol*hMix*(.05*pulse);
+ } else if(hit.y<1.5){
+  // Brushed stainless / knurled chrome steel bars & collars.
+  float knurl=.94+.06*sin(p.x*320.)*sin(p.z*320.);
+  alb=vec3(.42,.44,.48)*knurl;rough=.22;metal=.88;
+ } else if(hit.y<2.5){
+  // Perforated dark charcoal stitched leather bench pad.
+  float grain=.95+.05*sin(p.x*220.)*sin(p.z*220.);
+  alb=vec3(.028,.03,.036)*grain;rough=.48;metal=.04;
+ } else if(hit.y<3.5){
+  // Powder-coated gunmetal frame.
+  alb=vec3(.07,.076,.088);rough=.34;metal=.55;
+ } else if(hit.y<4.5){
+  // Cast-iron / matte-urethane dumbbell weight plates.
+  alb=vec3(.042,.045,.052);rough=.36;metal=.42;
+ } else if(hit.y<5.5){
+  // Rubber grip handles.
+  alb=vec3(.026,.028,.032);rough=.62;metal=.05;
+ } else if(hit.y<6.5){
+  // Dark rubber gym mat.
+  alb=vec3(.018,.02,.025);rough=.78;metal=0.;
+ } else {
+  // Braided steel pulley cable.
+  alb=vec3(.58,.62,.68);rough=.24;metal=.9;
+ }
+
+ float ao=isRefl>.5?.75:occlusion(p,n);
+ float sh=isRefl>.5?1.:shadow(p+n*.004,key,3.);
+ vec3 F0=mix(vec3(.045),alb,metal);
+ vec3 diffAlb=alb*(1.-metal);
+
+ // Key light (warm studio softbox) + wrap subsurface scattering on muscles.
+ float NdotK=max(dot(n,key),0.);
+ float wrapK=clamp((dot(n,key)+.34)/1.34,0.,1.);
+ vec3 keyCol=vec3(2.45,2.32,2.18);
+ vec3 c=diffAlb*keyCol*mix(NdotK,wrapK,hit.y<.5?.45:0.)*mix(.2,1.,sh);
+ c+=ggx(n,V,key,rough,F0)*keyCol*mix(.25,1.,sh);
+
+ // Cool cobalt fill light on shadow side for cinematic warm-vs-cool 3D depth.
+ float NdotF=clamp(dot(n,fill)*.5+.5,0.,1.);
+ vec3 fillCol=vec3(.28,.44,.72);
+ c+=diffAlb*fillCol*NdotF*NdotF*ao*.78;
+
+ // Subtle warm studio rim light (NO bright hollow white-blue glass edge!).
+ float NdotR=clamp(dot(n,rim)*.5+.5,0.,1.);
+ float fres=pow(1.-clamp(dot(n,V),0.,1.),3.8);
+ vec3 rimCol=hit.y<.5?mix(vec3(.55,.46,.42),sssCol*2.2+.3,clamp(sss*1.4,0.,1.)):vec3(.6,.7,.85);
+ c+=ggx(n,V,rim,max(.28,rough),F0)*rimCol*.42*ao;
+ c+=rimCol*fres*NdotR*ao*(hit.y<.5?.24:.32);
+
+ // Studio environment IBL reflection (strong on steel bars, subtle natural sheen on opaque skin).
+ vec3 R=reflect(-V,n);
+ vec3 env=envStudio(R,rough);
+ vec3 Fenv=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-clamp(dot(n,V),0.,1.),5.);
+ c+=env*Fenv*ao*(metal>.3?1.25:.26);
+
+ // Ambient warm studio bounce + depth-preserving subsurface muscle glow (solid, zero x-ray ghosting).
+ c+=diffAlb*mix(vec3(.11,.09,.08),vec3(.26,.24,.23),.5+.5*n.y)*ao;
+ float sssShade=mix(.24,1.,wrapK*mix(.4,1.,sh))*ao*ao;
+ c+=sssCol*sssShade+activeGlow*ao*(.45+.55*wrapK);
+ return c;
+}
+
+vec3 tone(vec3 c){
+ c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
+ return pow(clamp(c,0.,1.),vec3(1./2.2));
+}
 
 void main(){
  vec2 uv=(gl_FragCoord.xy*2.-uRes)/uRes.y;
  vec3 rd=normalize(CZ+(uv.x*CX+uv.y*CY)*FT);
  vec3 ro=CO;
- float dark=1.-LIGHT;
- vec3 bgTop=mix(vec3(.93,.93,.95),vec3(.036,.04,.052),dark);
- vec3 bgLow=mix(vec3(.80,.81,.84),vec3(.004,.005,.008),dark);
  vec2 sv=gl_FragCoord.xy/uRes;
+
+ // Moody dark OLED gym studio cyclorama with soft overhead spotlight bloom.
+ vec3 bgTop=vec3(.028,.034,.05);
+ vec3 bgLow=vec3(.003,.004,.007);
  vec3 col=mix(bgLow,bgTop,smoothstep(0.,1.,sv.y));
- float halo=exp(-2.8*dot(sv-vec2(.5,.48),sv-vec2(.5,.48)));
- col+=dark*vec3(.028,.032,.044)*halo;
- col*=1.-.38*dark*length(sv-vec2(.5,.56));
+ float halo=exp(-2.4*dot(sv-vec2(.5,.54),sv-vec2(.5,.54)));
+ col+=vec3(.024,.034,.054)*halo;
+ col*=1.-.42*length(sv-vec2(.5,.52));
+
  float tFloor=rd.y<0.?-ro.y/rd.y:1e5;
  vec3 oc=ro-BS.xyz;float bb=dot(oc,rd);float cc=dot(oc,oc)-BS.w*BS.w;float disc=bb*bb-cc;
  float t=1e5;vec2 hit=vec2(0.);
- vec3 key=normalize(-.52*CX+.86*CY-.48*CZ);
- vec3 fill=normalize(.82*CX+.18*CY-.42*CZ);
- vec3 rim=normalize(.28*CX+.52*CY+.82*CZ);
+
+ // Cinematic 3-point studio lighting rig.
+ vec3 key=normalize(-.56*CX+.78*CY-.38*CZ);
+ vec3 fill=normalize(.84*CX+.14*CY-.38*CZ);
+ vec3 rim=normalize(.24*CX+.58*CY+.84*CZ);
+
  if(disc>0.){
   float tn=max(-bb-sqrt(disc),0.),tf=min(-bb+sqrt(disc),tFloor);
   float tt=tn;
-  for(int i=0;i<160;i++){
-   if(float(i)>=mix(110.,160.,HQ)||tt>tf)break;
+  for(int i=0;i<150;i++){
+   if(float(i)>=mix(88.,150.,HQ)||tt>tf)break;
    vec2 h=map(ro+rd*tt);
    if(h.x<.0006*tt){t=tt;hit=h;break;}
-   tt+=h.x*.85;
+   tt+=h.x*.84;
   }
  }
+
  if(t<1e4){
-  vec3 p=ro+rd*t;vec3 n=normalAt(p);
-  vec3 alb;float gloss=.3;float spec=.3;float emit=0.;vec3 glowCol=vec3(0.);
-  if(hit.y<.5){
-   gTag=true;gMain=0.;gHelp=0.;body(p);gTag=false;
-   // Apple Studio matte-graphite / titanium anatomical figure with rich saturated muscle illumination.
-   alb=vec3(.072,.078,.092);
-   vec3 helpTint=vec3(.96,.34,.01);
-   vec3 mainTint=vec3(.94,.02,.13);
-   float hMix=smoothstep(.05,.92,gHelp)*(1.-smoothstep(.1,.85,gMain));
-   float mMix=smoothstep(.05,.92,gMain);
-   alb=mix(alb,helpTint*.48,hMix);
-   alb=mix(alb,mainTint*.58,mMix);
-   glowCol=mainTint*mMix*.26+helpTint*hMix*.16;
-   emit=1.;spec=.36+.16*max(mMix,hMix);gloss=.56+.1*max(mMix,hMix);
-  } else if(hit.y<1.5){alb=vec3(.14,.15,.175);spec=.92;gloss=.84;}
-  else if(hit.y<2.5){alb=vec3(.026,.028,.033);spec=.34;gloss=.42;}
-  else if(hit.y<3.5){alb=vec3(.048,.052,.06);spec=.68;gloss=.62;}
-  else if(hit.y<4.5){alb=vec3(.036,.038,.045);spec=.78;gloss=.74;}
-  else if(hit.y<5.5){alb=vec3(.03,.032,.038);spec=.56;gloss=.64;}
-  else if(hit.y<6.5){alb=vec3(.014,.016,.02);spec=.12;gloss=.24;}
-  else {alb=vec3(.55,.58,.64);spec=.5;gloss=.72;}
-  float ao=occlusion(p,n);
-  float sh=shadow(p+n*.004,key,3.);
-  float wrap=hit.y<.5?.3:.1;
-  float dk=clamp((dot(n,key)+wrap)/(1.+wrap),0.,1.);
-  float df=clamp(dot(n,fill)*.5+.5,0.,1.);
-  float fr=pow(1.-clamp(dot(n,-rd),0.,1.),2.7);
-  vec3 hv=normalize(key-rd);
-  float sp=pow(clamp(dot(n,hv),0.,1.),mix(14.,96.,gloss))*spec*(.34+gloss);
-  vec3 c=alb*dk*mix(.26,1.,sh)*vec3(2.25,2.2,2.16);
-  c+=alb*df*df*vec3(.36,.42,.56)*ao;
-  c+=alb*(.5+.5*n.y)*vec3(.24,.27,.34)*ao;
-  c+=sp*sh*vec3(.96,.98,1.);
-  vec3 rimTint=hit.y<.5?mix(vec3(.78,.86,1.),glowCol*2.2+.4,clamp(length(glowCol),0.,1.)):vec3(.65,.72,.85);
-  c+=fr*ao*mix(vec3(.16),rimTint,dark)*(.45+.55*clamp(dot(n,rim)*.5+.5,0.,1.))*(hit.y<.5?1.05:.28);
-  c+=glowCol*mix(.65,1.,ao);
-  col=tone(c);
+  vec3 p=ro+rd*t;
+  col=tone(shadeHit(p,rd,hit,key,fill,rim,0.));
  } else if(tFloor<1e4){
   vec3 p=ro+rd*tFloor;
-  float sh=shadow(p+vec3(0.,.002,0.),key,3.);
+  float sh=shadow(p+vec3(0.,.002,0.),key,3.2);
   float ao=occlusion(p,vec3(0.,1.,0.));
-  float r2=dot(p.xz-BS.xz,p.xz-BS.xz);
-  float pool=exp(-1.55*r2);
-  float ring=exp(-pow((sqrt(r2)-.58)*22.,2.))*.06*dark;
-  vec3 floorCol=mix(col,mix(vec3(.86,.86,.88),vec3(.11,.12,.145),dark),.88*pool)+vec3(.45,.52,.65)*ring;
-  floorCol*=mix(1.,.4,(1.-sh)*pool)*mix(.5,1.,ao);
-  float fade=smoothstep(4.5,1.,length(p-ro)-length(BS.xyz-ro)+1.8);
-  col=mix(col,floorCol,fade*.92);
+  vec2 fp=p.xz-BS.xz;
+  float r2=dot(fp,fp);
+  float rDist=sqrt(r2);
+  float pool=exp(-1.25*r2);
+  // Subtle brushed studio slate micro-grain + whisper-thin concentric architectural depth rings.
+  float grain=.94+.06*sin(p.x*140.+sin(p.z*45.))*sin(p.z*140.);
+  float ring1=exp(-pow((rDist-.54)*32.,2.))*.04;
+  float ring2=exp(-pow((rDist-.90)*24.,2.))*.018;
+  vec3 floorBase=vec3(.042,.047,.060)*grain*pool+vec3(.32,.48,.76)*(ring1+ring2);
+  floorBase*=mix(1.,.24,(1.-sh)*pool)*mix(.34,1.,ao);
+
+  // Real raymarched planar floor reflection (subtle moody mirror reflection of the athlete & glowing muscles!).
+  vec3 reflCol=vec3(0.);
+  float reflFade=smoothstep(1.85,.12,rDist);
+  if(reflFade>.02){
+   vec3 rrd=reflect(rd,vec3(0.,1.,0.));
+   vec3 rro=p+vec3(0.,.004,0.);
+   vec3 roc=rro-BS.xyz;float rbb=dot(roc,rrd);float rcc=dot(roc,roc)-BS.w*BS.w;float rdisc=rbb*rbb-rcc;
+   if(rdisc>0.){
+    float rt=max(-rbb-sqrt(rdisc),.01),rtf=-rbb+sqrt(rdisc);
+    float rHitT=1e5;vec2 rHit=vec2(0.);
+    for(int i=0;i<44;i++){
+     if(float(i)>=mix(22.,44.,HQ)||rt>rtf)break;
+     vec2 rh=map(rro+rrd*rt);
+     if(rh.x<.0025*rt){rHitT=rt;rHit=rh;break;}
+     rt+=rh.x*.95;
+    }
+    if(rHitT<1e4){
+     vec3 rp=rro+rrd*rHitT;
+     float distAtten=exp(-1.15*rHitT);
+     reflCol=shadeHit(rp,rrd,rHit,key,fill,rim,1.)*distAtten;
+    }
+   }
+  }
+  float fFres=mix(.12,.38,pow(1.-clamp(-rd.y,0.,1.),3.));
+  vec3 floorLit=floorBase+reflCol*fFres*reflFade*mix(.45,1.,ao);
+  float fade=smoothstep(4.6,1.1,length(p-ro)-length(BS.xyz-ro)+1.8);
+  col=mix(col,tone(floorLit),fade*.96);
  }
  col+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;
  gl_FragColor=vec4(col,1.);
@@ -1026,16 +1364,17 @@ function createFigure(canvas,{quality=0,light=false}={}) {
  gl.enableVertexAttribArray(attribute);
  gl.vertexAttribPointer(attribute,2,gl.FLOAT,false,0,0);
  const at={};
- for(const name of ['uRes','J','TS','TU','TF','AN','MU','GA','GB','CO','CX','CY','CZ','BS','FT','HQ','GN','LIGHT'])at[name]=gl.getUniformLocation(program,name);
+ for(const name of ['uRes','J','TS','TU','TF','AN','MU','GA','GB','CO','CX','CY','CZ','BS','FT','HQ','GN','LIGHT','ACT'])at[name]=gl.getUniformLocation(program,name);
  const flat=list=>new Float32Array(list.flat());
  let lighting=light;
  return {
   setLight(value){lighting=value},
-  draw(model,t,yawDegrees,muscles,camera){
+  draw(model,t,yawDegrees,muscles,camera,elevOverride){
    const width=canvas.width,height=canvas.height;
    gl.viewport(0,0,width,height);
    const scene=figureScene(model,t);
-   const {origin,forward,right,upward}=cameraBasis(camera,yawDegrees,model.elev||10);
+   const elev=elevOverride===undefined?(model.elev||10):elevOverride;
+   const {origin,forward,right,upward}=cameraBasis(camera,yawDegrees,elev);
    gl.uniform2f(at.uRes,width,height);
    gl.uniform3fv(at.J,flat(scene.joints));
    gl.uniform3fv(at.TS,scene.frame[0]);
@@ -1057,6 +1396,7 @@ function createFigure(canvas,{quality=0,light=false}={}) {
    gl.uniform1f(at.FT,camera.tan);
    gl.uniform1f(at.HQ,quality);
    gl.uniform1f(at.LIGHT,lighting?1:0);
+   gl.uniform1f(at.ACT,t);
    gl.drawArrays(gl.TRIANGLES,0,3);
   },
   dispose(){try{gl.getExtension('WEBGL_lose_context')?.loseContext()}catch{}},
@@ -1087,14 +1427,15 @@ function figureViewer(key) {
  return `<div class="figure-viewer" data-figure="${key}">
   <div class="figure-stage">
    <img src="assets/figures/${key}.webp" width="960" height="480" alt="${lifts[key]?lifts[key].name:key}: start and end positions, with the worked muscles in colour" loading="lazy" decoding="async">
-   <canvas hidden aria-label="Rotatable 3D figure. Drag to turn it."></canvas>
+   <canvas hidden aria-label="Rotatable 3D figure. Drag horizontally and vertically to orbit."></canvas>
    <span class="figure-tag start">Start</span><span class="figure-tag end">End</span>
    <span class="figure-phase" data-figure-phase hidden></span>
-   <span class="figure-hint" data-figure-hint hidden>Drag to rotate</span>
+   <span class="figure-hint" data-figure-hint hidden>Drag to orbit 3D</span>
   </div>
   <div class="figure-controls">
    <button type="button" class="chip" data-figure-play aria-pressed="false">Play rep</button>
    <button type="button" class="chip" data-figure-slow aria-pressed="false" aria-label="Half speed">0.5×</button>
+   <button type="button" class="chip" data-figure-orbit aria-pressed="false" aria-label="360 degree orbit">360°</button>
    <button type="button" class="chip" data-figure-turn>Turn</button>
    <button type="button" class="chip" data-figure-poster hidden>2-frame</button>
   </div>
@@ -1102,7 +1443,7 @@ function figureViewer(key) {
  </div>`;
 }
 
-// Swaps the two-frame poster for a live figure the person can play and turn. Falls back to the poster without WebGL.
+// Swaps the two-frame poster for a live figure the person can play, orbit in 3D, and inspect. Falls back to the poster without WebGL.
 function connectFigure(viewer) {
  if(viewer.dataset.ready)return;
  viewer.dataset.ready='1';
@@ -1111,6 +1452,7 @@ function connectFigure(viewer) {
  const poster=viewer.querySelector('img');
  const play=viewer.querySelector('[data-figure-play]');
  const slowBtn=viewer.querySelector('[data-figure-slow]');
+ const orbitBtn=viewer.querySelector('[data-figure-orbit]');
  const turn=viewer.querySelector('[data-figure-turn]');
  const backBtn=viewer.querySelector('[data-figure-poster]');
  const phaseTag=viewer.querySelector('[data-figure-phase]');
@@ -1120,22 +1462,30 @@ function connectFigure(viewer) {
  const isHold=key==='plank';
  // The stage stays dark in both themes so the live figure matches the poster images.
  const light=false;
- let figure=null,camera,yaw=model.view,position=0,frame=0,elapsed=0,lastTick=0,drag=null,started=false,slow=false;
+ let figure=null,camera,yaw=model.view,elev=model.elev||10,position=0,frame=0,elapsed=0,swayTime=0,lastTick=0,drag=null,started=false,slow=false,orbit=false,playing=false;
  const size=()=>{
-  const scale=Math.min(window.devicePixelRatio||1,1.75);
+  const scale=Math.min(window.devicePixelRatio||1,1.6);
   const width=Math.max(160,Math.round(canvas.clientWidth*scale));
   canvas.width=width;
   canvas.height=Math.round(width*.5);
  };
- const stop=()=>{
+ const stopLoop=()=>{
   cancelAnimationFrame(frame);
   frame=0;lastTick=0;
+ };
+ const stop=()=>{
+  playing=false;
   if(play){play.textContent='Play rep';play.setAttribute('aria-pressed','false')}
+  if(!orbit)stopLoop();
  };
  const release=()=>{
-  stop();
+  playing=false;orbit=false;
+  stopLoop();
+  if(play){play.textContent='Play rep';play.setAttribute('aria-pressed','false')}
+  if(orbitBtn)orbitBtn.setAttribute('aria-pressed','false');
   if(figure){figure.dispose();figure=null}
   started=false;
+  yaw=model.view;elev=model.elev||10;
   canvas.hidden=true;poster.hidden=false;
   viewer.classList.remove('live');
   if(backBtn)backBtn.hidden=true;
@@ -1164,31 +1514,49 @@ function connectFigure(viewer) {
   if(hintTag)hintTag.hidden=false;
   return true;
  };
- const draw=()=>{if(figure)figure.draw(model,position,yaw,muscles,camera)};
+ const draw=(yawNow=yaw,elevNow=elev)=>{if(figure)figure.draw(model,position,yawNow,muscles,camera,elevNow)};
  const tick=time=>{
   if(!viewer.isConnected||viewer.closest('dialog:not([open])')){release();return}
   if(!lastTick)lastTick=time;
   const dt=Math.min(100,time-lastTick);
   lastTick=time;
-  const period=slow?8000:4000;
-  elapsed=(elapsed+dt/period)%1;
-  const rep=repTempo(elapsed,isHold);
-  position=rep.t;
-  if(phaseTag){phaseTag.textContent=rep.label;phaseTag.hidden=false}
-  draw();
-  frame=requestAnimationFrame(tick);
+  if(playing){
+   const period=slow?8000:4000;
+   elapsed=(elapsed+dt/period)%1;
+   const rep=repTempo(elapsed,isHold);
+   position=rep.t;
+   if(phaseTag){phaseTag.textContent=rep.label;phaseTag.hidden=false}
+  }
+  if(orbit&&!drag){
+   yaw=(yaw+dt*.032+540)%360-180;
+  }
+  swayTime+=dt*.001;
+  // Subtle cinematic studio camera parallax breathing while playing so depth reads unmistakably 3D.
+  const swayYaw=(playing&&!orbit&&!drag)?Math.sin(swayTime*.75)*7.5:0;
+  const swayElev=(playing&&!orbit&&!drag)?Math.sin(swayTime*.5)*1.8:0;
+  draw(yaw+swayYaw,Math.max(-4,Math.min(52,elev+swayElev)));
+  if(playing||orbit)frame=requestAnimationFrame(tick);
+  else stopLoop();
  };
+ const ensureLoop=()=>{if(!frame){lastTick=0;frame=requestAnimationFrame(tick)}};
  play?.addEventListener('click',()=>{
-  if(frame){stop();return}
+  if(playing){stop();return}
   if(!begin())return;
-  lastTick=0;
+  playing=true;
   play.textContent='Pause';
   play.setAttribute('aria-pressed','true');
-  frame=requestAnimationFrame(tick);
+  ensureLoop();
  });
  slowBtn?.addEventListener('click',()=>{
   slow=!slow;
   slowBtn.setAttribute('aria-pressed',String(slow));
+ });
+ orbitBtn?.addEventListener('click',()=>{
+  if(!begin())return;
+  orbit=!orbit;
+  orbitBtn.setAttribute('aria-pressed',String(orbit));
+  if(orbit)ensureLoop();
+  else if(!playing)stopLoop();
  });
  turn?.addEventListener('click',()=>{
   if(!begin())return;
@@ -1197,13 +1565,14 @@ function connectFigure(viewer) {
  });
  backBtn?.addEventListener('click',()=>release());
  canvas.addEventListener('pointerdown',event=>{
-  drag={x:event.clientX,yaw};
+  drag={x:event.clientX,y:event.clientY,yaw,elev};
   if(hintTag)hintTag.hidden=true;
   canvas.setPointerCapture(event.pointerId);
  });
  canvas.addEventListener('pointermove',event=>{
   if(!drag)return;
-  yaw=drag.yaw+(event.clientX-drag.x)*.8;
+  yaw=drag.yaw+(event.clientX-drag.x)*.75;
+  elev=Math.max(-4,Math.min(52,drag.elev+(event.clientY-drag.y)*.42));
   if(!frame)draw();
  });
  canvas.addEventListener('lostpointercapture',()=>{drag=null});
