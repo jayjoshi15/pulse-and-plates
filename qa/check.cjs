@@ -941,8 +941,8 @@ assert.match(trim.node('#main').innerHTML,/<article class="meal-card flipped" da
 assert.match(trim.node('#main').innerHTML,/data-meal-card="1:lemonquinoa"[^>]*><div class="flip-inner"><div class="face front" inert>/);
 trim.click({flip:'1:lemonquinoa'});
 assert.equal(trim.run("flipped.has('1:lemonquinoa')"),false);
-assert.match(trim.run("mealCard({id:'palak',slot:3,label:'Dinner'},false,2,3)"),/<img class="meal-photo" src="assets\/meals\/palak\.webp" width="720" height="900" alt="Palak paneer in a bowl" decoding="async">/);
-assert.match(trim.run("mealCard({id:'palak',slot:3,label:'Dinner'},false,2,3)"),/Photo of a similar dish by/);
+assert.match(trim.run("mealCard({id:'palak',slot:3,label:'Dinner'},false,2,3)"),/<img class="meal-photo" src="assets\/meals\/palak\.webp" width="800" height="800" alt="Garlic palak paneer over quinoa with lemon" decoding="async">/);
+assert.doesNotMatch(trim.run("mealCard({id:'palak',slot:3,label:'Dinner'},false,2,3)"),/Photo of a similar dish by/);
 // Groceries group by aisle, skip what is at home and share as plain text.
 trim.run("location.hash='#prep';prepDays=3;render()");
 assert.match(trim.node('#main').innerHTML,/<h3 class="aisle">Produce<\/h3>[\s\S]*<h3 class="aisle">Dairy and tofu<\/h3>/);
@@ -1244,22 +1244,31 @@ const scope='https://example.test/pulse-and-plates/';
 const worker=vm.createContext({self:{registration:{scope},addEventListener(){}},URL});
 vm.runInContext(fs.readFileSync(path.join(docs,'sw.js'),'utf8'),worker);
 const cached=vm.runInContext('Array.from(assets)',worker);
-// Every exercise poster and meal photo exists and is cached for offline use; meal photos carry their credit.
-const images=JSON.parse(app.run("JSON.stringify(Object.keys(lifts).map(key=>'assets/figures/'+key+'.webp').concat(Object.keys(mealPhotos).map(id=>'assets/meals/'+id+'.webp')))"));
-assert.equal(images.length,app.run('Object.keys(lifts).length')+40);
-assert.equal(app.run("Object.entries(mealPhotos).every(([id,photo])=>recipes[id]&&photo.alt&&photo.author&&/^(CC0|CC BY(-SA)? [0-9.]+)$/.test(photo.license)&&/^https:\\/\\/creativecommons\\.org\\//.test(photo.licenseUrl)&&/^https:\\/\\/commons\\.wikimedia\\.org\\/wiki\\/File:/.test(photo.source))"),true);
-assert.match(app.run("photoCredit('palak')"),/Photo of a similar dish by <a href="https:\/\/commons\.wikimedia\.org\/wiki\/File:[^"]+" target="_blank" rel="noopener">[^<]+<\/a>, <a href="https:\/\/creativecommons\.org\/licenses\/by-sa\/4\.0" target="_blank" rel="noopener">CC BY-SA 4\.0<\/a>\. Cropped\./);
+// Every exercise poster and all 42 meal photos + thumbnails exist and are cached for offline use.
+const images=JSON.parse(app.run("JSON.stringify(Object.keys(lifts).map(key=>'assets/figures/'+key+'.webp').concat(Object.keys(mealPhotos).map(id=>'assets/meals/'+(mealPhotos[id].file||id)+'.webp')))"));
+assert.equal(images.length,app.run('Object.keys(lifts).length')+42);
+assert.equal(app.run("Object.keys(recipes).every(id=>mealPhotos[id]&&mealPhotos[id].alt&&mealPhotos[id].width===800&&mealPhotos[id].height===800)"),true);
+assert.equal(app.run("Object.keys(mealPhotos).every(id=>Boolean(recipes[id]))"),true);
+assert.equal(app.run("photoCredit('palak')"),'');
 assert.equal(app.run("photoCredit('milktopup')"),'');
-assert.match(app.run("mealArt('milktopup')"),/class="meal-art"/);
+assert.match(app.run("mealArt('crispy')"),/^<img class="meal-photo" src="assets\/meals\/acharitofu\.webp" width="800" height="800" alt="[^"]+" decoding="async">$/);
+assert.match(app.run("mealArt('crispy','thumb')"),/^<img class="meal-photo" src="assets\/meals\/thumbs\/acharitofu\.webp" width="192" height="192" alt="[^"]+" decoding="async">$/);
+assert.match(app.run("mealArt('milktopup')"),/^<img class="meal-photo" src="assets\/meals\/milknuts\.webp" width="800" height="800" alt="[^"]+" decoding="async">$/);
+assert.match(app.run("mealArt('milktopup','thumb')"),/^<img class="meal-photo" src="assets\/meals\/thumbs\/milknuts\.webp" width="192" height="192" alt="[^"]+" decoding="async">$/);
+assert.equal(app.run("Object.keys(recipes).every(id=>!/class=\"meal-art\"/.test(mealArt(id)+mealArt(id,'thumb')))"),true);
 // Each meal photo also has a small square thumbnail for lists, cached too and loaded without lazy loading.
-for(const id of JSON.parse(app.run('JSON.stringify(Object.keys(mealPhotos))')))images.push('assets/meals/thumbs/'+id+'.webp');
+for(const file of JSON.parse(app.run("JSON.stringify(Object.keys(mealPhotos).map(id=>mealPhotos[id].file||id))")))images.push('assets/meals/thumbs/'+file+'.webp');
 for(const file of images){
  assert.ok(fs.existsSync(path.join(docs,file)),file);
  assert.ok(cached.includes(scope+file),'Offline asset '+file);
 }
 assert.match(app.run("mealArt('palak','thumb')"),/^<img class="meal-photo" src="assets\/meals\/thumbs\/palak\.webp" width="192" height="192" alt="[^"]+" decoding="async">$/);
 assert.doesNotMatch(app.run("mealArt('palak','thumb')+mealArt('palak')"),/loading=/);
-assert.match(app.run("mealArt('palak')"),/src="assets\/meals\/palak\.webp" width="720" height="900"/);
+assert.match(app.run("mealArt('palak')"),/src="assets\/meals\/palak\.webp" width="800" height="800"/);
+for(const id of ['khaman','bhurji','khichdikadhi','magpaneer','dalpaneer','tametapaneer']){
+ assert.match(app.run("mealArt('"+id+"','thumb')"),new RegExp('^<img class="meal-photo" src="assets/meals/thumbs/'+id+'\\.webp" width="192" height="192" alt="[^"]+" decoding="async">$'));
+ assert.match(app.run("mealArt('"+id+"')"),new RegExp('^<img class="meal-photo" src="assets/meals/'+id+'\\.webp" width="800" height="800" alt="[^"]+" decoding="async">$'));
+}
 for(const file of fs.readdirSync(path.join(docs,'assets/meals/thumbs')))assert.ok(fs.existsSync(path.join(docs,'assets/meals',file)),'Thumbnail without a photo: '+file);
 const version=vm.runInContext('version',worker);
 const html=fs.readFileSync(path.join(docs,'index.html'),'utf8');

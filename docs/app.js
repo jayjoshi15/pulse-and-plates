@@ -510,12 +510,13 @@ const photoOf=id=>typeof mealPhotos==='object'&&Object.hasOwn(mealPhotos,id)?mea
 function mealArt(id,size='card'){
  const photo=photoOf(id);
  if(!photo)return '<span class="meal-art" aria-hidden="true"></span>';
- if(size==='thumb')return '<img class="meal-photo" src="assets/meals/thumbs/'+id+'.webp" width="192" height="192" alt="'+escapeHtml(photo.alt)+'" decoding="async">';
- return '<img class="meal-photo" src="assets/meals/'+id+'.webp" width="'+photo.width+'" height="'+photo.height+'" alt="'+escapeHtml(photo.alt)+'" decoding="async">';
+ const file=photo.file||id;
+ if(size==='thumb')return '<img class="meal-photo" src="assets/meals/thumbs/'+file+'.webp" width="192" height="192" alt="'+escapeHtml(photo.alt)+'" decoding="async">';
+ return '<img class="meal-photo" src="assets/meals/'+file+'.webp" width="'+photo.width+'" height="'+photo.height+'" alt="'+escapeHtml(photo.alt)+'" decoding="async">';
 }
 function photoCredit(id){
  const photo=photoOf(id);
- return photo?'<p class="credit">Photo of a similar dish by <a href="'+photo.source+'" target="_blank" rel="noopener">'+escapeHtml(photo.author)+'</a>, <a href="'+photo.licenseUrl+'" target="_blank" rel="noopener">'+photo.license+'</a>'+(photo.changed?'. Cropped.':'')+'</p>':'';
+ return photo&&photo.author&&photo.source&&photo.licenseUrl?'<p class="credit">Photo of a similar dish by <a href="'+photo.source+'" target="_blank" rel="noopener">'+escapeHtml(photo.author)+'</a>, <a href="'+photo.licenseUrl+'" target="_blank" rel="noopener">'+photo.license+'</a>'+(photo.changed?'. Cropped.':'')+'</p>':'';
 }
 function card(id,slot,trim=false){
  const r=recipes[id], [kcal,protein]=mealNutrition(id,trim);

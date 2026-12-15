@@ -125,7 +125,7 @@ The static app lives in `docs/`. Run `python3 -m http.server 3000 --directory do
 
 The exercise figures and their two-frame posters are drawn by the app's own renderer in `docs/figure.js`. No third-party exercise images are used.
 
-Meal photos show similar dishes from Wikimedia Commons, not the exact recipes. Each card's back and each recipe credit the author and licence. [Meal photo credits](docs/assets/meals/CREDITS.md)
+All 42 meal photos use a cohesive overhead WebP editorial set (800 × 800 px cards and 192 × 192 px square list thumbnails), cached offline by the service worker. [Meal photo manifest](docs/assets/meals/CREDITS.md)
 
 ## Tests
 

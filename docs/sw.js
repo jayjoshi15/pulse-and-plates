@@ -1,5 +1,5 @@
 // Bump version together with the ?v= query strings in index.html whenever an asset changes.
-const version = '30';
+const version = '31';
 const cachePrefix = 'pulse-and-plates:' + self.registration.scope + ':';
 const cacheName = cachePrefix + version;
 const root = self.registration.scope;
@@ -38,6 +38,7 @@ const assets = new Set([
   './assets/figures/smithPress.webp',
   './assets/figures/splitSquat.webp',
   './assets/figures/squat.webp',
+  './assets/meals/acharitofu.webp',
   './assets/meals/bhurji.webp',
   './assets/meals/chaased.webp',
   './assets/meals/chaat.webp',
@@ -61,6 +62,7 @@ const assets = new Set([
   './assets/meals/mango.webp',
   './assets/meals/masoor.webp',
   './assets/meals/masoorchilla.webp',
+  './assets/meals/milknuts.webp',
   './assets/meals/mintquinoa.webp',
   './assets/meals/mixeddal.webp',
   './assets/meals/moong.webp',
@@ -78,6 +80,7 @@ const assets = new Set([
   './assets/meals/tawa.webp',
   './assets/meals/tikka.webp',
   './assets/meals/toorchilla.webp',
+  './assets/meals/thumbs/acharitofu.webp',
   './assets/meals/thumbs/bhurji.webp',
   './assets/meals/thumbs/chaased.webp',
   './assets/meals/thumbs/chaat.webp',
@@ -101,6 +104,7 @@ const assets = new Set([
   './assets/meals/thumbs/mango.webp',
   './assets/meals/thumbs/masoor.webp',
   './assets/meals/thumbs/masoorchilla.webp',
+  './assets/meals/thumbs/milknuts.webp',
   './assets/meals/thumbs/mintquinoa.webp',
   './assets/meals/thumbs/mixeddal.webp',
   './assets/meals/thumbs/moong.webp',
@@ -123,7 +127,7 @@ const assets = new Set([
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
-    await cache.addAll([...assets]);
+    await cache.addAll([...assets].map(url => new Request(url, {cache: 'reload'})));
     await self.skipWaiting();
   })());
 });

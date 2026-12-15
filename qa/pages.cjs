@@ -162,9 +162,12 @@ async function main() {
   for (const lift of await page.locator('[data-lift]').all()) await lift.evaluate(element => { element.open = true; element.querySelector('.how-to').open = true; element.querySelectorAll('img').forEach(img => { img.loading = 'eager'; }); });
   await page.waitForFunction(() => Array.from(document.querySelectorAll('.figure-stage img')).every(img => img.complete && img.naturalWidth > 0));
   assert.equal(await page.locator('.figure-stage img').count(), await page.locator('[data-lift]').count());
-  const offlineFiles = ['figures', 'meals'].flatMap(folder => fs.readdirSync(path.join(docs, 'assets', folder)).filter(name => name.endsWith('.webp')).map(name => 'assets/' + folder + '/' + name));
+  const offlineFiles = [
+   ...['figures', 'meals'].flatMap(folder => fs.readdirSync(path.join(docs, 'assets', folder)).filter(name => name.endsWith('.webp')).map(name => 'assets/' + folder + '/' + name)),
+   ...fs.readdirSync(path.join(docs, 'assets', 'meals', 'thumbs')).filter(name => name.endsWith('.webp')).map(name => 'assets/meals/thumbs/' + name),
+  ];
   const offlineImages = await page.evaluate(async files => Promise.all(files.map(file => fetch(file).then(response => response.ok, () => false))), offlineFiles);
-  assert.equal(offlineFiles.length, 72);
+  assert.equal(offlineFiles.length, 116);
   assert.ok(offlineImages.every(Boolean), JSON.stringify(offlineImages));
   await context.setOffline(false);
 
