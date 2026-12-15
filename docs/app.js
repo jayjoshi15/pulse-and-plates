@@ -237,7 +237,8 @@ function metric(value){const number=Number(value);return Number.isFinite(number)
 const savedProfile=read('ff-profile',{});
 let profile={weight:metric(savedProfile.weight),height:metric(savedProfile.height)};
 function updateProfile(){
- const labels=[profile.weight&&profile.weight+' kg',profile.height&&profile.height+' cm'].filter(Boolean);
+ const weightLabel=profile.weight?(inLb()?numberText(unitOf(profile.weight),1)+' lb':profile.weight+' kg'):null;
+ const labels=[weightLabel,profile.height&&profile.height+' cm'].filter(Boolean);
  document.querySelector('#profile-summary').textContent=labels.join(' · ')||'On this device';
 }
 const savedAnchor=read('ff-anchor',null);
@@ -410,7 +411,7 @@ function latest(field){
 }
 const bodyWeight=()=>latest('weight')?.entry.weight??profile.weight;
 const hoursText=value=>(Math.round(value*10)/10).toLocaleString(undefined,{maximumFractionDigits:1})+' h';
-const kgText=value=>(Math.round(value*10)/10).toLocaleString(undefined,{minimumFractionDigits:1,maximumFractionDigits:1})+' kg';
+const kgText=value=>(Math.round(unitOf(value)*10)/10).toLocaleString(undefined,{minimumFractionDigits:1,maximumFractionDigits:1})+' '+loadUnit;
 // AHA categories describe averages of several readings, so the app labels a single reading as a range.
 function bpCategory(systolic,diastolic){
  if(systolic>180||diastolic>120)return ['bad','Severe range'];
@@ -468,15 +469,15 @@ function balanceText(intake,burn){
 function trendText(){
  const trend=weightTrend();
  if(trend?.change==null)return '';
- const size=Math.abs(trend.change), steady=size<0.25;
- const compared=steady?'about the same as':size.toFixed(1)+' kg '+(trend.change<0?'lower':'higher')+' than';
+ const size=Math.abs(unitOf(trend.change)), steady=Math.abs(trend.change)<0.25;
+ const compared=steady?'about the same as':size.toFixed(1)+' '+loadUnit+' '+(trend.change<0?'lower':'higher')+' than';
  let advice=steady?'That’s steady, so keep your current portions.':trend.change<0
   ?'If you want to hold your weight steady, add a top-up or a little more grain.'
   :'If you want to hold your weight steady, drop a top-up or trim grain portions.';
  // Leaning out aims for roughly 0.25–0.75 kg a week, judged over two weeks.
  if(bodyGoal==='lean')advice=trend.change>-0.2
   ?'You’re not losing yet. If that holds for two weeks, trim grain by a spoonful at each meal or skip any nut or milk top-up. Keep the protein bowl.'
-  :trend.change<-1?'That’s faster than about 1 kg a week. Add the nuts top-up on lifting days so your strength holds.'
+  :trend.change<-1?'That’s faster than about '+(inLb()?'2 lb':'1 kg')+' a week. Add the nuts top-up on lifting days so your strength holds.'
   :'That’s on pace for a steady lean-out, so keep your current portions.';
  return '<p data-weight-trend>Your 7-day average weight is '+kgText(trend.now)+', '+compared+' the week before. '+advice+'</p>';
 }
@@ -988,7 +989,7 @@ function bestMarks(key,date,sets){
   return beat;
  });
 }
-const setKindBadge=kind=>kind&&setKinds[kind]?'<span class="set-kind-pill kind-'+kind+'" title="'+setKinds[kind]+'">'+kind.toUpperCase()+'</span> ':'';
+const setKindBadge=kind=>kind&&setKinds[kind]?'<span class="set-kind-pill kind-'+kind+'" title="'+setKinds[kind]+'">'+setKinds[kind]+'</span> ':'';
 const setLabel=(key,set,date)=>set.reps+' reps · '+(set.kg===null&&key!=='pullUp'?'Body weight':loadText(key,set.kg,date));
 function setHistory(date,key){
  const sets=(workoutSets[date]?.[key]||[]).filter(validSet);
@@ -1233,10 +1234,17 @@ function plateBarHtml(key,displayTotal){
   plates.map(([w,tone])=>'<i class="plate plate-'+tone+'">'+w+'</i>').join('')+'</div>';
 }
 const e1rmOf=set=>set&&set.kg>0?set.kg*(1+set.reps/30):null;
+const setKindNotes={
+ w:'Warm-up: lighter prep set — skips rest timer & excluded from hard-set volume and progression.',
+ d:'Drop set: lowered load immediately with no rest after the previous set.',
+ f:'Failure: pushed until you could not complete another clean rep.'
+};
 function setKindRow(current='',isFocus=false){
- const choices=[['','Work'],['w','W'],['d','D'],['f','F']];
- return '<div class="set-kind-row'+(isFocus?' focus-kinds':'')+'" role="radiogroup" aria-label="Set type">'+
-  choices.map(([k,label])=>'<button type="button" class="kind-chip'+(k?' kind-'+k:'')+'" data-set-kind="'+k+'" aria-pressed="'+(current===k)+'">'+label+'</button>').join('')+'</div>';
+ const choices=[['','Work'],['w','Warm-up'],['d','Drop'],['f','Failure']];
+ const note=current&&setKindNotes[current]||'';
+ return '<div class="set-kind-wrap'+(isFocus?' focus-kinds':'')+'"><div class="set-kind-row" role="radiogroup" aria-label="Set type">'+
+  choices.map(([k,label])=>'<button type="button" class="kind-chip'+(k?' kind-'+k:'')+'" data-set-kind="'+k+'" aria-pressed="'+(current===k)+'">'+label+'</button>').join('')+
+  '</div><p class="kind-hint fine" data-kind-hint'+(note?'':' hidden')+'>'+note+'</p></div>';
 }
 function holdStopwatchHtml(key,date){
  if(!timedLifts.includes(key))return '';
@@ -1464,7 +1472,8 @@ function gym(){
  }
  const planned=sets.reduce((sum,n)=>sum+n,0);
  const place=activePlace();
- return head('Gym','<div class="head-actions"><button class="button" type="button" data-open-places>'+(place?escapeHtml(place.name):'Places')+'</button><button class="button" type="button" data-open-tools>Tools</button><button class="button" data-workout-today>Today</button></div>')+
+ const unitSwitch='<div class="unit-switch" role="group" aria-label="Weight unit"><button type="button" data-set-unit="kg" aria-pressed="'+(!inLb())+'">kg</button><button type="button" data-set-unit="lb" aria-pressed="'+inLb()+'">lb</button></div>';
+ return head('Gym','<div class="head-actions">'+unitSwitch+'<button class="button" type="button" data-open-places>'+(place?escapeHtml(place.name):'Places')+'</button><button class="button" type="button" data-open-tools>Tools</button><button class="button" data-workout-today>Today</button></div>')+
  '<p class="secondary page-lead" data-program-week>Week of '+shortDate.format(gymMonday)+' · '+phase+'</p><div class="workout-week" aria-label="Weekly workouts">'+weekCards+'</div>'+
  '<section class="workout-hero'+(keys.length?'':' easy-day')+'" aria-labelledby="workout-title"><div class="hero-text"><span class="kicker">'+dayDate.format(date)+'</span><h2 id="workout-title">'+workout.name+'</h2>'+
  '<p>'+(plan.express?'About 25 min':workout.duration)+(keys.length?' · '+keys.length+' exercises · <span data-set-count>'+setsLogged(setCount(dateId))+'</span> of '+planned:'')+'</p></div>'+
@@ -1847,11 +1856,15 @@ function rulerControl(name,min,max,step,val,unit){
 }
 function checkinForm(key){
  const entry=checkins[key]||{};
- const dialField=(name,label,attrs,min,max,step,unit)=>'<div class="dial-field"><label>'+label+
-  '<input name="'+name+'" type="number" '+attrs+' value="'+(entry[name]??'')+'"></label><button type="button" class="dial-toggle" data-toggle-ruler="'+name+'" aria-pressed="false">Dial</button>'+rulerControl(name,min,max,step,entry[name]??(name==='weight'?profile.weight??72:name==='waist'?82:7.5),unit)+'</div>';
+ const wDisp=entry.weight!==undefined?(inLb()?Math.round(unitOf(entry.weight)*10)/10:entry.weight):'';
+ const wDial=wDisp!==''?wDisp:(inLb()?Math.round(unitOf(profile.weight??72)*10)/10:profile.weight??72);
+ const dialField=(name,label,attrs,min,max,step,unit,val=entry[name]??'',dialVal=entry[name]??(name==='weight'?wDial:name==='waist'?82:7.5))=>'<div class="dial-field"><label>'+label+
+  '<input name="'+name+'" type="number" '+attrs+' value="'+val+'"></label><button type="button" class="dial-toggle" data-toggle-ruler="'+name+'" aria-pressed="false">Dial</button>'+rulerControl(name,min,max,step,dialVal,unit)+'</div>';
  const field=(name,label,attrs)=>'<label>'+label+'<input name="'+name+'" type="number" '+attrs+' value="'+(entry[name]??'')+'"></label>';
  return '<form class="checkin-form" data-checkin="'+key+'"><div class="field-grid">'+
-  dialField('weight','Weight (kg)','inputmode="decimal" min="20" max="400" step="0.1"',40,150,0.1,'kg')+
+  (inLb()
+   ?dialField('weight','Weight (lb)','inputmode="decimal" min="44" max="880" step="0.1"',90,330,0.2,'lb',wDisp,wDial)
+   :dialField('weight','Weight (kg)','inputmode="decimal" min="20" max="400" step="0.1"',40,150,0.1,'kg',wDisp,wDial))+
   dialField('waist','Waist (cm)','inputmode="decimal" min="30" max="250" step="0.1"',55,140,0.5,'cm')+
   '<fieldset class="bp-fields"><legend>Blood pressure (mm Hg)</legend><div>'+
   field('systolic','Top (systolic)','inputmode="numeric" min="60" max="260" step="1"')+'<span aria-hidden="true">/</span>'+
@@ -2021,7 +2034,7 @@ function weeklyCheckin(){
  return '<details class="fold weekly-card" id="weekly"'+openAttr('weekly')+'><summary><span id="weekly-title">Last week</span><small>'+lifted.length+' of '+lifting.length+' workouts · '+minutes+' min</small></summary><div class="fold-body">'+
   '<p class="fine weekly-dates">'+shortDate.format(start)+' – '+shortDate.format(dateFrom(keys[6]))+'</p><dl class="weekly-grid">'+
   row('Workouts',lifted.length+' of '+lifting.length)+row('Active',minutes+' min','of 150')+
-  row('Weight',weights.length?kgText(mean(weights)):'—',change===null?weights.length?'7-day average':'No weigh-ins':(Math.abs(change)<.25?'steady':(change<0?'↓ ':'↑ ')+Math.abs(change).toFixed(1)+' kg'))+
+  row('Weight',weights.length?kgText(mean(weights)):'—',change===null?weights.length?'7-day average':'No weigh-ins':(Math.abs(change)<.25?'steady':(change<0?'↓ ':'↑ ')+Math.abs(unitOf(change)).toFixed(1)+' '+loadUnit))+
   row('Waist',waists.length?numberText(waists[waists.length-1],1)+' cm':'—')+row('Meals done',meals+' of '+counted.length*3)+
   row('Target',goal?goal.target.toLocaleString()+' kcal':'—',goal?goal.source==='trend'?'from your trend':'from logged burn':'Log calories')+'</dl>'+
   '<p class="weekly-advice">'+advice+'</p><div class="actions"><button type="button" class="button" data-focus-checkin="waist">Log waist</button><a class="button" href="#progress">See trends</a></div></div></details>';
@@ -2236,13 +2249,13 @@ function summary(){
  const category=bp&&bpCategory(bp.entry.systolic,bp.entry.diastolic);
  let weightCaption='Log a morning weigh-in';
  if(trend)weightCaption=trend.change===null?'7-day average of '+trend.count+' weigh-in'+(trend.count===1?'':'s')
-  :'7-day average · '+(Math.abs(trend.change)<0.25?'steady':(trend.change<0?'↓ ':'↑ ')+Math.abs(trend.change).toFixed(1)+' kg in a week');
+  :'7-day average · '+(Math.abs(trend.change)<0.25?'steady':(trend.change<0?'↓ ':'↑ ')+Math.abs(unitOf(trend.change)).toFixed(1)+' '+loadUnit+' in a week');
  const data=ringData();
  const weightSpark=tileSpark(rangeKeys(7,today).map(key=>checkins[key]?.weight??null));
  const stepSpark=tileSpark(rangeKeys(7,today).map(key=>healthLog[key]?.steps??null));
  const calSpark=tileSpark(rangeKeys(7,yesterday).map(key=>calorieLog[key]?.intake??null));
  const tiles=[
-  tile('scale','body','Weight',trend?numberText(trend.now,1):'—',weightCaption,'data-focus-checkin="weight"','',trend?'kg':'',weightSpark),
+  tile('scale','body','Weight',trend?numberText(unitOf(trend.now),1):'—',weightCaption,'data-focus-checkin="weight"','',trend?loadUnit:'',weightSpark),
   tile('heart','heart','Blood pressure',bp?bp.entry.systolic+'/'+bp.entry.diastolic:'—',bp?category[1]+' · '+relative(bp.date):'Log a resting reading','data-focus-checkin="systolic"',category?category[0]:'',bp?'mmHg':''),
   tile('flame','calories','Calories',balance===null?'—':(balance>0?'+':balance<0?'−':'')+Math.abs(balance).toLocaleString(),balance===null?'Log yesterday’s totals':bodyGoal==='lean'?'Daily avg vs burn · goal −'+leanDeficit:'Daily avg vs burn','data-open-date="'+yesterday+'"','',balance===null?'':'kcal',calSpark),
   sleepTile(relative),
@@ -2443,9 +2456,10 @@ function bpChart(days=progressDays){
 function trends(days=progressDays){
  const monday=mondayOf(dateFrom(today));
  const weeks=Array.from({length:6},(_,i)=>{const start=offset(monday,(i-5)*7);return [dateKey(start),weekMinutes(start)]});
- const wPts=readings('weight',days);
- return '<section class="card" aria-labelledby="trends-title"><div class="card-head"><h2 id="trends-title">Weight and health</h2><div class="head-right">'+trendPill(wPts,'kg')+'<button type="button" class="card-link" data-focus-checkin="weight">Log check-in</button></div></div><div class="chart-grid">'+
-  lineChart('Weight','kg',[{name:'Weigh-in',cls:'a',points:wPts},{name:'7-day average',cls:'trend',points:rollingWeights(days)}],[],1,'The solid line is your 7-day rolling average, which smooths out day-to-day water changes.',days)+
+ const wPts=readings('weight',days).map(([k,v])=>[k,Math.round(unitOf(v)*10)/10]);
+ const wRoll=rollingWeights(days).map(([k,v])=>[k,Math.round(unitOf(v)*10)/10]);
+ return '<section class="card" aria-labelledby="trends-title"><div class="card-head"><h2 id="trends-title">Weight and health</h2><div class="head-right">'+trendPill(wPts,loadUnit)+'<button type="button" class="card-link" data-focus-checkin="weight">Log check-in</button></div></div><div class="chart-grid">'+
+  lineChart('Weight',loadUnit,[{name:'Weigh-in',cls:'a',points:wPts},{name:'7-day average',cls:'trend',points:wRoll}],[],1,'The solid line is your 7-day rolling average, which smooths out day-to-day water changes.',days)+
   bpChart(days)+
   minutesChart(weeks)+'</div></section>';
 }
@@ -2757,14 +2771,14 @@ function claudeSummary(count){
  const lines=['Pulse & Plates summary, '+when(keys[0])+' to '+when(today)+' ('+count+' days)','',
   'Please review these records against my meal and training plan and suggest what to adjust. Keep these personal details out of the public app repository.',''];
  const plan=['meal week '+(weekOf(date)+1)+' of 4 ('+currentMenus()[weekOf(date)].name+')',week12>=1?'program week '+week12:null,'goal: '+goals[bodyGoal].toLowerCase(),'daily add-on: '+addOnLabels[addOn].toLowerCase(),
-  profile.weight&&'profile weight '+profile.weight+' kg',profile.height&&'height '+profile.height+' cm'].filter(Boolean);
+  profile.weight&&'profile weight '+(inLb()?numberText(unitOf(profile.weight),1)+' lb':profile.weight+' kg'),profile.height&&'height '+profile.height+' cm'].filter(Boolean);
  lines.push('Plan: '+plan.join(', ')+'.','','Body');
  const weights=readings('weight',count), trend=weightTrend();
  if(weights.length){
   const [lastKey,lastValue]=weights[weights.length-1], [firstKey,firstValue]=weights[0];
   let text='- Weight: '+weights.length+' weigh-in'+(weights.length===1?'':'s')+', latest '+kgText(lastValue)+' on '+when(lastKey);
   if(weights.length>1)text+=', first '+kgText(firstValue)+' on '+when(firstKey);
-  if(trend?.change!=null)text+='. 7-day average '+kgText(trend.now)+', '+(Math.abs(trend.change)<0.25?'about the same as':Math.abs(trend.change).toFixed(1)+' kg '+(trend.change<0?'lower':'higher')+' than')+' the week before';
+  if(trend?.change!=null)text+='. 7-day average '+kgText(trend.now)+', '+(Math.abs(trend.change)<0.25?'about the same as':Math.abs(unitOf(trend.change)).toFixed(1)+' '+loadUnit+' '+(trend.change<0?'lower':'higher')+' than')+' the week before';
   lines.push(text+'.');
  }else lines.push('- Weight: no weigh-ins logged.');
  const sizes=Object.entries(measurements).map(([field,label])=>{
@@ -2873,7 +2887,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='39';
+const appVersion='40';
 function storageBytes(){
  try{
   const data=backupData().data;
@@ -2893,7 +2907,7 @@ function milestoneStats(){
   {id:'first',name:'First lift',have:days.length,goal:1,unit:'session'},
   {id:'ten',name:'10 sessions',have:days.length,goal:10,unit:'sessions'},
   {id:'sets100',name:'100 hard sets',have:totalSets,goal:100,unit:'sets'},
-  {id:'ton10',name:'10-ton club',have:Math.round(totalKg),goal:10000,unit:'kg'},
+  {id:'ton10',name:'10-ton club',have:Math.round(unitOf(totalKg)),goal:inLb()?22000:10000,unit:loadUnit},
   {id:'streak7',name:'7-day streak',have:bestStreak,goal:7,unit:'days'},
   {id:'streak30',name:'30-day streak',have:bestStreak,goal:30,unit:'days'}
  ];
@@ -2905,7 +2919,7 @@ function milestonesCard(){
    const done=m.have>=m.goal, pct=Math.min(100,Math.round(m.have/m.goal*100));
    return '<div class="medal-tile'+(done?' earned':'')+'">'+
     '<div class="medal-ring" style="--p:'+pct+'"><span>'+(done?'✓':pct+'%')+'</span></div>'+
-    '<strong>'+m.name+'</strong><small>'+(done?'Unlocked':m.have.toLocaleString()+' / '+m.goal.toLocaleString())+'</small></div>';
+    '<strong>'+m.name+'</strong><small>'+(done?'Unlocked':m.have.toLocaleString()+' / '+m.goal.toLocaleString()+(m.id==='ton10'?' '+m.unit:''))+'</small></div>';
   }).join('')+'</div></section>';
 }
 let recapIndex=0;
@@ -3002,7 +3016,8 @@ async function exportCardPng(spec){
  toast('Saved '+name,{icon:'share',tone:'accent'});
 }
 // Training Tools sheet: 1RM Ladder, Plate Loader, and Warm-up Ramp Calculator.
-function toolsSheet(w=60,r=8,bar=0){
+function toolsSheet(w,r=8,bar=0){
+ if(w===undefined)w=inLb()?135:60;
  const e1=w>0&&r>=1?w*(1+r/30):0;
  const ladder=[[1,1],[3,.93],[5,.87],[8,.8],[10,.75],[12,.7]].map(([rm,pct])=>
   '<div><span>'+rm+'RM</span><strong>'+(e1?numberText(e1*pct,1)+' '+loadUnit:'—')+'</strong></div>').join('');
@@ -3011,9 +3026,9 @@ function toolsSheet(w=60,r=8,bar=0){
  const warm=[['45% · 8 reps',Math.max(step,roundTo(w*.45,step))],['70% · 5 reps',Math.max(step,roundTo(w*.7,step))],['85% · 2 reps',Math.max(step,roundTo(w*.85,step))]];
  return '<h2 id="sheet-title">Training tools</h2><p class="secondary">Live 1RM ladder, Olympic plate loader, and warm-up ramp.</p>'+
   '<form class="tools-form" data-tools-form><div class="stack-fields">'+
-  '<label>Weight ('+loadUnit+')<input name="w" type="number" inputmode="decimal" min="0" max="500" step="any" value="'+w+'"></label>'+
+  '<label>Weight ('+loadUnit+')<input name="w" type="number" inputmode="decimal" min="0" max="'+(inLb()?1100:500)+'" step="any" value="'+w+'"></label>'+
   '<label>Reps<input name="r" type="number" inputmode="numeric" min="1" max="30" step="1" value="'+r+'"></label>'+
-  '<label>Bar ('+loadUnit+')<input name="bar" type="number" inputmode="decimal" min="0" max="50" step="any" value="'+bar+'"></label></div></form>'+
+  '<label>Bar ('+loadUnit+')<input name="bar" type="number" inputmode="decimal" min="0" max="'+(inLb()?100:50)+'" step="any" value="'+bar+'"></label></div></form>'+
   '<h3 class="hist-sub">Estimated 1RM &amp; rep-max ladder</h3><div class="ladder-grid ladder-6" data-tools-ladder>'+ladder+'</div>'+
   '<h3 class="hist-sub">Plates per side</h3><div class="plate-bar" data-tools-plates>'+(plates.length?'<span class="plate-label">Each side</span>'+plates.map(([p,t])=>'<i class="plate plate-'+t+'">'+p+'</i>').join(''):'<span class="fine">Enter weight above bar</span>')+'</div>'+
   '<h3 class="hist-sub">Warm-up ramp for '+w+' '+loadUnit+'</h3><div class="warmup-ramp" data-tools-warm>'+warm.map(([lbl,val])=>'<div><span>'+lbl+'</span><strong>'+numberText(val,val%1?1:0)+' '+loadUnit+'</strong></div>').join('')+'</div>';
@@ -3074,17 +3089,17 @@ async function renderPhotosSheet(){
   const u1=URL.createObjectURL(first.blob), u2=URL.createObjectURL(last.blob);
   photoUrls.push(u1,u2);
   const daysGap=Math.round((dateFrom(last.date)-dateFrom(first.date))/864e5);
-  const wDelta=Number.isFinite(first.weight)&&Number.isFinite(last.weight)?Math.round((last.weight-first.weight)*10)/10:null;
+  const wDelta=Number.isFinite(first.weight)&&Number.isFinite(last.weight)?Math.round(unitOf(last.weight-first.weight)*10)/10:null;
   compareHtml='<div class="compare-stage" data-compare-stage><img src="'+u2+'" alt="Latest '+photoPose+' photo" class="cmp-img cmp-after">'+
    '<div class="cmp-clip" style="clip-path:inset(0 '+(100-photoCompareSplit)+'% 0 0)"><img src="'+u1+'" alt="Earlier '+photoPose+' photo" class="cmp-img cmp-before"></div>'+
    '<div class="cmp-divider" style="left:'+photoCompareSplit+'%"></div>'+
    '<span class="cmp-tag cmp-left">'+shortDate.format(dateFrom(first.date))+'</span><span class="cmp-tag cmp-right">'+shortDate.format(dateFrom(last.date))+'</span>'+
    '<input type="range" class="cmp-slider" min="5" max="95" value="'+photoCompareSplit+'" aria-label="Slide before and after comparison" data-compare-slider></div>'+
-   '<p class="fine compare-meta">'+daysGap+' days apart'+(wDelta!==null?' · '+(wDelta>0?'+':'')+wDelta+' kg':'')+'</p>';
+   '<p class="fine compare-meta">'+daysGap+' days apart'+(wDelta!==null?' · '+(wDelta>0?'+':'')+wDelta+' '+loadUnit:'')+'</p>';
  }
  const grid=posed.map(s=>{
   const u=URL.createObjectURL(s.blob);photoUrls.push(u);
-  return '<figure class="photo-tile"><img src="'+u+'" alt="'+s.pose+' photo from '+s.date+'"><figcaption><span>'+shortDate.format(dateFrom(s.date))+(s.weight?' · '+s.weight+' kg':'')+'</span>'+
+  return '<figure class="photo-tile"><img src="'+u+'" alt="'+s.pose+' photo from '+s.date+'"><figcaption><span>'+shortDate.format(dateFrom(s.date))+(s.weight?' · '+kgText(s.weight):'')+'</span>'+
    '<button type="button" class="icon-button" data-photo-del="'+s.id+'" aria-label="Delete photo">'+svg('close')+'</button></figcaption></figure>';
  }).join('');
  const el=document.querySelector('#sheet-content');
@@ -3096,13 +3111,14 @@ async function renderPhotosSheet(){
 }
 // Strong/Hevy-compatible CSV export & import for workout sets.
 function exportWorkoutCsv(){
- const rows=[['Date','Exercise','Set','Kind','Weight_kg','Reps','Volume_kg']];
+ const rows=[['Date','Exercise','Set','Kind','Weight_kg','Weight_lb','Reps','Volume_kg','Volume_lb']];
  for(const d of Object.keys(workoutSets).sort()){
   for(const [k,sets] of Object.entries(workoutSets[d]||{})){
    const name=lifts[k]?.name||k;
    (sets||[]).filter(validSet).forEach((s,i)=>{
-    const w=s.kg??0;
-    rows.push([d,'"'+name.replace(/"/g,'""')+'"',i+1,s.kind?setKinds[s.kind]:'Normal',s.kg===null?'':w,s.reps,s.kg===null?0:Math.round(w*s.reps*10)/10]);
+    const w=s.kg??0, lb=s.kg===null?'':Math.round(w/kgPerLb*10)/10;
+    const vKg=s.kg===null?0:Math.round(w*s.reps*10)/10, vLb=s.kg===null?0:Math.round(w/kgPerLb*s.reps*10)/10;
+    rows.push([d,'"'+name.replace(/"/g,'""')+'"',i+1,s.kind?setKinds[s.kind]:'Normal',s.kg===null?'':w,lb,s.reps,vKg,vLb]);
    });
   }
  }
@@ -3124,6 +3140,7 @@ async function importWorkoutCsv(input){
   const iDate=headCols.findIndex(c=>c.includes('date')||c.includes('start'));
   const iEx=headCols.findIndex(c=>c.includes('exercise')||c.includes('title'));
   const iW=headCols.findIndex(c=>c.includes('weight'));
+  const csvInLb=iW>=0&&(headCols[iW].includes('lb')||headCols[iW].includes('pound'));
   const iR=headCols.findIndex(c=>c.includes('rep'));
   if(iDate<0||iEx<0||iR<0){if(status)status.textContent='Unrecognized CSV header (needs Date, Exercise, Reps).';return}
   const byName=Object.entries(lifts).map(([k,v])=>[k,v.name.toLowerCase()]);
@@ -3140,7 +3157,7 @@ async function importWorkoutCsv(input){
    if(!liftKey)continue;
    const reps=Math.round(Number(cols[iR]));
    const rawW=iW>=0&&cols[iW]!==''?Number(cols[iW]):null;
-   const kg=rawW!==null&&Number.isFinite(rawW)&&rawW>=0?Math.round(rawW*10)/10:null;
+   const kg=rawW!==null&&Number.isFinite(rawW)&&rawW>=0?Math.round((csvInLb?rawW*kgPerLb:rawW)*100)/100:null;
    const set={reps,kg};
    if(!validSet(set))continue;
    next[dMatch[0]]={...(next[dMatch[0]]||{}),[liftKey]:[...(next[dMatch[0]]?.[liftKey]||[]),set]};
@@ -3160,7 +3177,7 @@ function settings(){
  return head('Settings')+
  '<div class="panels">'+
  '<div class="settings-group"><p class="ios-section-title">Profile</p><section class="panel"><div class="ios-head"><span class="ios-icon tone-body">'+svg('person')+'</span><h2>Profile</h2></div>'+
- '<form id="profile-form"><div class="field-grid"><label>Weight in kg<input id="weight" name="weight" type="number" inputmode="decimal" min="0.1" step="0.1" value="'+(profile.weight??'')+'"></label>'+
+ '<form id="profile-form"><div class="field-grid"><label>Weight in '+loadUnit+'<input id="weight" name="weight" type="number" inputmode="decimal" min="0.1" step="0.1" value="'+(profile.weight!==null?(inLb()?Math.round(unitOf(profile.weight)*10)/10:profile.weight):'')+'"></label>'+
  '<label>Height in cm<input id="height" name="height" type="number" inputmode="decimal" min="0.1" step="0.1" value="'+(profile.height??'')+'"></label></div>'+
  '<button class="button primary" type="submit">Save profile</button><p id="profile-status" class="fine" role="status"></p></form></section></div>'+
  '<div class="settings-group"><p class="ios-section-title">Goal &amp; program</p><section class="panel"><div class="ios-head"><span class="ios-icon tone-nutrition">'+svg('flame')+'</span><h2>Goal and program</h2></div><div class="inline-select"><label for="goal-select">Goal</label><select id="goal-select">'+Object.entries(goals).map(([key,label])=>'<option value="'+key+'"'+(bodyGoal===key?' selected':'')+'>'+label+'</option>').join('')+'</select></div>'+
@@ -3175,8 +3192,8 @@ function settings(){
   '<button type="button" role="radio" data-theme-choice="'+key+'" aria-checked="'+(theme===key)+'">'+label+'</button>').join('')+'</div>'+
  '<p id="theme-status" class="fine" role="status"></p></section><p class="ios-footer">Dark OLED uses true black, which saves battery on iPhone OLED screens. System follows your iPhone’s Light or Dark setting.</p></div>'+
  '<div class="settings-group"><p class="ios-section-title">Gym equipment</p><section class="panel"><div class="ios-head"><span class="ios-icon tone-activity">'+svg('gym')+'</span><h2>Weights and steps</h2></div>'+
- '<div class="inline-select"><label for="unit-select">Lifting units</label><select id="unit-select">'+[['kg','Kilograms (kg)'],['lb','Pounds (lb)']].map(([unit,name])=>'<option value="'+unit+'"'+(unit===loadUnit?' selected':'')+'>'+name+'</option>').join('')+'</select></div>'+
- '<p class="fine">Choose the unit printed on your gym’s dumbbells, plates and stacks. Logged loads convert when you switch. Body weight stays in kg.</p><p id="unit-status" class="fine" role="status"></p>'+
+ '<div class="inline-select"><label for="unit-select">Weight units</label><select id="unit-select">'+[['kg','Kilograms (kg)'],['lb','Pounds (lb)']].map(([unit,name])=>'<option value="'+unit+'"'+(unit===loadUnit?' selected':'')+'>'+name+'</option>').join('')+'</select></div>'+
+ '<p class="fine">Applies to gym loads and body weight. Switching converts displays automatically without changing your saved records.</p><p id="unit-status" class="fine" role="status"></p>'+
  '<p class="secondary">Steps are the smallest jump your gym allows. Load suggestions round to these.</p><form id="equipment-form"><div class="field-grid">'+
  Object.keys(equipmentSteps).map(type=>'<label>'+equipmentNames[type]+' ('+loadUnit+')<input name="'+type+'" type="number" inputmode="decimal" min="'+(inLb()?0.5:0.25)+'" max="'+(inLb()?45:20)+'" step="any" placeholder="'+(inLb()?equipmentStepsLb:equipmentSteps)[type]+'" value="'+((inLb()?equipmentLb:equipment)[type]??'')+'"></label>').join('')+
  '</div><button class="button" type="submit">Save steps</button><p id="equipment-status" class="fine" role="status"></p></form></section></div>'+
@@ -3797,10 +3814,10 @@ document.addEventListener('change',e=>{
   if(saved)document.querySelector('#three-sets-status').textContent='The listed sets start in week '+threeSetsWeek+'.';
  }
  if(e.target.id==='unit-select'&&['kg','lb'].includes(e.target.value)){
-  const saved=saveChoice('ff-load-unit',e.target.value,'Your browser could not save the lifting units.');
-  if(saved)loadUnit=e.target.value;
+  const saved=saveChoice('ff-load-unit',e.target.value,'Your browser could not save the weight units.');
+  if(saved){loadUnit=e.target.value;updateProfile()}
   render(false,'#unit-select');
-  if(saved)document.querySelector('#unit-status').textContent=inLb()?'Loads show in pounds. Your logged sets are converted, not changed.':'Loads show in kilograms.';
+  if(saved)document.querySelector('#unit-status').textContent=inLb()?'All weights show in pounds (lb). Logged sets and weigh-ins convert automatically.':'All weights show in kilograms (kg).';
  }
  if(e.target.id==='trim-select'&&['auto','off'].includes(e.target.value)){
   if(saveChoice('ff-trim',e.target.value,'Your browser could not save auto trim.'))trimMode=e.target.value;
@@ -3986,7 +4003,10 @@ document.addEventListener('submit', e => {
   const values=new FormData(e.target), entry={};
   for(const key of Object.keys(checkinFields)){
    const raw=values.get(key);
-   if(raw!==null&&raw!=='')entry[key]=Number(raw);
+   if(raw!==null&&raw!==''){
+    const num=Number(raw);
+    entry[key]=key==='weight'&&inLb()?Math.round(fromUnit(num)*100)/100:num;
+   }
   }
   if(Object.hasOwn(entry,'systolic')!==Object.hasOwn(entry,'diastolic')){status.textContent='Enter both blood pressure numbers.';return}
   if(Object.keys(entry).length&&!validCheckin(entry)){status.textContent='Check the values. The top blood pressure number must be higher than the bottom one.';return}
@@ -4061,7 +4081,8 @@ document.addEventListener('submit', e => {
  if (e.target.id !== 'profile-form') return;
  e.preventDefault();
  const values = new FormData(e.target);
- const nextProfile = {weight:metric(values.get('weight')),height:metric(values.get('height'))};
+ const rawWeight = metric(values.get('weight'));
+ const nextProfile = {weight:rawWeight!==null?(inLb()?Math.round(fromUnit(rawWeight)*100)/100:rawWeight):null,height:metric(values.get('height'))};
  const status = document.querySelector('#profile-status');
  if (save('ff-profile', nextProfile)) {
   profile = nextProfile;
@@ -4222,15 +4243,27 @@ document.addEventListener('click',e=>{
   }
   return;
  }
+ if(ds.setUnit&&['kg','lb'].includes(ds.setUnit)){
+  if(ds.setUnit!==loadUnit&&saveChoice('ff-load-unit',ds.setUnit,'Your browser could not save the weight units.')){
+   loadUnit=ds.setUnit;
+   updateProfile();
+   render(false,'[data-set-unit="'+loadUnit+'"]');
+   toast(inLb()?'Switched all weights to pounds (lb)':'Switched all weights to kilograms (kg)',{icon:'gym',tone:'accent'});
+  }
+  return;
+ }
  if(ds.setKind!==undefined){
   const k=ds.setKind, form=button.closest('form');
-  if(focusSession&&'focusForm'in (form?.dataset||{})){
-   focusSession.kind=k;
+  if(focusSession&&'focusForm'in (form?.dataset||{}))focusSession.kind=k;
+  if(form){
    const hidden=form.elements.kind;if(hidden)hidden.value=k;
    form.querySelectorAll('[data-set-kind]').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.setKind===k)));
-  }else if(form){
-   const hidden=form.elements.kind;if(hidden)hidden.value=k;
-   form.querySelectorAll('[data-set-kind]').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.setKind===k)));
+   const hint=form.querySelector('[data-kind-hint]');
+   if(hint){
+    const note=k&&setKindNotes[k]||'';
+    hint.textContent=note;
+    hint.hidden=!note;
+   }
   }
   return;
  }

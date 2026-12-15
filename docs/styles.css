@@ -1041,20 +1041,26 @@ dialog.focus[data-rest-phase=done]{box-shadow:inset 0 0 0 3px rgba(168,255,4,.85
 .lift-pin .nav-icon svg{width:15px;height:15px}
 .focus-pin{margin:0 0 10px}
 .set-extras{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:2px}
-.set-kind-row{display:inline-flex;gap:4px;padding:3px;border-radius:999px;background:var(--fill-2)}
-.set-kind-row.focus-kinds{grid-column:1/-1;justify-self:center;margin:2px 0}
-.kind-chip{min-height:30px;padding:4px 11px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:.76rem;font-weight:750;cursor:pointer;transition:background-color .18s,color .18s}
+.set-kind-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:5px;max-width:100%}
+.set-kind-wrap.focus-kinds{grid-column:1/-1;align-items:center;justify-self:center;margin:2px 0;text-align:center}
+.set-kind-row{display:inline-flex;flex-wrap:wrap;gap:3px;padding:3px;border-radius:999px;background:var(--fill-2)}
+.kind-chip{min-height:30px;padding:4px 10px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:.75rem;font-weight:750;cursor:pointer;white-space:nowrap;transition:background-color .18s,color .18s}
 .kind-chip[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
 .kind-chip.kind-w[aria-pressed=true]{background:#ff9f0a;color:#000}
 .kind-chip.kind-d[aria-pressed=true]{background:#32ade6;color:#000}
 .kind-chip.kind-f[aria-pressed=true]{background:#ff453a;color:#fff}
-.set-kind-pill{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;font-size:.7rem;font-weight:800;vertical-align:1px}
+.kind-hint{margin:0;padding:0 4px;line-height:1.35}
+.kind-hint[hidden]{display:none}
+.set-kind-pill{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:999px;font-size:.69rem;font-weight:800;vertical-align:1px}
 .set-kind-pill.kind-w{background:rgba(255,159,10,.2);color:#ff9f0a}
 .set-kind-pill.kind-d{background:rgba(50,173,230,.2);color:#32ade6}
 .set-kind-pill.kind-f{background:rgba(255,69,58,.2);color:#ff453a}
 :root[data-theme=light] .set-kind-pill.kind-w{color:#9a5b00;background:rgba(255,159,10,.18)}
 :root[data-theme=light] .set-kind-pill.kind-d{color:#006599;background:rgba(50,173,230,.18)}
 :root[data-theme=light] .set-kind-pill.kind-f{color:#c92a2a;background:rgba(255,69,58,.16)}
+.unit-switch{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:var(--fill-2);border:1px solid var(--border)}
+.unit-switch button{min-height:30px;min-width:36px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:.78rem;font-weight:800;letter-spacing:.01em;cursor:pointer;transition:background-color .18s,color .18s}
+.unit-switch button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
 .lift-tool-btns{display:flex;flex-wrap:wrap;gap:6px}
 
 /* Color-coded Olympic plate loader pill */

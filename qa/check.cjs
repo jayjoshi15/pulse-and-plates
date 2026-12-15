@@ -1471,8 +1471,21 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeFilter:'all'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v39<\/strong>/);
+assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v40<\/strong>/);
 assert.doesNotMatch(st.node('#main').innerHTML,/Wikimedia Commons/);
+// v40: Clear set-kind labels + full lb support across gym loads, body weight, check-in dial, profile and charts.
+{
+ assert.match(st.run("setKindRow('w')"),/>Warm-up<\/button>[\s\S]*>Drop<\/button>[\s\S]*>Failure<\/button>[\s\S]*Warm-up: lighter prep set/);
+ st.run("loadUnit='lb';profile={weight:72.5,height:170};updateProfile()");
+ assert.equal(st.node('#profile-summary').textContent,'159.8 lb · 170 cm');
+ assert.match(st.run("checkinForm('2026-12-09')"),/Weight \(lb\)/);
+ assert.match(st.run("settings()"),/Weight in lb[\s\S]*value="159\.8"/);
+ assert.match(st.run("toolsSheet()"),/max="1100"[^>]*value="135"/);
+ st.run("checkins={'2026-12-09':{weight:72.5}}");
+ assert.equal(st.run("checkinSummary('2026-12-09')"),'159.8 lb');
+ assert.match(st.run("trends(28)"),/<strong>Weight<\/strong> <span class="fine">lb<\/span>/);
+ st.run("loadUnit='kg';checkins={};profile={weight:null,height:null};updateProfile()");
+}
 // Phase 1 (v39): set kinds (W/D/F), warm-up exclusion, pinned setup notes, pin stacks, Smith plates, History sheet & plank hold stopwatch.
 {
  assert.equal(st.run("validSet({reps:10,kg:20})"),true);
