@@ -21,6 +21,7 @@ const icons={
  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
  person:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/>',
  more:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
+ menu:'<path d="M4 7h16M4 12h16M4 17h10"/>',
  heart:'<path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/>',
  scale:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 10a5 5 0 0 1 7 0M12 12.5l1.6-2.6"/>',
  flame:'<path d="M12 3c.8 3 5 5.2 5 10a5 5 0 0 1-10 0c0-2.4 1.3-3.9 2.4-4.9.2 1.6.9 2.5 1.9 2.9.3-2.9-.5-5.3.7-8z"/>',
@@ -168,6 +169,7 @@ const recordChecks={
  'ff-pullup-type':value=>everyEntry(value,(date,type)=>validDate(date)&&Object.hasOwn(pullUpTypes,type)),
  'ff-load-unit':value=>value==='kg'||value==='lb',
  'ff-theme':value=>Object.hasOwn(themes,value),
+ 'ff-glass':value=>['clear','balanced','tinted'].includes(value),
  'ff-effort':value=>everyEntry(value,(date,day)=>validDate(date)&&everyEntry(day,(lift,effort)=>Object.hasOwn(lifts,lift)&&Object.hasOwn(efforts,effort))),
  'ff-express':value=>everyEntry(value,(date,on)=>validDate(date)&&on===true),
  'ff-water':value=>everyEntry(value,(date,day)=>validDate(date)&&isRecord(day)&&Object.keys(day).length>0&&Object.entries(day).every(([key,item])=>
@@ -314,7 +316,8 @@ let trimMode=read('ff-trim','auto');
 let backupAt=read('ff-backup-at',null);
 let pantry=read('ff-pantry',{});
 let pullUpLog=read('ff-pullup-type',{});
-let theme=read('ff-theme','dark');
+let theme=read('ff-theme','dark'), glassMode=read('ff-glass','balanced');
+const glassModes={clear:'Clear',balanced:'Balanced',tinted:'Tinted'};
 let effortLog=read('ff-effort',{}), expressLog=read('ff-express',{}), reschedule=read('ff-reschedule',{}), waterLog=read('ff-water',{}), supps=read('ff-supps',{});
 let waterGoalMl=read('ff-water-goal',2500), favRecipes=read('ff-favs',{}), batchPrepLog=read('ff-batch-prep',{}), recipeFilter='all';
 let liftNotes=read('ff-lift-notes',{}), weightStacks=read('ff-stacks',{}), soundPref=read('ff-sound','on'), voiceCoach=read('ff-voice','off');
@@ -325,6 +328,7 @@ const lightQuery=window.matchMedia?.('(prefers-color-scheme: light)');
 function applyTheme(){
  const shown=theme==='light'||(theme==='system'&&lightQuery?.matches)?'light':'dark', root=document.documentElement;
  root.dataset.theme=shown;
+ root.dataset.glass=glassMode;
  const scheme=document.querySelector('meta[name=color-scheme]'), bar=document.querySelector('meta[name=theme-color]');
  if(scheme)scheme.content=shown;
  if(bar)bar.content=shown==='light'?'#f2f2f7':'#000000';
@@ -1008,7 +1012,7 @@ function batchPrep(){
  const canShortcut=p.count<=3&&p.uniqueMains>2;
  const firstDayName=days[p.start%7];
  return '<section class="card batch-card" aria-labelledby="batch-title"><div class="card-head"><h2 id="batch-title">Batch prep</h2><span class="fine" data-batch-count>'+doneCount+' of '+allKeys.length+' done · '+rangeLabel+'</span></div>'+
-  '<p class="secondary">'+currentMenus()[week].name+' · cook, prep and chop once for '+(p.count===7?'the week':'these '+p.count+' days ('+rangeLabel+')')+'. Follows your picks and trims.'+(prepDays===28?' Batch prep shows one week at a time.':'')+'</p>'+
+  '<p class="secondary">'+currentMenus()[week].name+' · cook &amp; chop once for '+(p.count===7?'the week':p.count+' days ('+rangeLabel+')')+'.'+(prepDays===28?' Showing 1 week.':'')+'</p>'+
   '<div class="bulk-hero"><div class="bulk-stat"><span>One session</span><strong>~'+p.bulkMin+' min</strong><small>vs '+p.freshMin+' min daily</small></div>'+
   '<div class="bulk-stat accent"><span>Time saved</span><strong>'+(p.savedMin?p.savedMin+' min':'—')+'</strong><small>'+(p.freshMin?Math.round(p.savedMin/p.freshMin*100)+'% less stove time':'All no-cook')+'</small></div>'+
   '<div class="bulk-stat"><span>Meal boxes</span><strong>'+p.boxes+'</strong><small>Eat by '+eatBy+'</small></div></div>'+
@@ -1650,16 +1654,29 @@ function nextOpen(session,from){
  for(let i=from;i<session.keys.length;i++)if(!liftDone(session,i))return i;
  return -1;
 }
+let focusClockIv=0;
+function startFocusClock(){
+ clearInterval(focusClockIv);
+ const tick=()=>{
+  if(!focusSession||!focusDialog.open){clearInterval(focusClockIv);focusClockIv=0;return}
+  const el=focusDialog.querySelector('[data-focus-clock]');
+  if(el)el.textContent=clockText(Math.max(0,Math.floor((Date.now()-focusSession.started)/1000)));
+ };
+ tick();
+ focusClockIv=setInterval(tick,1000);
+}
 function openFocus(dateId){
  prepareChime();
  const plan=focusPlan(dateId), first=nextOpen({date:dateId,...plan},0);
  focusSession={date:dateId,...plan,index:Math.max(0,first),started:Date.now(),summary:first<0,bests:[],flash:'',effort:null,kind:'',saved:Boolean(setCount(dateId))};
  renderFocus();
  if(!focusDialog.open)focusDialog.showModal();
+ startFocusClock();
  keepAwake(true);
  focusDialog.querySelector('[name="reps"]')?.focus();
 }
 function closeFocus(){
+ clearInterval(focusClockIv);focusClockIv=0;
  if(holdState)stopHold(false);
  stopBreath();
  focusSession=null;
@@ -1668,17 +1685,29 @@ function closeFocus(){
  if(!cooking)keepAwake(false);
  if(route()==='gym')render(false);
 }
-const stepper=(name,label,value,step)=>'<div class="stepper"><span class="stepper-label" id="focus-'+name+'-label">'+label+'</span><div class="stepper-row">'+
+const stepper=(name,label,value,step)=>'<div class="stepper gs-pill"><span class="stepper-label" id="focus-'+name+'-label">'+label+'</span><div class="stepper-row">'+
  '<button type="button" data-step-field="'+name+'" data-step="'+(-step)+'" aria-label="Less: '+label+'">−</button>'+
  '<input name="'+name+'" type="number" inputmode="decimal" aria-labelledby="focus-'+name+'-label" value="'+value+'" min="'+(name==='reps'?1:0)+'" max="'+(name==='reps'?100:loadMax())+'" step="any"'+(name==='reps'?' required':'')+'>'+
  '<button type="button" data-step-field="'+name+'" data-step="'+step+'" aria-label="More: '+label+'">+</button></div></div>';
+function focusQueueSheet(){
+ const s=focusSession;if(!s)return '';
+ const key=s.keys[s.index], date=s.date;
+ return '<h2 id="sheet-title">Workout queue &amp; options</h2><p class="secondary">Tap any exercise to jump straight to it, or manage swaps, history and set types.</p>'+
+  '<div class="actions"><button type="button" class="button small" data-lift-history="'+key+'" data-workout-date="'+date+'">'+svg('history')+'History &amp; note</button>'+
+  '<button type="button" class="button small" data-swap-lift="'+s.originals[s.index]+'" data-workout-date="'+date+'">'+svg('swap')+'Swap exercise</button>'+
+  '<button type="button" class="button small" data-voice-toggle aria-pressed="'+(voiceCoach==='on')+'">'+svg(voiceCoach==='on'?'speaker':'mute')+(voiceCoach==='on'?'Voice on':'Voice off')+'</button></div>'+
+  '<div class="gs-queue-list">'+s.keys.map((k,idx)=>{
+   const done=loggedSets(date,k).length, targ=s.sets[idx], cur=idx===s.index;
+   return '<button type="button" class="option" data-focus-jump="'+idx+'" aria-pressed="'+cur+'"><span><strong>'+(idx+1)+'. '+lifts[k].name+'</strong><small>'+done+' of '+targ+' sets · '+equipmentNames[equipmentOf(k)]+'</small></span>'+(done>=targ?'<span class="pill">Done</span>':cur?'<span class="badge">Now</span>':'')+'</button>';
+  }).join('')+'</div>';
+}
 function focusRest(){
  const elapsedMin=focusSession?Math.max(0,Math.floor((Date.now()-focusSession.started)/60000)):0;
  const doneSets=focusSession?setCount(focusSession.date):0;
  const ticks='<div class="rest-ticks" data-rest-ticks aria-hidden="true">'+Array.from({length:24},()=>'<i></i>').join('')+'</div>';
  return '<div class="focus-rest" data-focus-rest'+(restEnd>Date.now()?'':' hidden')+'><svg class="focus-rest-svg" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle class="focus-rest-progress" cx="22" cy="22" r="18" pathLength="100" transform="rotate(-90 22 22)"/></svg>'+
   '<div class="rest-dock-head"><button type="button" class="rest-nudge" data-nudge-rest="-15" aria-label="Subtract 15 seconds">−15 s</button>'+
-  '<span class="rest-dock-tab">REST</span>'+
+  '<span class="rest-dock-tab">RECOVERY</span>'+
   '<button type="button" class="rest-nudge" data-add-rest aria-label="Add 15 seconds">+15 s</button></div>'+
   '<div class="rest-dock-body">'+ticks+
   '<div class="rest-dock-hud"><div class="rest-stat"><strong data-focus-elapsed>'+elapsedMin+'m</strong><span>Elapsed</span></div>'+
@@ -1693,29 +1722,37 @@ function focusView(){
  const type=key==='pullUp'?pullUpType(date):null, showLoad=!(key==='pullUp'&&type!=='machine')&&!timedLifts.includes(key);
  const reps=previous?.reps??repRange(key)?.[0]??8, load=loadValue(advice?.kg??previous?.kg);
  const pin=liftNotes[key];
- return '<header class="focus-head"><button type="button" class="icon-button" data-focus-close aria-label="Close Focus Mode">'+svg('close')+'</button>'+
- '<div class="focus-progress"><span>Exercise '+(i+1)+' of '+session.keys.length+'</span><div class="focus-bar"><i style="width:'+Math.round((i+(logged.length>=target?1:0))/session.keys.length*100)+'%"></i></div></div>'+
- '<button type="button" class="icon-button" data-lift-history="'+key+'" data-workout-date="'+date+'" aria-label="History and setup notes">'+svg('history')+'</button>'+
- '<button type="button" class="icon-button" data-voice-toggle aria-pressed="'+(voiceCoach==='on')+'" aria-label="Voice rest cue">'+svg(voiceCoach==='on'?'speaker':'mute')+'</button>'+
- '<button type="button" class="icon-button" data-swap-lift="'+session.originals[i]+'" data-workout-date="'+date+'" aria-label="Swap exercise">'+svg('swap')+'</button></header>'+
- '<div class="focus-body">'+(session.saved?'':'<p class="watch-nudge" data-watch-nudge>'+svg('watch')+'<span>Start <strong>Traditional Strength Training</strong> on your Apple Watch for live HR &amp; rings.</span></p>')+(mate!==null?'<p class="superset-tag">Superset '+(mate>i?'A1':'A2')+' · then '+lifts[session.keys[mate]].name+'</p>':'')+
- '<h2 class="focus-title" id="focus-title">'+lift.name+'</h2><p class="focus-target">'+liftTarget(key,date,target)+' · Rest '+lift.rest+'</p>'+
+ const totalDone=setCount(date), totalPlanned=session.sets.reduce((s,n)=>s+n,0);
+ const pct=Math.min(100,Math.round((i+(logged.length/Math.max(1,target)))/session.keys.length*100));
+ const elapsedSec=Math.max(0,Math.floor((Date.now()-session.started)/1000));
+ const nextLabel=logged.length+1<target?'Recovery · '+lift.rest:i<session.keys.length-1?lifts[session.keys[i+1]].name:'Session summary';
+ const eqLabel=equipmentNames[equipmentOf(key)]||'Strength';
+ const rData=ringData();
+ return '<header class="focus-head gs-hud">'+
+  '<button type="button" class="icon-button gs-close" data-focus-close aria-label="Close Focus Mode">'+svg('close')+'</button>'+
+  '<div class="gs-hud-mid"><strong>'+totalDone+'</strong><span>SETS</span><i>·</i><strong>'+totalPlanned+'</strong><span>GOAL</span></div>'+
+  '<div class="gs-hud-right">'+appleMiniActivitySvg(rData)+'<button type="button" class="icon-button gs-queue-btn" data-focus-queue aria-label="Workout queue and options">'+svg('menu')+'</button></div></header>'+
+ '<div class="focus-body gs-body">'+(session.saved?'':'<p class="watch-nudge" data-watch-nudge>'+svg('watch')+'<span>Start <strong>Traditional Strength Training</strong> on your Apple Watch for live HR &amp; rings.</span></p>')+
+ '<div class="focus-stage gs-hero figure-viewer" data-figure="'+key+'"><img class="focus-figure" src="assets/figures/'+key+'.webp" width="960" height="480" alt="'+lift.name+': start and end positions, worked muscles in colour" decoding="async"><canvas class="focus-figure" hidden aria-label="Live 3D exercise animation"></canvas><span class="figure-phase" data-figure-phase hidden></span><button type="button" class="focus-play-chip gs-play-btn" data-figure-play aria-pressed="false" aria-label="Play 3D rep animation">'+svg('play')+'</button></div>'+
+ '<div class="gs-scrubber" aria-label="Workout progress"><div class="gs-track"><i style="width:'+Math.max(6,pct)+'%"><b></b></i></div></div>'+
+ '<div class="gs-title-row"><div><p class="gs-kicker">Exercise '+(i+1)+' of '+session.keys.length+' · Set '+Math.min(target,logged.length+1)+' of '+target+(mate!==null?' · Superset '+(mate>i?'A1':'A2')+' · then '+lifts[session.keys[mate]].name:'')+'</p>'+
+ '<h2 class="focus-title" id="focus-title">'+lift.name+'</h2><p class="gs-eq">'+eqLabel+' · '+liftTarget(key,date,target)+'</p></div>'+
+ '<button type="button" class="icon-button gs-inline-q" data-lift-history="'+key+'" data-workout-date="'+date+'" aria-label="History and setup notes">'+svg('history')+'</button></div>'+
  (pin?'<p class="lift-pin focus-pin">'+svg('pin')+'<span>'+escapeHtml(pin)+'</span></p>':'')+
- '<div class="focus-stage figure-viewer" data-figure="'+key+'"><img class="focus-figure" src="assets/figures/'+key+'.webp" width="960" height="480" alt="'+lift.name+': start and end positions, worked muscles in colour" decoding="async"><canvas class="focus-figure" hidden aria-label="Live 3D exercise animation"></canvas><span class="figure-phase" data-figure-phase hidden></span><button type="button" class="focus-play-chip" data-figure-play aria-pressed="false">Play rep</button></div>'+
- (logged.length?'':warmupFor(key,date,session.keys))+holdStopwatchHtml(key,date)+progressHint(key,date)+
- '<div class="set-track" aria-label="'+logged.length+' of '+target+' sets done">'+Array.from({length:Math.max(target,logged.length+1)},(_,n)=>
-  '<span class="'+(n<logged.length?'done':n===logged.length?'next':'')+'">'+(n<logged.length?logged[n].reps:'Set '+(n+1))+'</span>').join('')+'</div>'+
- '<form class="focus-form" data-set-lift="'+key+'" data-workout-date="'+date+'" data-focus-form>'+
+ holdStopwatchHtml(key,date)+
+ '<form class="focus-form gs-form" data-set-lift="'+key+'" data-workout-date="'+date+'" data-focus-form>'+
  '<input type="hidden" name="kind" value="'+(session.kind||'')+'">'+
- stepper('reps',timedLifts.includes(key)?'Seconds':type==='negative'?'Lowerings':'Reps',reps,1)+
- (showLoad?stepper('load',(key==='pullUp'?'Assistance ':'Load ')+loadUnit,load,unitStep(key)):'<input type="hidden" name="load" value="">')+
+ stepper('reps',timedLifts.includes(key)?'SEC':type==='negative'?'REPS':'REPS',reps,1)+
+ (showLoad?stepper('load',(key==='pullUp'?'ASSIST ':'')+loadUnit.toUpperCase(),load,unitStep(key)):'<input type="hidden" name="load" value="">')+
  (showLoad?plateBarHtml(key,load):'')+
- setKindRow(session.kind||'',true)+
  (logged.length===target-1&&(session.kind||'')!=='w'?effortPicker(session):'')+
- '<button type="submit" class="save-circle">'+svg('check')+'<span>Save set</span></button></form>'+
+ '<details class="gs-more-fold"><summary>Set type &amp; coach tips</summary><div class="gs-more-body">'+setKindRow(session.kind||'',true)+(logged.length?'':warmupFor(key,date,session.keys))+progressHint(key,date)+'</div></details>'+
+ '<div class="gs-next-row"><span>Next: <strong>'+nextLabel+'</strong></span><div class="gs-dots" aria-hidden="true">'+session.keys.map((_,idx)=>'<i'+(idx===i?' class="on"':idx<i?' class="done"':'')+'></i>').join('')+'</div></div>'+
+ '<button type="submit" class="save-circle gs-save-pill">'+svg('check')+'<span>Save set</span></button></form>'+
  '<p class="focus-flash" role="status">'+session.flash+'</p></div>'+focusRest()+
- '<footer class="focus-foot"><button type="button" class="button" data-focus-step="-1"'+(i===0?' disabled':'')+'>Previous</button>'+
- '<button type="button" class="button" data-focus-step="1">'+(i===session.keys.length-1?'Finish':'Next exercise')+'</button></footer>';
+ '<footer class="focus-foot"><button type="button" class="gs-dock-btn" data-focus-step="-1"'+(i===0?' disabled':'')+' aria-label="Previous exercise">‹</button>'+
+ '<strong class="gs-stopwatch" data-focus-clock>'+clockText(elapsedSec)+'</strong>'+
+ '<button type="button" class="gs-dock-btn gs-dock-next" data-focus-step="1" aria-label="'+(i===session.keys.length-1?'Finish workout':'Next exercise')+'">→</button></footer>';
 }
 // One tap on the final set of a lift: how many reps were left. Saved with that set; it steers the next load.
 function effortPicker(session){
@@ -2311,32 +2348,38 @@ function healthBaseline(field,date){
  const values=rangeKeys(14,dateKey(offset(dateFrom(date),-1))).map(key=>healthLog[key]?.[field]).filter(Number.isFinite);
  return values.length>=3?mean(values):null;
 }
-const readinessLevels={push:'Push',steady:'Steady',recover:'Recover'};
+const readinessLevels={push:'Go for it',steady:'Ready',recover:'Recover'};
 function readiness(date=today){
  const health=healthLog[date]||{}, entry=checkins[date]||{};
  const sleep=entry.sleep, rhr=health.restingHR, hrv=health.hrv, systolic=entry.systolic, diastolic=entry.diastolic;
  if(![sleep,rhr,hrv,systolic].some(Number.isFinite))return null;
  const reasons=[];
- let flags=0, level;
- if(Number.isFinite(sleep)){reasons.push('Sleep '+hoursText(sleep));if(sleep<6)flags++}
+ let flags=0, score=7, level;
+ if(Number.isFinite(sleep)){
+  reasons.push('Sleep '+hoursText(sleep));
+  if(sleep>=7.5)score+=2;else if(sleep>=7)score+=1;else if(sleep<5){score-=4;flags+=2}else if(sleep<6){score-=3;flags++}else if(sleep<6.5)score-=1;
+ }
  const rhrBase=healthBaseline('restingHR',date), hrvBase=healthBaseline('hrv',date);
- if(Number.isFinite(rhr)){const up=rhrBase===null?0:Math.round(rhr-rhrBase);reasons.push('Resting HR '+rhr+(up>=3?' (+'+up+')':''));if(up>=7)flags++}
- if(Number.isFinite(hrv)){const share=hrvBase===null?1:hrv/hrvBase;reasons.push('HRV '+hrv+' ms'+(share<=.9?' (−'+Math.round((1-share)*100)+'%)':''));if(share<=.8)flags++}
- if(Number.isFinite(systolic)){reasons.push('BP '+systolic+'/'+diastolic);if(systolic>=140||diastolic>=90)flags++}
+ if(Number.isFinite(rhr)){const up=rhrBase===null?0:Math.round(rhr-rhrBase);reasons.push('Resting HR '+rhr+(up>=3?' (+'+up+')':''));if(up>=7){flags++;score-=2}else if(up<=-2)score+=1}
+ if(Number.isFinite(hrv)){const share=hrvBase===null?1:hrv/hrvBase;reasons.push('HRV '+hrv+' ms'+(share<=.9?' (−'+Math.round((1-share)*100)+'%)':''));if(share<=.8){flags++;score-=2}else if(share>=1.08)score+=1}
+ if(Number.isFinite(systolic)){reasons.push('BP '+systolic+'/'+diastolic);if(systolic>=140||diastolic>=90){flags++;score-=3}else if(systolic<120&&diastolic<80)score+=1}
  const overLift=Number.isFinite(systolic)&&(systolic>160||diastolic>100);
+ if(overLift)score=Math.min(score,1);
+ score=Math.max(0,Math.min(10,Math.round(score)));
  if(overLift||flags>=2||(Number.isFinite(sleep)&&sleep<5))level='recover';
  else if(flags===0&&Number.isFinite(sleep)&&sleep>=7)level='push';
  else level='steady';
+ const title=score>=8?'Go for it':score>=5?'Ready':score>=2?'Pace Yourself':'Recover';
  const text=overLift?(systolic>180||diastolic>110?'Skip exercise today and contact your clinician.':'Blood pressure is above the lifting limit: skip lifting, an easy walk is fine if you feel well.')
   :level==='recover'?'Go lighter: a walk or one set less per lift, 3–4 reps in reserve and an early night.'
   :level==='push'?'Well recovered. Do your planned sets and add reps where they come easily.'
   :'Train as planned and stop each set with 2–3 reps in reserve.';
- return {level,label:readinessLevels[level],text,reasons};
+ return {level,score,label:title,text,reasons};
 }
 function readinessPill(date=today){
  const state=readiness(date);
  if(!state)return '';
- return '<p class="readiness readiness-'+state.level+'" data-readiness="'+state.level+'"><span class="readiness-label"><i aria-hidden="true"></i>'+state.label+'</span><span class="readiness-text">'+state.text+'<small>'+state.reasons.join(' · ')+'</small></span></p>';
+ return '<p class="readiness readiness-'+state.level+'" data-readiness="'+state.level+'"><span class="readiness-score" aria-label="Readiness score '+state.score+' out of 10"><strong>'+state.score+'</strong><small>/10</small></span><span class="readiness-body"><span class="readiness-label"><i aria-hidden="true"></i>'+state.label+'</span><span class="readiness-text">'+state.text+'<small>'+state.reasons.join(' · ')+'</small></span></span></p>';
 }
 async function pasteHealth(){
  try{
@@ -2601,6 +2644,10 @@ function summary(){
  const wkMins=weekMinutes(mondayOf(date));
  const compactRing=r=>r.key==='calories'?r.value.toLocaleString()+'/'+r.goal.toLocaleString()+' kcal':r.key==='protein'?r.value+'/'+r.goal+' g':r.text.replace(' of ','/');
  const alertHtml=appleAlertBanner(bp,heart,sleepInfo,relative);
+ const isMorning=new Date().getHours()<11;
+ const insightsOrder=isMorning
+  ?appleSleepCard(sleepInfo,relative)+appleVitalsCard(vitalsInfo)+appleHeartCard(bp,category,heart,relative)
+  :appleHeartCard(bp,category,heart,relative)+appleSleepCard(sleepInfo,relative)+appleVitalsCard(vitalsInfo);
  return applePillRail(sleepInfo,vitalsInfo,data,steps,bp,heart)+
   alertHtml+
   appleEditorialHero(part,sub,streakDays,trend,data,steps,bp)+
@@ -2623,10 +2670,10 @@ function summary(){
   }).join('')+
   taskRow(workoutSlot,'Workout',workout.name,workout.duration,'data-open-workout="'+today+'"',entry[workoutSlot]==='done')+
   datedAddOns(today,previousPlan).map(id=>{const r=recipes[id];return taskRow(addOnSlots[id],'Add-on',r.name,r.nutrition[0]+' kcal · '+r.nutrition[1]+' g protein','data-recipe="'+id+'"',entry[addOnSlots[id]]==='done','',id)}).join('')+'</ul></section></div>'+
-  '<div class="ah-insights-grid">'+appleHeartCard(bp,category,heart,relative)+appleSleepCard(sleepInfo,relative)+appleVitalsCard(vitalsInfo)+'</div>'+
+  '<div class="ah-insights-grid">'+insightsOrder+'</div>'+
   '<details class="fold checkin-card" id="checkin"'+openAttr('checkin')+'><summary>Daily check-in<small>'+checkinSummary(today)+'</small></summary><div class="fold-body">'+checkinForm(today)+'</div></details>'+
   proteinTip(data[2])+extrasCard(today)+
-  '<p class="ah-section-label">All Metrics</p><div class="tile-grid">'+tiles.join('')+'</div>'+
+  '<p class="ah-section-label">Browse Metrics</p><div class="tile-grid" data-browse-grid>'+tiles.join('')+'</div>'+
   '<div class="dash-pair">'+weeklyCheckin()+healthCard()+'</div>'+backupReminder()+
   '<p class="ah-disclaimer">Suggestions are not medical advice and may not be right for you, especially if you are experiencing symptoms or have a medical condition. Talk to your clinician before making changes.</p>';
 }
@@ -3006,6 +3053,86 @@ function mountMuscleMap(){
   muscleSpinRaf=requestAnimationFrame(loop);
  }
 }
+// Apple iOS 27.3 Longevity 6-Petal Flower + Vitality Score (computed 100% on-device from 28-day records).
+function longevityData(){
+ const keys=rangeKeys(28,today);
+ // 1. Heart (BP + Resting HR)
+ const bps=keys.map(k=>checkins[k]).filter(e=>Number.isFinite(e?.systolic));
+ const hrs=keys.map(k=>healthLog[k]?.restingHR).filter(Number.isFinite);
+ let heart=null, heartNote='Log resting BP or HR to score';
+ if(bps.length||hrs.length){
+  const avgSys=bps.length?mean(bps.map(e=>e.systolic)):118, avgDia=bps.length?mean(bps.map(e=>e.diastolic)):76;
+  const bpScore=avgSys<120&&avgDia<80?95:avgSys<130&&avgDia<85?82:avgSys<140&&avgDia<90?65:44;
+  const hrScore=hrs.length?(mean(hrs)<=65?94:mean(hrs)<=75?82:mean(hrs)<=85?68:52):bpScore;
+  heart=Math.round((bpScore+hrScore)/2);
+  heartNote=(bps.length?'Avg '+Math.round(avgSys)+'/'+Math.round(avgDia)+' mmHg':'')+(bps.length&&hrs.length?' · ':'')+(hrs.length?'HR '+Math.round(mean(hrs))+' bpm':'');
+ }
+ // 2. Sleep
+ const slps=keys.map(k=>checkins[k]?.sleep).filter(Number.isFinite);
+ const sleep=slps.length?Math.max(20,Math.min(98,Math.round((mean(slps)/7.8)*88+(slps.filter(h=>h>=7).length/slps.length)*12))):null;
+ const sleepNote=slps.length?'28-day avg '+hoursText(mean(slps))+' ('+slps.length+' nights)':'Log sleep in check-in';
+ // 3. Strength
+ const liftDays=keys.filter(k=>Object.values(workoutSets[k]||{}).some(s=>workingSets(s).length>0)||log[k]?.[workoutSlot]==='done').length;
+ const strength=liftDays?Math.min(98,Math.round(liftDays/12*95)):null;
+ const strengthNote=liftDays?liftDays+' lifting sessions in 28 days (goal 12)':'Log gym sessions to score';
+ // 4. Movement
+ const wkMin=weekMinutes(mondayOf(dateFrom(today)));
+ const stepArr=keys.map(k=>healthLog[k]?.steps).filter(Number.isFinite);
+ const move=wkMin||stepArr.length?Math.min(98,Math.round(Math.max(wkMin/150,stepArr.length?mean(stepArr)/9000:0)*92)):null;
+ const moveNote=stepArr.length?'Avg '+Math.round(mean(stepArr)).toLocaleString()+' steps · '+wkMin+' min this wk':wkMin?wkMin+' of 150 active min this week':'Log walks or paste Watch steps';
+ // 5. Metabolic
+ const wPts=readings('weight',28), trend=weightTrend();
+ let metab=null, metabNote='Log 2+ morning weigh-ins';
+ if(wPts.length>=2){
+  const ch=trend?.change??0;
+  metab=bodyGoal==='lean'?(ch<=-0.2&&ch>=-0.9?92:ch<=0?76:58):(Math.abs(ch)<=0.4?92:Math.abs(ch)<=0.9?78:62);
+  metabNote=wPts.length+' weigh-ins · '+(Math.abs(ch)<0.25?'steady weight':(ch<0?'↓ ':'↑ ')+Math.abs(unitOf(ch)).toFixed(1)+' '+loadUnit+'/wk');
+ }
+ // 6. Nutrition
+ let mDone=0, mPlan=0;
+ for(const k of keys){
+  const e=log[k];if(!e)continue;
+  const slots=e.scheduleVersion?plannedSlots:[0,1,2,3];
+  mPlan+=slots.length;mDone+=slots.filter(s=>e[s]==='done').length;
+ }
+ const nutrition=mPlan?Math.min(98,Math.round(mDone/mPlan*96)):null;
+ const nutrNote=mPlan?Math.round(mDone/mPlan*100)+'% planned meals completed ('+mDone+'/'+mPlan+')':'Check off meals on Today';
+ const pillars=[
+  {key:'heart',name:'Heart',color:'#ff375f',score:heart,note:heartNote},
+  {key:'sleep',name:'Sleep',color:'#6e6cf7',score:sleep,note:sleepNote},
+  {key:'strength',name:'Strength',color:'#a8ff04',score:strength,note:strengthNote},
+  {key:'move',name:'Movement',color:'#32d3ff',score:move,note:moveNote},
+  {key:'metab',name:'Metabolic',color:'#bf5af2',score:metab,note:metabNote},
+  {key:'nutr',name:'Nutrition',color:'#30d158',score:nutrition,note:nutrNote}
+ ];
+ const scored=pillars.filter(p=>p.score!==null);
+ const overall=scored.length?Math.round(mean(scored.map(p=>p.score))):null;
+ const tier=overall===null?'Ready to measure':overall>=82?'Thriving':overall>=65?'Building':'Needs focus';
+ const top=scored.slice().sort((a,b)=>b.score-a.score)[0];
+ const low=scored.slice().sort((a,b)=>a.score-b.score)[0];
+ const summary=!scored.length?'Log a week of meals, workouts, and check-ins to blossom your 6 longevity pillars.'
+  :top&&low&&top.key!==low.key?'Strongest driver: '+top.name+' ('+top.score+'). Biggest opportunity: '+low.name+' ('+low.score+').'
+  :'Your '+top.name.toLowerCase()+' pillar is tracking at '+top.score+'/100.';
+ return {pillars,overall,tier,summary};
+}
+function longevityCard(){
+ const lon=longevityData();
+ const petals=lon.pillars.map((p,i)=>{
+  const deg=i*60-90, scale=p.score!==null?(0.42+p.score/100*0.58):0.35, op=p.score!==null?(0.35+p.score/100*0.65):0.18;
+  return '<g transform="rotate('+deg+' 80 80)">'+
+   '<ellipse cx="80" cy="44" rx="14" ry="30" fill="'+p.color+'" fill-opacity="0.12" stroke="'+p.color+'" stroke-opacity="0.24" stroke-width="1"/>'+
+   '<ellipse cx="80" cy="'+(80-36*scale).toFixed(1)+'" rx="'+(13*scale).toFixed(1)+'" ry="'+(28*scale).toFixed(1)+'" fill="'+p.color+'" fill-opacity="'+op.toFixed(2)+'"/></g>';
+ }).join('');
+ const chips=lon.pillars.map(p=>'<button type="button" class="lon-chip" data-longevity-pillar="'+escapeHtml(p.name+' · '+(p.score!==null?p.score+'/100':'—')+' — '+p.note)+'" style="--pc:'+p.color+'"><i></i><span>'+p.name+'</span><strong>'+(p.score!==null?p.score:'—')+'</strong></button>').join('');
+ return '<section class="card ah-card ah-longevity" aria-labelledby="longevity-title">'+
+  '<div class="ah-top"><div class="ah-top-left"><span class="ah-cat-link" id="longevity-title">Longevity · 28-Day Vitality</span>'+
+  '<strong class="ah-hero-val">'+(lon.overall!==null?lon.overall+' <small>/ 100 · '+lon.tier+'</small>':lon.tier)+'</strong>'+
+  '<p class="fine lon-tip" data-lon-tip>'+lon.summary+'</p></div>'+
+  '<svg class="lon-flower" width="104" height="104" viewBox="0 0 160 160" aria-hidden="true">'+petals+
+  '<circle cx="80" cy="80" r="18" fill="var(--card)" stroke="rgba(255,255,255,.15)" stroke-width="1"/>'+
+  '<text x="80" y="85" text-anchor="middle" class="lon-num">'+(lon.overall!==null?lon.overall:'—')+'</text></svg></div>'+
+  '<div class="ah-mid lon-grid">'+chips+'</div></section>';
+}
 function progress(){
  const end=dateKey(offset(dateFrom(today),1)), start=dateKey(offset(dateFrom(today),1-progressDays));
  const assisted=progressLift==='pullUp';
@@ -3023,6 +3150,7 @@ function progress(){
  return head('Progress',segments('progress'))+
   '<div class="progress-filters"><label for="progress-days">Time range</label><select id="progress-days"><option value="28" '+(progressDays===28?'selected':'')+'>4 weeks</option><option value="84" '+(progressDays===84?'selected':'')+'>12 weeks</option></select>'+
   '<button type="button" class="button small" data-open-recap>Monthly recap</button><button type="button" class="button small" data-open-photos>Progress photos</button></div>'+
+  longevityCard()+
   (hasGoal?targetSummary()+trends()+muscleCard()+heatmap()+milestonesCard():trends()+muscleCard()+heatmap()+milestonesCard()+targetSummary())+
   '<section class="card" aria-labelledby="measurement-title"><div class="card-head"><h2 id="measurement-title">Body measurements</h2><div class="head-right">'+trendPill(readings(bodyMetric,progressDays),'cm')+'<button type="button" class="card-link" data-focus-checkin="chest">Log measurements</button></div></div>'+
   (Object.keys(measurements).some(key=>readings(key,progressDays).length)
@@ -3232,7 +3360,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='43';
+const appVersion='44';
 function storageBytes(){
  try{
   const data=backupData().data;
@@ -3535,7 +3663,10 @@ function settings(){
  '<p class="fine">Choose week 2 only if week 1 felt easy: clean form, 3–4 reps left, soreness gone within 48 hours and normal blood pressure.</p><p id="three-sets-status" class="fine" role="status"></p></section></div>'+
  '<div class="settings-group"><p class="ios-section-title">Display</p><section class="panel"><h2>Appearance</h2><div class="segmented theme-picker" role="radiogroup" aria-label="Appearance">'+Object.entries(themes).map(([key,label])=>
   '<button type="button" role="radio" data-theme-choice="'+key+'" aria-checked="'+(theme===key)+'">'+label+'</button>').join('')+'</div>'+
- '<p id="theme-status" class="fine" role="status"></p></section><p class="ios-footer">Dark OLED uses true black, which saves battery on iPhone OLED screens. System follows your iPhone’s Light or Dark setting.</p></div>'+
+ '<p id="theme-status" class="fine" role="status"></p>'+
+ '<h3 class="glass-subhead">Liquid Glass</h3><div class="segmented theme-picker" role="radiogroup" aria-label="Liquid Glass">'+Object.entries(glassModes).map(([key,label])=>
+  '<button type="button" role="radio" data-glass-choice="'+key+'" aria-checked="'+(glassMode===key)+'">'+label+'</button>').join('')+'</div>'+
+ '<p id="glass-status" class="fine" role="status"></p></section><p class="ios-footer">Dark OLED uses true black to save iPhone battery. Liquid Glass adjusts translucency from Clear to Tinted for legibility.</p></div>'+
  '<div class="settings-group"><p class="ios-section-title">Gym equipment</p><section class="panel"><div class="ios-head"><span class="ios-icon tone-activity">'+svg('gym')+'</span><h2>Weights and steps</h2></div>'+
  '<div class="inline-select"><label for="unit-select">Weight units</label><select id="unit-select">'+[['kg','Kilograms (kg)'],['lb','Pounds (lb)']].map(([unit,name])=>'<option value="'+unit+'"'+(unit===loadUnit?' selected':'')+'>'+name+'</option>').join('')+'</select></div>'+
  '<p class="fine">Applies to gym loads and body weight. Switching converts displays automatically without changing your saved records.</p><p id="unit-status" class="fine" role="status"></p>'+
@@ -4195,6 +4326,21 @@ sheet.addEventListener('touchend',()=>{
  else sheet.style.transform='';
 },{passive:true});
 focusDialog.addEventListener('cancel',event=>{event.preventDefault();closeFocus()});
+let focusSwipe=null;
+focusDialog.addEventListener('touchstart',e=>{
+ if(!focusSession||focusSession.summary||e.touches.length!==1)return;
+ if(e.target.closest('input,button,canvas,details,select,textarea'))return;
+ focusSwipe=[e.touches[0].clientX,e.touches[0].clientY];
+},{passive:true});
+focusDialog.addEventListener('touchend',e=>{
+ if(!focusSwipe||!focusSession||focusSession.summary)return;
+ const [x,y]=focusSwipe, dx=e.changedTouches[0].clientX-x, dy=e.changedTouches[0].clientY-y;
+ focusSwipe=null;
+ if(Math.abs(dx)>72&&Math.abs(dx)>Math.abs(dy)*1.5){
+  const dir=dx<0?1:-1, next=focusSession.index+dir;
+  if(next>=0&&next<focusSession.keys.length){focusSession.index=next;focusSession.flash='';renderFocus();soundCue('tap')}
+ }
+},{passive:true});
 function focusCheckin(field){
  const input=main.querySelector('#checkin [name="'+field+'"]');
  if(!input)return;
@@ -4697,6 +4843,13 @@ document.addEventListener('click',e=>{
  }
  if(ds.focusStart&&validDate(ds.focusStart)){openFocus(ds.focusStart);return}
  if('focusClose'in ds){closeFocus();return}
+ if('focusQueue'in ds&&focusSession){openSheet(focusQueueSheet(),button);return}
+ if(ds.focusJump!==undefined&&focusSession){
+  focusSession.index=Math.max(0,Math.min(focusSession.keys.length-1,Number(ds.focusJump)||0));
+  focusSession.summary=false;focusSession.flash='';
+  closeSheet();renderFocus();soundCue('tap');
+  return;
+ }
  if(ds.focusStep&&focusSession){
   const next=focusSession.index+Number(ds.focusStep);
   if(next>=focusSession.keys.length)focusSession.summary=true;
@@ -4963,6 +5116,13 @@ document.addEventListener('click',e=>{
   openSheet(domainDetailSheet(ds.domainSheet),button);
   return;
  }
+ if(ds.longevityPillar){
+  const tip=button.closest('.ah-longevity')?.querySelector('[data-lon-tip]');
+  if(tip)tip.textContent=ds.longevityPillar;
+  button.closest('.lon-grid')?.querySelectorAll('.lon-chip').forEach(c=>c.classList.toggle('is-picked',c===button));
+  soundCue('tap');
+  return;
+ }
  if(ds.sheetCheckin){
   closeSheet();
   focusCheckin(ds.sheetCheckin);
@@ -5108,6 +5268,14 @@ document.addEventListener('click',e=>{
   if(!save('ff-theme',ds.themeChoice)){const status=document.querySelector('#theme-status');if(status)status.textContent='Your browser could not save the appearance.';return}
   theme=ds.themeChoice;applyTheme();
   render(false,'[data-theme-choice="'+theme+'"]');
+  return;
+ }
+ if(ds.glassChoice&&Object.hasOwn(glassModes,ds.glassChoice)){
+  if(!save('ff-glass',ds.glassChoice)){const status=document.querySelector('#glass-status');if(status)status.textContent='Your browser could not save Liquid Glass preference.';return}
+  glassMode=ds.glassChoice;applyTheme();
+  render(false,'[data-glass-choice="'+glassMode+'"]');
+  const st=document.querySelector('#glass-status');
+  if(st)st.textContent='Liquid Glass set to '+glassModes[glassMode]+'.';
   return;
  }
  if(ds.pullupType&&Object.hasOwn(pullUpTypes,ds.pullupType)&&validDate(ds.workoutDate)){

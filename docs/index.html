@@ -6,7 +6,7 @@
   <meta name="description" content="Vegetarian meal prep and strength training with Indian recipes, weekly menus, and an on-device tracker.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#000000">
-  <script>/* Appearance before first paint: Dark OLED unless Settings chose Light or System. */(function(){var t='dark';try{var s=localStorage.getItem('ff-theme');if(s)t=JSON.parse(s)}catch(e){}if(t==='system')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';if(t!=='light')t='dark';var d=document.documentElement;d.dataset.theme=t;document.querySelector('meta[name=color-scheme]').content=t;document.querySelector('meta[name=theme-color]').content=t==='light'?'#f2f2f7':'#000000'})()</script>
+  <script>/* Appearance & Liquid Glass before first paint: Dark OLED + Balanced unless Settings changed. */(function(){var t='dark',g='balanced';try{var s=localStorage.getItem('ff-theme');if(s)t=JSON.parse(s);var gs=localStorage.getItem('ff-glass');if(gs)g=JSON.parse(gs)}catch(e){}if(t==='system')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';if(t!=='light')t='dark';if(g!=='clear'&&g!=='tinted')g='balanced';var d=document.documentElement;d.dataset.theme=t;d.dataset.glass=g;document.querySelector('meta[name=color-scheme]').content=t;document.querySelector('meta[name=theme-color]').content=t==='light'?'#f2f2f7':'#000000'})()</script>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Pulse &amp; Plates">
@@ -15,12 +15,12 @@
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=43">
-  <script defer src="data.js?v=43"></script>
-  <script defer src="training.js?v=43"></script>
-  <script defer src="figure.js?v=43"></script>
-  <script type="module" src="athlete3d.js?v=43"></script>
-  <script defer src="app.js?v=43"></script>
+  <link rel="stylesheet" href="styles.css?v=44">
+  <script defer src="data.js?v=44"></script>
+  <script defer src="training.js?v=44"></script>
+  <script defer src="figure.js?v=44"></script>
+  <script type="module" src="athlete3d.js?v=44"></script>
+  <script defer src="app.js?v=44"></script>
 </head>
 <body>
   <header id="topbar" class="topbar" aria-hidden="true"><div class="topbar-inner"><span id="topbar-title" class="topbar-title"></span></div></header>

@@ -1471,7 +1471,36 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeFilter:'all'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v43<\/strong>/);
+assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v44<\/strong>/);
+
+// v44: iOS 27.3 0-10 Readiness score, 6-Petal Longevity Flower, Gym Strength Focus HUD & Liquid Glass mode.
+{
+ const v44=setup('#today');
+ v44.run("today='2026-12-15';checkins={'2026-12-15':{weight:72.5,systolic:118,diastolic:76,sleep:8.0},'2026-12-14':{weight:72.8,sleep:7.5}};healthLog={'2026-12-15':{steps:9800,restingHR:60}};log={'2026-12-15':{scheduleVersion:2,0:'done',1:'done',3:'done',4:'done'}};render(false)");
+ const r=JSON.parse(v44.run('JSON.stringify(readiness("2026-12-15"))'));
+ assert.ok(Number.isInteger(r.score)&&r.score>=8&&r.score<=10,JSON.stringify(r));
+ assert.equal(r.label,'Go for it');
+ assert.match(v44.node('#main').innerHTML,/class="readiness-score"[\s\S]*\/10/);
+ assert.match(v44.node('#main').innerHTML,/tile-grid" data-browse-grid/);
+ const lon=JSON.parse(v44.run('JSON.stringify(longevityData())'));
+ assert.equal(lon.pillars.length,6);
+ assert.ok(lon.overall>=70&&lon.overall<=100,JSON.stringify(lon));
+ assert.match(v44.run('longevityCard()'),/Longevity · 28-Day Vitality[\s\S]*lon-flower[\s\S]*data-longevity-pillar/);
+ // Liquid Glass mode toggle
+ assert.equal(v44.run("parseRecord('ff-glass','\"clear\"')"),'clear');
+ assert.equal(v44.run("parseRecord('ff-glass','\"opaque\"')"),undefined);
+ v44.run("location.hash='#settings';render(false)");
+ v44.click({glassChoice:'clear'});
+ assert.equal(storage.get('ff-glass'),'"clear"');
+ assert.equal(v44.run('document.documentElement.dataset.glass'),'clear');
+ v44.click({glassChoice:'balanced'});
+ // Focus Mode Gym Strength HUD + Queue sheet (Monday 2026-12-14 is a lifting day)
+ v44.run("openFocus('2026-12-14')");
+ assert.match(v44.node('#focus').innerHTML,/gs-hud[\s\S]*gs-hero[\s\S]*gs-scrubber[\s\S]*stepper gs-pill[\s\S]*gs-stopwatch/);
+ assert.match(v44.run('focusQueueSheet()'),/Workout queue &amp; options[\s\S]*data-focus-jump="0"/);
+ v44.run("closeFocus();checkins={};healthLog={};log={}");
+ storage.delete('ff-glass');
+}
 assert.doesNotMatch(st.node('#main').innerHTML,/Wikimedia Commons/);
 // v43: Clinical priority (BP in Vitals + Hero recovery), Domain Detail sheets, View Transitions & minimalist tabs.
 {

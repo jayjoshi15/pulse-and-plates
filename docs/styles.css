@@ -1450,3 +1450,116 @@ dialog.focus[data-rest-phase=done]{box-shadow:inset 0 0 0 3px rgba(168,255,4,.85
 #checkin > summary small{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
 #checkin > summary::after{flex:none}
 .ah-disclaimer{margin:18px 4px 6px;font-size:.76rem;line-height:1.45;color:var(--muted);opacity:.78}
+
+/* ==========================================================================
+   iOS 27.3 Design System: Gym Strength Focus, 0-10 Readiness, Longevity Flower,
+   Compact Browse Grid & Liquid Glass Transparency Modes (v44)
+   ========================================================================== */
+
+/* 1. iOS 27.3 Fitness+ Gym Strength Focus Mode */
+.focus-body{min-height:0}
+.focus-head.gs-hud{justify-content:space-between;gap:10px;margin:0 auto 4px;padding:2px 0}
+.gs-close,.gs-queue-btn,.gs-inline-q{width:38px;height:38px;min-width:38px;min-height:38px;padding:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;box-shadow:inset 0 .5px 0 rgba(255,255,255,.18);display:grid;place-items:center}
+.gs-hud-mid{display:inline-flex;align-items:baseline;gap:5px;font-family:var(--rounded);font-variant-numeric:tabular-nums;color:#fff}
+.gs-hud-mid strong{font-size:1.25rem;font-weight:800;letter-spacing:-.02em;line-height:1}
+.gs-hud-mid span{font-size:.66rem;font-weight:800;letter-spacing:.05em;color:#b8ff1a}
+.gs-hud-mid span:last-child{color:#ff4568}
+.gs-hud-mid i{font-style:normal;opacity:.35;margin:0 2px}
+.gs-hud-right{display:inline-flex;align-items:center;gap:8px}
+.gs-hud-right .ah-mini-rings{width:30px;height:30px}
+.gs-body{padding:0 2px 8px}
+.focus-stage.gs-hero{position:relative;margin:4px -16px 10px;border-radius:0;background:#000;overflow:hidden}
+@media (min-width:660px){.focus-stage.gs-hero{margin:4px 0 10px;border-radius:22px}}
+.focus-stage.gs-hero::after{content:"";position:absolute;inset:auto 0 0;height:46px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.92));pointer-events:none;z-index:1}
+.gs-hero .focus-figure{max-height:192px;border-radius:0}
+.gs-hero canvas{height:192px}
+.focus-play-chip.gs-play-btn{right:14px;bottom:10px;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(28,28,34,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.26),0 4px 14px rgba(0,0,0,.45)}
+.focus-play-chip.gs-play-btn .nav-icon,.focus-play-chip.gs-play-btn svg{width:18px;height:18px}
+.focus-play-chip.gs-play-btn[aria-pressed=true]{background:#b8ff1a;color:#050800}
+.gs-scrubber{margin:0 0 12px}
+.gs-track{height:7px;border-radius:999px;background:rgba(255,255,255,.16);overflow:visible;position:relative}
+.gs-track i{position:relative;display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#9ef01a,#d8ff4d);transition:width .35s var(--ease)}
+.gs-track b{position:absolute;right:-3px;top:50%;width:11px;height:11px;margin-top:-5.5px;border-radius:50%;background:#fff;box-shadow:0 0 10px rgba(216,255,77,.85)}
+.gs-title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 12px}
+.gs-kicker{margin:0 0 2px;font-size:.75rem;font-weight:650;color:var(--muted);letter-spacing:.01em}
+.gs-title-row .focus-title{margin:0;font-size:clamp(1.45rem,5.5vw,1.85rem);line-height:1.12}
+.gs-eq{margin:3px 0 0;font-size:.88rem;font-weight:650;color:#b8ff1a}
+.focus-form.gs-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch}
+.stepper.gs-pill{display:flex;flex-direction:column;justify-content:center;gap:1px;padding:7px 8px 6px;border-radius:26px;background:linear-gradient(180deg,rgba(164,240,20,.2),rgba(128,196,12,.14));box-shadow:inset 0 0 0 1px rgba(190,255,60,.24)}
+.stepper.gs-pill .stepper-label{font-size:.64rem;font-weight:800;letter-spacing:.08em;color:rgba(218,255,84,.88);margin-bottom:2px}
+.stepper.gs-pill .stepper-row{gap:2px;justify-content:space-between}
+.stepper.gs-pill .stepper-row button{width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.3);color:#dcff66;font-size:1.3rem;font-weight:600}
+.stepper.gs-pill .stepper-row input{min-height:34px;padding:0;border:0;border-radius:10px;background:transparent;color:#e6ff7a;font-size:1.42rem;font-weight:800;line-height:1.1}
+.stepper.gs-pill .stepper-row input:focus,.stepper.gs-pill .stepper-row input:focus-visible{outline:none;box-shadow:inset 0 0 0 1.5px rgba(218,255,84,.58)}
+.gs-form .plate-bar,.gs-form .effort-pick{grid-column:1/-1}
+.gs-more-fold{grid-column:1/-1;border-radius:16px;background:rgba(255,255,255,.06);border:.5px solid rgba(255,255,255,.08);padding:0}
+.gs-more-fold > summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:40px;padding:8px 13px;font-size:.82rem;font-weight:650;color:var(--muted);cursor:pointer}
+.gs-more-fold > summary::-webkit-details-marker{display:none}
+.gs-more-fold > summary::after{content:"›";font-size:1.1rem;transform:rotate(90deg);opacity:.6;transition:transform .2s var(--ease)}
+.gs-more-fold[open] > summary::after{transform:rotate(-90deg)}
+.gs-more-body{padding:0 12px 12px;display:grid;gap:8px}
+.gs-next-row{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 2px 2px;font-size:.84rem;color:var(--muted)}
+.gs-next-row strong{color:#fff;font-weight:650}
+.gs-dots{display:inline-flex;align-items:center;gap:5px;flex:none}
+.gs-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.22)}
+.gs-dots i.done{background:#9ef01a}
+.gs-dots i.on{width:14px;border-radius:999px;background:#fff}
+.save-circle.gs-save-pill{grid-column:1/-1;justify-self:stretch;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin-top:2px;padding:0 20px;border-radius:999px;background:#b8ff1a;color:#050800;font-size:1rem;font-weight:800;letter-spacing:-.01em;box-shadow:0 4px 20px rgba(168,255,4,.28);transition:transform .14s var(--spring),filter .15s}
+.save-circle.gs-save-pill:active{transform:scale(.98)}
+.save-circle.gs-save-pill .nav-icon{width:20px;height:20px;background:transparent;box-shadow:none;color:#050800}
+.save-circle.gs-save-pill .nav-icon svg{width:19px;height:19px;stroke-width:3}
+#focus .focus-foot{flex:none;align-items:center;justify-content:space-between;gap:12px;max-width:360px;margin:8px auto 0;padding:6px;border-radius:999px;background:rgba(28,28,32,.92);border:.5px solid rgba(255,255,255,.14);box-shadow:inset 0 .5px 0 rgba(255,255,255,.12),0 8px 28px rgba(0,0,0,.55)}
+.gs-dock-btn{flex:none;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:1.5rem;font-weight:500;line-height:1;display:grid;place-items:center;transition:transform .14s var(--spring)}
+.gs-dock-btn:active{transform:scale(.94)}
+.gs-dock-btn:disabled{opacity:.3;pointer-events:none}
+.gs-dock-next{background:rgba(168,255,4,.2);color:#c8ff3d;font-size:1.35rem;font-weight:700;box-shadow:inset 0 0 0 1px rgba(168,255,4,.28)}
+.gs-stopwatch{font-family:var(--rounded);font-size:1.62rem;font-weight:800;letter-spacing:.01em;color:#e2ff32;font-variant-numeric:tabular-nums;text-shadow:0 0 18px rgba(226,255,50,.22)}
+.gs-queue-list{display:grid;gap:8px;margin-top:12px}
+
+/* 2. iOS 27.3 0-10 Readiness Score Badge */
+.readiness{align-items:center;gap:12px;padding:11px 14px;border-radius:22px}
+.readiness-score{flex:none;width:46px;height:46px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--fill-2);font-family:var(--rounded);line-height:1;font-variant-numeric:tabular-nums}
+.readiness-score strong{font-size:1.2rem;font-weight:800}
+.readiness-score small{font-size:.62rem;font-weight:700;opacity:.72}
+.readiness-push .readiness-score{background:var(--good-soft);color:var(--good);box-shadow:inset 0 0 0 1.5px rgba(50,215,75,.35)}
+.readiness-steady .readiness-score{background:var(--warn-soft);color:var(--warn);box-shadow:inset 0 0 0 1.5px rgba(255,214,10,.35)}
+.readiness-recover .readiness-score{background:var(--bad-soft);color:var(--bad);box-shadow:inset 0 0 0 1.5px rgba(255,69,58,.35)}
+.readiness-body{flex:1;min-width:0;display:grid;gap:3px}
+.readiness-body .readiness-label{justify-self:start;padding:2px 9px;font-size:.78rem}
+
+/* 3. Compact Apple Health Browse Grid */
+.tile-grid[data-browse-grid]{gap:10px;margin:10px 0 14px}
+.tile-grid[data-browse-grid] .tile{min-height:66px;padding:10px 13px;border-radius:18px;gap:3px}
+.tile-grid[data-browse-grid] .tile strong{font-size:1.05rem}
+.tile-grid[data-browse-grid] .tile small{font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 4. iOS 27.3 6-Petal Longevity Flower Card */
+.ah-longevity{margin-bottom:14px}
+.ah-longevity::before{background:radial-gradient(circle at 82% 30%,#6e6cf7,transparent 52%),radial-gradient(circle at 25% 20%,#ff375f,transparent 55%);opacity:.24}
+:root[data-theme=light] .ah-longevity::before{opacity:.11}
+.lon-flower{flex:none;filter:drop-shadow(0 4px 16px rgba(110,108,247,.26))}
+.lon-num{fill:var(--ink);font-family:var(--rounded);font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+.lon-tip{margin:4px 0 0;line-height:1.38}
+.lon-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-bottom:0}
+@media (min-width:720px){.lon-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.lon-chip{display:flex;align-items:center;gap:6px;min-height:38px;padding:6px 9px;border:0;border-radius:12px;background:var(--fill-2);color:var(--ink);font-size:.76rem;font-weight:650;cursor:pointer;transition:transform .14s var(--spring),background .15s,box-shadow .15s}
+.lon-chip:active{transform:scale(.96)}
+.lon-chip i{width:8px;height:8px;border-radius:50%;flex:none;background:var(--pc);box-shadow:0 0 8px var(--pc)}
+.lon-chip span{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lon-chip strong{font-family:var(--rounded);font-weight:800;font-variant-numeric:tabular-nums}
+.lon-chip.is-picked{background:var(--fill);box-shadow:inset 0 0 0 1.5px var(--pc)}
+
+/* 5. iOS 27.3 Liquid Glass Transparency Modes (Clear | Balanced | Tinted) */
+.glass-subhead{margin:14px 0 8px;font-size:.9rem;font-weight:650;color:var(--muted)}
+:root[data-glass=clear]{--glass:rgba(24,24,28,.46);--glass-line:rgba(255,255,255,.26)}
+:root[data-glass=clear] .ah-card,:root[data-glass=clear] .card{background:rgba(24,24,27,.64);-webkit-backdrop-filter:blur(22px) saturate(185%);backdrop-filter:blur(22px) saturate(185%)}
+:root[data-glass=clear][data-theme=light]{--glass:rgba(255,255,255,.62);--glass-line:rgba(0,0,0,.1)}
+:root[data-glass=clear][data-theme=light] .ah-card,:root[data-glass=clear][data-theme=light] .card{background:rgba(255,255,255,.76)}
+:root[data-glass=tinted]{--glass:rgba(26,26,30,.94);--glass-line:rgba(255,255,255,.16)}
+:root[data-glass=tinted] .ah-card,:root[data-glass=tinted] .card{background:#18181b}
+:root[data-glass=tinted][data-theme=light]{--glass:rgba(255,255,255,.97);--glass-line:rgba(0,0,0,.12)}
+:root[data-glass=tinted][data-theme=light] .ah-card,:root[data-glass=tinted][data-theme=light] .card{background:#fff}
+
+/* 6. Reminders-style Spring Check-off Micro-Interaction */
+@keyframes check-pop{0%{transform:scale(.82)}55%{transform:scale(1.16)}100%{transform:scale(1)}}
+.task.is-done .check,.batch-list input:checked,.groceries input:checked{animation:check-pop .28s var(--spring)}
