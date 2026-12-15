@@ -28,17 +28,17 @@
  color-scheme:light;
  --bg:#f2f2f7;--card:#fff;--raised:#f2f2f7;--raised-2:#e5e5ea;--seg-on:#fff;
  --fill:rgba(120,120,128,.16);--fill-2:rgba(120,120,128,.09);
- --ink:#000;--muted:rgba(60,60,67,.64);--tertiary:rgba(60,60,67,.36);--sep:rgba(60,60,67,.2);
- --accent:#1b7a34;--accent-ink:#fff;--accent-soft:rgba(52,199,89,.15);
- --good:#248a3d;--good-soft:rgba(52,199,89,.15);--warn:#9a5b00;--warn-soft:rgba(255,159,10,.16);--bad:#d70015;--bad-soft:rgba(255,59,48,.12);
+ --ink:#000;--muted:#56565b;--tertiary:rgba(60,60,67,.36);--sep:rgba(60,60,67,.2);
+ --accent:#146c2e;--accent-ink:#fff;--accent-soft:rgba(52,199,89,.15);
+ --good:#1b7a34;--good-soft:rgba(52,199,89,.15);--warn:#9a5b00;--warn-soft:rgba(255,159,10,.16);--bad:#d70015;--bad-soft:rgba(255,59,48,.12);
  --coral:#ff3b30;--coral-text:#d70015;--coral-ink:#fff;--status-ink:#fff;
  --ring-calories:#fa114f;--ring-workout:#28cd41;--ring-protein:#00a2b8;
- --ring-calories-text:#d3003f;--ring-workout-text:#1b7a34;--ring-protein-text:#007a87;
- --tone-body:#8944ab;--tone-heart:#d30f45;--tone-calories:#c93400;--tone-nutrition:#248a3d;--tone-activity:#d9480f;--tone-sleep:#5856d6;--tone-sleep-text:#4b48c8;
+ --ring-calories-text:#d3003f;--ring-workout-text:#146c2e;--ring-protein-text:#007a87;
+ --tone-body:#8944ab;--tone-heart:#d30f45;--tone-calories:#c93400;--tone-nutrition:#1b7a34;--tone-activity:#c23d00;--tone-sleep:#5856d6;--tone-sleep-text:#4b48c8;
  --series-a:#8944ab;--series-b:#007aff;--series-trend:#8944ab;--avg:#c93400;--bars:#fa114f;--bars-move:#28cd41;
  --gym-card:#fff;--gym-line:rgba(60,60,67,.12);
  --glass:linear-gradient(180deg,rgba(255,255,255,.86),rgba(244,244,248,.78));--glass-solid:rgba(249,249,251,.95);--glass-line:rgba(0,0,0,.08);--glass-rim:inset 0 .5px 0 rgba(255,255,255,.98),inset 0 0 0 .5px rgba(0,0,0,.08);--glass-shadow:0 10px 36px rgba(0,0,0,.14);
- --panel-glass:linear-gradient(180deg,rgba(255,255,255,.8),rgba(246,246,250,.88));--panel-solid:rgba(255,255,255,.95);--panel-ink:#000;--panel-muted:rgba(28,28,30,.82);--panel-accent:#1b7a34;--panel-button:rgba(0,0,0,.08);
+ --panel-glass:linear-gradient(180deg,rgba(255,255,255,.8),rgba(246,246,250,.88));--panel-solid:rgba(255,255,255,.95);--panel-ink:#000;--panel-muted:rgba(28,28,30,.82);--panel-accent:#146c2e;--panel-button:rgba(0,0,0,.08);
  --shadow:0 1px 2px rgba(0,0,0,.04),0 4px 18px rgba(0,0,0,.045);
 }
 @media (prefers-contrast:more){:root{--muted:#d1d1d6;--sep:rgba(255,255,255,.36);--panel-glass:rgba(10,10,12,.92)}}
