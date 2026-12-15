@@ -1471,8 +1471,23 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeFilter:'all'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v41<\/strong>/);
+assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v42<\/strong>/);
 assert.doesNotMatch(st.node('#main').innerHTML,/Wikimedia Commons/);
+// v42: Apple Health iOS 26.4 Liquid Glass pills, clinical yellow alert card, 3-zone Fitness/Heart/Sleep/Vitals cards & Vitals typical band.
+{
+ const ah=setup('#today');
+ ah.run("today='2026-12-15';checkins={'2026-12-15':{weight:72.5,systolic:146,diastolic:94,sleep:5.2,minutes:35}};healthLog={'2026-12-15':{steps:9200,restingHR:62}};render(false)");
+ const h=ah.node('#main').innerHTML;
+ assert.match(h,/class="ah-pill-rail"/);
+ assert.match(h,/HIGH BLOOD PRESSURE NOTICE/);
+ assert.match(h,/id="ah-sleep"[\s\S]*ah-sleep-ring[\s\S]*ah-sleep-bars/);
+ assert.match(h,/id="ah-vitals"[\s\S]*ah-vitals-band[\s\S]*ah-v-typical/);
+ assert.match(h,/id="ah-heart"[\s\S]*ah-heart-art/);
+ assert.match(h,/ah-disclaimer/);
+ ah.click({dismissAlert:'bp:2026-12-15'});
+ assert.doesNotMatch(ah.node('#main').innerHTML,/HIGH BLOOD PRESSURE NOTICE/);
+ ah.run("dismissedAlert='';checkins={};healthLog={}");
+}
 // v41: 2–3 day bulk cooking prep (any start day, scaled dish cards, time saved, 1-tap bulk repeat, bulk grocery window).
 {
  const bk=setup('#prep');

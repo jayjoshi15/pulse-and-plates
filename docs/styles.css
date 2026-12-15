@@ -968,11 +968,13 @@ main[data-enter=true]>:nth-child(n+6){animation-delay:.1s}
  .topbar-title{font-size:1.0625rem;font-weight:650;letter-spacing:-.012em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  main{margin:0;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(112px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
  h1{font-size:2.125rem}
- .tabbar{position:fixed;z-index:20;left:50%;bottom:max(12px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;width:min(calc(100% - 32px),420px);padding:5px;border-radius:999px;transform:translateX(-50%);
-  background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);box-shadow:var(--glass-rim),var(--glass-shadow)}
- .tabbar a{display:grid;justify-items:center;gap:2px;min-width:0;padding:7px 0 6px;border-radius:999px;color:var(--muted);text-decoration:none;font-size:.68rem;font-weight:650;transition:background-color .22s var(--ease),color .22s var(--ease),transform .15s var(--ease)}
- .tabbar a[aria-current]{background:var(--fill);color:var(--accent);box-shadow:inset 0 .5px 0 rgba(255,255,255,.16)}
- :root[data-theme=light] .tabbar a[aria-current]{background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.1),0 0 0 .5px rgba(0,0,0,.04)}
+ .tabbar{position:fixed;z-index:26;left:50%;bottom:max(12px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;width:min(calc(100% - 36px),370px);padding:5px;border-radius:999px;transform:translateX(-50%);
+  background:rgba(28,28,32,.72);-webkit-backdrop-filter:blur(28px) saturate(210%);backdrop-filter:blur(28px) saturate(210%);border:.5px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 14px 36px rgba(0,0,0,.58)}
+ :root[data-theme=light] .tabbar{background:rgba(255,255,255,.78);border-color:rgba(0,0,0,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 10px 30px rgba(0,0,0,.12)}
+ .tabbar a{display:grid;justify-items:center;gap:2px;min-width:0;padding:7px 0 6px;border-radius:999px;color:rgba(255,255,255,.68);text-decoration:none;font-size:.66rem;font-weight:650;transition:background-color .22s var(--ease),color .22s var(--ease),transform .15s var(--ease)}
+ :root[data-theme=light] .tabbar a{color:rgba(0,0,0,.58)}
+ .tabbar a[aria-current]{background:rgba(255,255,255,.14);color:#4da3ff;box-shadow:inset 0 .5px 0 rgba(255,255,255,.22),0 2px 10px rgba(0,0,0,.22)}
+ :root[data-theme=light] .tabbar a[aria-current]{background:rgba(0,0,0,.07);color:#007aff;box-shadow:inset 0 .5px 0 rgba(255,255,255,.7)}
  .tabbar .nav-icon,.tabbar .nav-icon svg{width:23px;height:23px}
  .rest-timer{left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 76px)}
  .rest-timer>div{flex:1;min-width:0}
@@ -1295,3 +1297,126 @@ dialog.focus[data-rest-phase=done]{box-shadow:inset 0 0 0 3px rgba(168,255,4,.85
 .photo-tile img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover}
 .photo-tile figcaption{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px 8px;font-size:.74rem;color:var(--muted)}
 .photo-tile .icon-button{width:28px;height:28px;min-height:28px}
+
+/* v42: Apple Health & Fitness iOS 26.4 Liquid Glass & 3-Zone Insight Cards */
+.ah-pill-rail{position:sticky;top:0;z-index:22;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:max(6px,env(safe-area-inset-top)) 2px 12px;margin:0 0 10px;background:linear-gradient(180deg,rgba(0,0,0,.92) 0%,rgba(0,0,0,.55) 74%,transparent 100%);-webkit-overflow-scrolling:touch}
+:root[data-theme=light] .ah-pill-rail{background:linear-gradient(180deg,rgba(242,242,247,.94) 0%,rgba(242,242,247,.58) 74%,transparent 100%)}
+.ah-pill-rail::-webkit-scrollbar{display:none}
+.ah-pill{flex:none;display:inline-flex;align-items:center;gap:9px;min-height:52px;padding:7px 14px 7px 10px;border-radius:18px;border:.5px solid rgba(255,255,255,.16);background:rgba(30,30,34,.74);color:var(--ink);-webkit-backdrop-filter:blur(26px) saturate(210%);backdrop-filter:blur(26px) saturate(210%);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 10px 26px rgba(0,0,0,.44);cursor:pointer;text-align:left;transition:transform .16s var(--ease),background-color .16s}
+.ah-pill:active{transform:scale(.96)}
+.ah-pill-home{padding:7px 12px;justify-content:center;min-width:52px}
+.ah-home-heart{display:grid;justify-items:center;gap:2.5px}
+.ah-home-heart i{display:block;width:20px;height:2px;border-radius:99px;background:rgba(255,255,255,.32)}
+.ah-home-heart i:last-child{width:13px;opacity:.65}
+.ah-pill span{display:grid;gap:1px;line-height:1.15}
+.ah-pill small{font-size:.74rem;font-weight:600;color:var(--muted)}
+.ah-pill strong{font-size:.86rem;font-weight:750;color:var(--ink);letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ah-pill-icon{display:grid;place-items:center;width:30px;height:30px}
+.ah-mini-rings circle{fill:none;stroke-linecap:round}
+.ah-sleep-ring .ah-ring-num{fill:var(--ink);font-family:var(--rounded);font-weight:800;font-size:24px;font-variant-numeric:tabular-nums}
+.ah-sleep-ring.mini .ah-ring-num{font-size:10.5px}
+:root[data-theme=light] .ah-pill{background:rgba(255,255,255,.8);border-color:rgba(0,0,0,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 8px 22px rgba(0,0,0,.08)}
+:root[data-theme=light] .ah-home-heart i{background:rgba(0,0,0,.22)}
+
+/* Apple Clinical Yellow Alert Banner */
+.ah-alert-card{position:relative;margin:0 0 22px;border-radius:22px;overflow:visible;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+.ah-alert-card::after{content:"";position:absolute;left:14px;right:14px;bottom:-7px;height:14px;border-radius:0 0 18px 18px;background:rgba(28,28,30,.72);border:.5px solid rgba(255,255,255,.07);z-index:-1}
+.ah-alert-head{display:flex;align-items:center;gap:7px;padding:10px 12px 10px 14px;border-radius:22px 22px 0 0;background:#f4dc2a;color:#111;font-size:.74rem;font-weight:800;letter-spacing:.03em}
+.ah-alert-head strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ah-alert-head span{font-weight:650;opacity:.75;letter-spacing:0}
+.ah-alert-badge{display:inline-grid;place-items:center;font-size:.7rem}
+.ah-alert-close{width:24px;height:24px;min-height:24px;padding:0;border:0;border-radius:999px;background:rgba(0,0,0,.15);color:#111;font-size:.95rem;font-weight:800;line-height:1;cursor:pointer;display:grid;place-items:center}
+.ah-alert-body{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:0 0 22px 22px;background:#1c1c1e;color:#fff;border:.5px solid rgba(255,255,255,.08);border-top:0}
+.ah-alert-body p{margin:0;font-size:.95rem;font-weight:600;line-height:1.38}
+:root[data-theme=light] .ah-alert-body{background:#fff;color:#111;border-color:rgba(0,0,0,.08)}
+:root[data-theme=light] .ah-alert-card::after{background:rgba(0,0,0,.07)}
+
+/* Editorial Hero Headline */
+.ah-editorial{align-items:flex-end;margin:6px 0 18px}
+.ah-editorial h1{font-size:clamp(1.9rem,6vw,2.45rem);letter-spacing:-.035em;line-height:1.06;margin:4px 0 6px}
+.ah-editorial .ah-lead{font-size:1.04rem;line-height:1.38;color:rgba(255,255,255,.72);max-width:44ch;margin:0 0 4px}
+:root[data-theme=light] .ah-editorial .ah-lead{color:rgba(0,0,0,.68)}
+.ah-editorial .today-sub{font-size:.86rem;line-height:1.35;color:var(--muted);max-width:44ch;margin:0}
+.ah-more-btn{flex:none;width:30px;height:30px;min-height:30px;padding:0;border-radius:999px;border:.5px solid rgba(255,255,255,.12);background:rgba(255,255,255,.1);color:var(--muted);font-size:.72rem;letter-spacing:1.5px;display:grid;place-items:center;cursor:pointer}
+:root[data-theme=light] .ah-more-btn{background:rgba(0,0,0,.06);border-color:rgba(0,0,0,.06)}
+
+/* 3-Zone Apple Health Domain Insight Cards + Ambient Aura */
+.ah-insights-grid{display:grid;gap:14px;margin:14px 0}
+@media (min-width:900px){.ah-insights-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}}
+.ah-card{position:relative;display:flex;flex-direction:column;gap:0;padding:18px 18px 16px;border-radius:26px;background:rgba(24,24,27,.88);border:.5px solid rgba(255,255,255,.1);box-shadow:inset 0 .5px 0 rgba(255,255,255,.1),0 10px 30px rgba(0,0,0,.35);overflow:hidden;isolation:isolate}
+.ah-card::before{content:"";position:absolute;inset:-40% -20% auto;height:210px;border-radius:50%;filter:blur(48px);opacity:.26;pointer-events:none;z-index:-1}
+.ah-fitness::before{background:radial-gradient(circle at 80% 35%,#ff2d55,transparent 70%)}
+.ah-heart::before{background:radial-gradient(circle at 80% 35%,#ff375f,transparent 70%)}
+.ah-sleep::before{background:radial-gradient(circle at 80% 35%,#5e5ce6,transparent 70%)}
+.ah-vitals::before{background:radial-gradient(circle at 50% 45%,#30b0ff,transparent 72%)}
+:root[data-theme=light] .ah-card{background:rgba(255,255,255,.94);border-color:rgba(0,0,0,.07);box-shadow:0 4px 20px rgba(0,0,0,.05)}
+:root[data-theme=light] .ah-card::before{opacity:.12}
+.rings-card.ah-card{display:flex;flex-direction:column;align-items:stretch;gap:0}
+.ah-top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:14px}
+.ah-top-compact{padding-bottom:10px}
+.ah-top-left{flex:1;min-width:0;display:grid;gap:4px}
+.ah-cat-link{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:transparent;color:var(--muted);font-size:.86rem;font-weight:650;text-decoration:none;cursor:pointer;justify-self:start}
+.ah-cat-link span{font-size:1rem;opacity:.6;line-height:1}
+.ah-hero-val{font-family:var(--rounded);font-size:1.52rem;font-weight:800;letter-spacing:-.025em;line-height:1.12;color:var(--ink);font-variant-numeric:tabular-nums}
+.ah-hero-val small{font-size:.9rem;font-weight:700;color:var(--muted)}
+.ah-heart-read{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.ah-when{font-size:.8rem;color:var(--muted);font-weight:550}
+.ah-meta-label{margin-top:6px;font-size:.78rem;font-weight:600;color:var(--muted)}
+.ah-sub-val{font-family:var(--rounded);font-size:1.05rem;font-weight:750;color:var(--ink);font-variant-numeric:tabular-nums}
+.rings-card.ah-card .ring-legend{gap:8px;margin-top:4px}
+.rings-card.ah-card .ring-legend li{display:flex;align-items:center;gap:9px}
+.rings-card.ah-card .ring-legend li > div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;min-width:0}
+.rings-card.ah-card .ring-legend span{font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.rings-card.ah-card .ring-legend strong{font-size:1.02rem;font-weight:800;letter-spacing:-.015em;color:var(--ink)}
+.ah-dot{flex:none;width:11px;height:11px;border-radius:999px}
+.ring-calories .ah-dot{background:#fa114f}
+.ring-workout .ah-dot{background:#9ef01a}
+.ring-protein .ah-dot{background:#32d3ff}
+.ah-mid{padding:14px 0;border-top:.5px solid rgba(255,255,255,.1)}
+:root[data-theme=light] .ah-mid{border-top-color:rgba(0,0,0,.08)}
+.ah-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ah-split > div{display:grid;gap:2px;min-width:0}
+.ah-split span{font-size:.78rem;font-weight:600;color:var(--muted)}
+.ah-split strong{font-family:var(--rounded);font-size:1.04rem;font-weight:750;color:var(--ink);font-variant-numeric:tabular-nums}
+.ah-split small{font-size:.76rem;color:var(--muted)}
+.ah-foot{margin:auto 0 0;padding-top:12px;border-top:.5px solid rgba(255,255,255,.1);font-size:.86rem;line-height:1.4;color:rgba(255,255,255,.82)}
+:root[data-theme=light] .ah-foot{border-top-color:rgba(0,0,0,.08);color:rgba(0,0,0,.76)}
+.ah-heart-art{flex:none;filter:drop-shadow(0 6px 18px rgba(255,45,85,.38))}
+
+/* Apple Sleep 7-Night Rounded Periwinkle Blocks */
+.ah-sleep-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:46px;padding:2px 0}
+.ah-sleep-col{height:100%;display:flex;align-items:flex-end}
+.ah-sleep-col i{display:block;width:100%;border-radius:7px;background:linear-gradient(180deg,#8b92ff,#6c74f6);box-shadow:0 2px 10px rgba(108,116,246,.32)}
+.ah-sleep-col i.empty{height:18%;background:rgba(255,255,255,.09);box-shadow:none}
+:root[data-theme=light] .ah-sleep-col i.empty{background:rgba(0,0,0,.07)}
+.ah-sleep-axis{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:.74rem;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* Apple Vitals Sapphire Typical Range Band + 5 Glowing Dots */
+.ah-vitals-mid{display:grid;gap:12px}
+.ah-vitals-band{position:relative;display:grid;grid-template-rows:8px 46px 8px;gap:5px}
+.ah-v-rail{border-radius:999px;background:rgba(255,255,255,.08)}
+.ah-v-typical{border-radius:11px;background:linear-gradient(180deg,rgba(62,124,196,.42),rgba(48,96,158,.32));border:.5px solid rgba(100,190,255,.22)}
+:root[data-theme=light] .ah-v-rail{background:rgba(0,0,0,.06)}
+:root[data-theme=light] .ah-v-typical{background:rgba(0,122,255,.16);border-color:rgba(0,122,255,.24)}
+.ah-v-dots{position:absolute;inset:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.ah-v-dot-col{position:relative;height:100%}
+.ah-v-dot{position:absolute;left:50%;width:15px;height:15px;margin-left:-7.5px;margin-top:-7.5px;border-radius:999px;border:3.5px solid #64d2ff;background:#0e1b2a;box-shadow:0 0 14px rgba(100,210,255,.85)}
+.ah-v-dot.is-high{border-color:#ff6b57;background:#2b0e0b;box-shadow:0 0 14px rgba(255,107,87,.9)}
+.ah-v-dot.is-low{border-color:#ffd60a;background:#292107;box-shadow:0 0 14px rgba(255,214,10,.85)}
+.ah-v-dot.is-empty{border-color:rgba(255,255,255,.26);background:var(--card);box-shadow:none}
+:root[data-theme=light] .ah-v-dot{background:#fff;border-color:#007aff;box-shadow:0 0 10px rgba(0,122,255,.4)}
+:root[data-theme=light] .ah-v-dot.is-empty{border-color:rgba(0,0,0,.18);box-shadow:none}
+.ah-v-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.ah-v-col{display:grid;justify-items:center;gap:2px;padding:4px 2px;border:0;border-radius:10px;background:transparent;color:var(--ink);cursor:pointer;min-width:0}
+.ah-v-col:hover{background:var(--fill-2)}
+.ah-v-ic{color:#5ac8fa;display:grid;place-items:center}
+.ah-v-ic .nav-icon,.ah-v-ic svg{width:15px;height:15px}
+.ah-v-col strong{font-family:var(--rounded);font-size:.88rem;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ah-v-col small{font-size:.69rem;color:var(--muted);font-weight:600}
+
+/* Apple Checklist Row & Disclaimer */
+#checkin > summary{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;white-space:nowrap}
+#checkin > summary::before{content:"✓";flex:none;width:28px;height:28px;border-radius:8px;background:linear-gradient(145deg,#ff4f7b,#ff2d55);color:#fff;font-size:.9rem;font-weight:900;display:grid;place-items:center;box-shadow:0 3px 10px rgba(255,45,85,.35)}
+#checkin > summary small{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+#checkin > summary::after{flex:none}
+.ah-disclaimer{margin:18px 4px 6px;font-size:.76rem;line-height:1.45;color:var(--muted);opacity:.78}

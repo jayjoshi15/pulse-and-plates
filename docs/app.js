@@ -2353,6 +2353,181 @@ function latestHealth(field){
  const key=Object.keys(healthLog).filter(date=>date<=today&&Number.isFinite(healthLog[date][field])).sort().pop();
  return key?{date:key,value:healthLog[key][field]}:null;
 }
+let dismissedAlert='';
+function sleepScoreData(){
+ const keys=rangeKeys(7,today);
+ const series=keys.map(k=>[k,checkins[k]?.sleep??null]);
+ const nights=series.map(([,v])=>v).filter(Number.isFinite);
+ const last=latest('sleep');
+ const hrs=last?.entry?.sleep??null;
+ let score=null;
+ if(Number.isFinite(hrs)){
+  const durScore=hrs>=7.5&&hrs<=9.2?75:hrs>=7?68+Math.round((hrs-7)*14):hrs>=6?52+Math.round((hrs-6)*16):hrs>=5?36+Math.round((hrs-5)*16):Math.max(12,Math.round(hrs*7));
+  const avg7=nights.length?mean(nights):hrs;
+  const spread=nights.length>=2?Math.max(...nights)-Math.min(...nights):0.5;
+  const consScore=Math.max(6,Math.min(25,Math.round(25-spread*4+(avg7>=7?3:-2))));
+  score=Math.max(15,Math.min(99,durScore+consScore));
+ }
+ const grade=score===null?'Log':score>=80?'Great':score>=60?'OK':'Low';
+ return {last,hrs,score,grade,series,avg:nights.length>=2?mean(nights):null};
+}
+function appleSleepRingSvg(score,mini=false){
+ const sz=mini?32:88, sw=mini?4.2:9.5, r=mini?12:34, c=mini?16:44;
+ const num=score===null?'—':String(score);
+ return '<svg class="ah-sleep-ring'+(mini?' mini':'')+'" width="'+sz+'" height="'+sz+'" viewBox="0 0 '+(c*2)+' '+(c*2)+'" aria-hidden="true">'+
+  '<circle cx="'+c+'" cy="'+c+'" r="'+r+'" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="'+sw+'"/>'+
+  '<circle cx="'+c+'" cy="'+c+'" r="'+r+'" fill="none" stroke="#ff6f4e" stroke-width="'+sw+'" stroke-linecap="round" pathLength="100" stroke-dasharray="22 78" transform="rotate(-82 '+c+' '+c+')"/>'+
+  '<circle cx="'+c+'" cy="'+c+'" r="'+r+'" fill="none" stroke="#5368f5" stroke-width="'+sw+'" stroke-linecap="round" pathLength="100" stroke-dasharray="38 62" transform="rotate(8 '+c+' '+c+')"/>'+
+  '<circle cx="'+c+'" cy="'+c+'" r="'+r+'" fill="none" stroke="#5eead4" stroke-width="'+sw+'" stroke-linecap="round" pathLength="100" stroke-dasharray="28 72" transform="rotate(156 '+c+' '+c+')"/>'+
+  '<text x="'+c+'" y="'+(c+(mini?3.6:9))+'" text-anchor="middle" class="ah-ring-num">'+num+'</text></svg>';
+}
+function appleMiniActivitySvg(data){
+ const radii=[12,8.5,5], colors=['#fa114f','#9ef01a','#32d3ff'];
+ return '<svg class="ah-mini-rings" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">'+data.map((ring,i)=>{
+  const share=ring.goal>0?Math.min(1,ring.value/ring.goal):0;
+  return '<circle cx="16" cy="16" r="'+radii[i]+'" stroke="'+colors[i]+'" stroke-opacity=".24" stroke-width="2.6"/>'+
+   (share>0?'<circle cx="16" cy="16" r="'+radii[i]+'" stroke="'+colors[i]+'" stroke-width="2.6" pathLength="100" stroke-dasharray="'+(share*100).toFixed(1)+' 100" transform="rotate(-90 16 16)"/>':'');
+ }).join('')+'</svg>';
+}
+function appleVitalsIconSvg(){
+ return '<svg class="ah-vitals-icon" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">'+
+  '<circle cx="16" cy="9.5" r="3.2" fill="none" stroke="#ff375f" stroke-width="2.2"/>'+
+  '<circle cx="22.5" cy="16" r="3.2" fill="none" stroke="#64d2ff" stroke-width="2.2"/>'+
+  '<circle cx="16" cy="22.5" r="3.2" fill="none" stroke="#5e5ce6" stroke-width="2.2"/>'+
+  '<circle cx="9.5" cy="16" r="3.2" fill="none" stroke="#30b0ff" stroke-width="2.2"/></svg>';
+}
+function appleHeartGraphic(size=78){
+ const gid='ah-heart-g-'+size;
+ return '<svg class="ah-heart-art" width="'+size+'" height="'+size+'" viewBox="0 0 80 80" aria-hidden="true">'+
+  '<defs><radialGradient id="'+gid+'" cx="42%" cy="32%" r="68%"><stop offset="0%" stop-color="#ff7a90"/><stop offset="48%" stop-color="#ff375f"/><stop offset="100%" stop-color="#d70040"/></radialGradient></defs>'+
+  '<path fill="url(#'+gid+')" d="M40 69C38.5 69 11 52.4 11 29.8 11 19 19.3 11 29 11c5.7 0 9.4 3.1 11 5.8C41.6 14.1 45.3 11 51 11c9.7 0 18 8 18 18.8C69 52.4 41.5 69 40 69Z"/></svg>';
+}
+function vitalsData(bp,heart,trend,sleepInfo,steps){
+ const waterMl=waterLog[today]?.ml||0, mins=activeMinutes(today);
+ const hrVal=heart?.value??null, sys=bp?.entry?.systolic??null, dia=bp?.entry?.diastolic??null;
+ const wVal=trend?.now??null, slp=sleepInfo.hrs;
+ const items=[
+  {key:'hr',icon:'heart',val:hrVal!==null?String(hrVal):sys!==null?sys+'/'+dia:'—',unit:hrVal!==null?'BPM':sys!==null?'mmHg':'Heart',
+   status:hrVal!==null?(hrVal>95?'high':hrVal<45?'low':'typical'):sys!==null?(sys>=140||dia>=90?'high':sys<90?'low':'typical'):'empty',
+   y:hrVal!==null?(hrVal>95?14:hrVal<45?86:48):sys!==null?(sys>=140||dia>=90?16:sys>=125?34:52):50,action:'data-focus-checkin="systolic"'},
+  {key:'weight',icon:'scale',val:wVal!==null?numberText(unitOf(wVal),1):'—',unit:loadUnit,
+   status:wVal!==null?(Number.isFinite(trend?.change)&&Math.abs(trend.change)>1.2?'high':'typical'):'empty',
+   y:wVal!==null?(Number.isFinite(trend?.change)&&trend.change<-0.6?64:Number.isFinite(trend?.change)&&trend.change>0.6?36:46):50,action:'data-focus-checkin="weight"'},
+  {key:'sleep',icon:'moon',val:slp!==null?numberText(slp,slp%1?1:0)+'h':'—',unit:'Sleep',
+   status:slp!==null?(slp<6?'low':slp>10?'high':'typical'):'empty',
+   y:slp!==null?(slp<6?84:slp>=7.5?42:58):50,action:'data-focus-checkin="sleep"'},
+  {key:'water',icon:'drop',val:waterMl?(waterMl/1000).toFixed(1):'—',unit:'L',
+   status:waterMl?(waterMl<waterGoalMl*.4?'low':'typical'):'empty',
+   y:waterMl?(waterMl>=waterGoalMl*.8?40:waterMl>=waterGoalMl*.4?58:80):50,action:'data-water-add="250"'},
+  {key:'active',icon:'steps',val:steps?Math.round(steps.value/100)/10+'k':mins?String(mins):'—',unit:steps?'Steps':'Min',
+   status:steps?(steps.value>=6000?'typical':'low'):mins?(mins>=20?'typical':'low'):'empty',
+   y:steps?(steps.value>=8000?40:steps.value>=5000?56:76):mins?(mins>=30?40:mins>=15?56:74):50,action:'data-focus-checkin="minutes"'}
+ ];
+ const logged=items.filter(x=>x.status!=='empty');
+ const outliers=logged.filter(x=>x.status!=='typical');
+ const label=!logged.length?'Ready to Track':outliers.length?outliers.length+(outliers.length===1?' Outlier':' Outliers'):'Typical';
+ const insight=!logged.length?'Log a quick morning check-in or water glass to populate your daily vitals band.'
+  :!outliers.length?'Today’s vitals are all in their usual ranges.'
+  :outliers.map(o=>o.unit==='mmHg'||o.unit==='BPM'?'Heart/BP':o.key==='sleep'?'Sleep':o.key==='water'?'Hydration':o.key==='active'?'Activity':'Weight').join(' and ')+' sat outside your usual range today.';
+ return {items,loggedCount:logged.length,outliers,label,insight};
+}
+function applePillRail(sleepInfo,vitalsInfo,data,steps,bp,heart){
+ const fitVal=steps?steps.value.toLocaleString()+' Steps':data[2].value+'g Protein';
+ const heartVal=bp?bp.entry.systolic+'/'+bp.entry.diastolic:heart?heart.value+' BPM':'Log BP';
+ return '<div class="ah-pill-rail" role="region" aria-label="Quick health summary">'+
+  '<button type="button" class="ah-pill ah-pill-home" data-open-menu aria-label="Profile, supplements, Ask Claude and settings"><span class="ah-home-heart" aria-hidden="true">'+appleHeartGraphic(18)+'<i></i><i></i></span></button>'+
+  '<button type="button" class="ah-pill" data-jump-card="ah-sleep">'+appleSleepRingSvg(sleepInfo.score,true)+'<span><small>Sleep</small><strong>'+sleepInfo.grade+'</strong></span></button>'+
+  '<button type="button" class="ah-pill" data-jump-card="ah-fitness">'+appleMiniActivitySvg(data)+'<span><small>Fitness</small><strong>'+fitVal+'</strong></span></button>'+
+  '<button type="button" class="ah-pill" data-jump-card="ah-heart"><span class="ah-pill-icon" aria-hidden="true">'+appleHeartGraphic(24)+'</span><span><small>Heart</small><strong>'+heartVal+'</strong></span></button>'+
+  '<button type="button" class="ah-pill" data-jump-card="ah-vitals">'+appleVitalsIconSvg()+'<span><small>Vitals</small><strong>'+vitalsInfo.label+'</strong></span></button>'+
+  '</div>';
+}
+function appleAlertBanner(bp,heart,sleepInfo,relative){
+ let alert=null;
+ if(bp&&(bp.entry.systolic>=140||bp.entry.diastolic>=90)){
+  const high=bp.entry.systolic>160||bp.entry.diastolic>100;
+  alert={id:'bp:'+bp.date,title:'HIGH BLOOD PRESSURE NOTICE',when:capital(relative(bp.date)),
+   body:'Your resting reading was '+bp.entry.systolic+'/'+bp.entry.diastolic+' mm Hg. '+(high?'Skip lifting today and contact your clinician.':'Keep effort moderate and re-check after resting 5 minutes.')};
+ }else if(heart&&heart.value>100){
+  alert={id:'hr:'+heart.date,title:'HIGH HEART RATE NOTICE',when:capital(relative(heart.date)),
+   body:'Your resting heart rate was '+heart.value+' BPM, above the typical resting range. Prioritize rest and hydration.'};
+ }else if(sleepInfo.last&&sleepInfo.last.date===today&&sleepInfo.hrs<5.5){
+  alert={id:'slp:'+today,title:'LOW SLEEP RECOVERY NOTICE',when:'Today',
+   body:'You logged '+hoursText(sleepInfo.hrs)+' of sleep last night. Trim one working set per lift and aim for an earlier night.'};
+ }
+ if(!alert||dismissedAlert===alert.id)return '';
+ return '<aside class="ah-alert-card" role="note" aria-label="'+alert.title+'">'+
+  '<div class="ah-alert-head"><span class="ah-alert-badge" aria-hidden="true">▲</span><strong>'+alert.title+'</strong><span>'+alert.when+'</span>'+
+  '<button type="button" class="ah-alert-close" data-dismiss-alert="'+alert.id+'" aria-label="Dismiss notice">×</button></div>'+
+  '<div class="ah-alert-body">'+appleHeartGraphic(42)+'<p>'+alert.body+'</p></div></aside>';
+}
+function appleEditorialHero(part,sub,streakDays,trend,data,steps){
+ let title=greetings[part], lead='';
+ if(steps&&steps.value>=8000){
+  title='A Strong Day';
+  lead='You’ve logged '+steps.value.toLocaleString()+' steps today and '+data[2].value+' g of protein so far. Good job.';
+ }else if(streakDays>=5){
+  title='On a Roll';
+  lead='You’ve hit '+streakDays+' consecutive days of planned meals. Keep your rhythm steady.';
+ }else if(Number.isFinite(trend?.change)&&bodyGoal==='lean'&&trend.change<=-0.2&&trend.change>=-1){
+  title='Right on Pace';
+  lead='Your 7-day average weight is '+Math.abs(unitOf(trend.change)).toFixed(1)+' '+loadUnit+' lower than last week. Good job.';
+ }
+ return '<header class="today-head ah-editorial"><div><p class="eyebrow">'+dayDate.format(dateFrom(today))+'</p><h1>'+title+'</h1>'+
+  (lead?'<p class="ah-lead">'+lead+'</p>':'')+'<p class="today-sub">'+sub+'</p></div>'+
+  '<button type="button" class="ah-more-btn" data-open-menu aria-label="More options, profile and settings">•••</button></header>';
+}
+function appleSleepCard(sleepInfo,relative){
+ const {last,hrs,score,grade,series,avg}=sleepInfo;
+ const firstLbl=shortDate.format(dateFrom(series[0][0])), lastLbl=shortDate.format(dateFrom(series[series.length-1][0]));
+ const bars=series.map(([k,v])=>{
+  const pct=Number.isFinite(v)?Math.max(18,Math.min(100,Math.round(v/9.5*100))):0;
+  return '<div class="ah-sleep-col" title="'+shortDate.format(dateFrom(k))+': '+(Number.isFinite(v)?hoursText(v):'—')+'">'+
+   (pct?'<i style="height:'+pct+'%"></i>':'<i class="empty"></i>')+'</div>';
+ }).join('');
+ const takeaway=!last?'Log last night’s sleep in your daily check-in to unlock your Sleep Score.'
+  :score>=80?'Your Sleep Score '+relative(last.date)+' was '+score+' from '+hoursText(hrs)+' of solid recovery.'
+  :'Your Sleep Score '+relative(last.date)+' was '+score+(hrs<7?' due to getting under 7 hours of sleep.':' from '+hoursText(hrs)+' of rest.');
+ return '<section class="card ah-card ah-sleep" id="ah-sleep" aria-labelledby="ah-sleep-title">'+
+  '<div class="ah-top"><div class="ah-top-left"><button type="button" class="ah-cat-link" data-focus-checkin="sleep" id="ah-sleep-title">Sleep <span aria-hidden="true">›</span></button>'+
+  '<strong class="ah-hero-val">'+(score!==null?grade+' Score':'No Score')+'</strong>'+
+  '<span class="ah-meta-label">Duration</span><strong class="ah-sub-val">'+(hrs!==null?hoursText(hrs):'—')+'</strong></div>'+
+  appleSleepRingSvg(score,false)+'</div>'+
+  '<div class="ah-mid ah-sleep-mid"><div class="ah-sleep-bars" aria-hidden="true">'+bars+'</div>'+
+  '<div class="ah-sleep-axis"><span>'+firstLbl+'</span><span>'+(avg!==null?'7-day avg '+hoursText(avg):'7-night window')+'</span><span>'+lastLbl+'</span></div></div>'+
+  '<p class="ah-foot">'+takeaway+'</p></section>';
+}
+function appleVitalsCard(vitalsInfo){
+ const dots=vitalsInfo.items.map(it=>'<div class="ah-v-dot-col"><span class="ah-v-dot is-'+it.status+'" style="top:'+it.y+'%"></span></div>').join('');
+ const cols=vitalsInfo.items.map(it=>'<button type="button" class="ah-v-col" '+it.action+'>'+
+  '<span class="ah-v-ic" aria-hidden="true">'+svg(it.icon)+'</span><strong>'+it.val+'</strong><small>'+it.unit+'</small></button>').join('');
+ return '<section class="card ah-card ah-vitals" id="ah-vitals" aria-labelledby="ah-vitals-title">'+
+  '<div class="ah-top ah-top-compact"><div class="ah-top-left"><a class="ah-cat-link" href="#progress" id="ah-vitals-title">Vitals <span aria-hidden="true">›</span></a>'+
+  '<strong class="ah-hero-val">'+vitalsInfo.label+'</strong></div></div>'+
+  '<div class="ah-mid ah-vitals-mid"><div class="ah-vitals-band" aria-hidden="true"><div class="ah-v-rail"></div><div class="ah-v-typical"></div><div class="ah-v-rail"></div><div class="ah-v-dots">'+dots+'</div></div>'+
+  '<div class="ah-v-grid">'+cols+'</div></div>'+
+  '<p class="ah-foot">'+vitalsInfo.insight+'</p></section>';
+}
+function appleHeartCard(bp,category,heart,relative){
+ const bps=rangeKeys(28,today).map(k=>checkins[k]).filter(e=>Number.isFinite(e?.systolic));
+ const sysVals=bps.map(e=>e.systolic), diaVals=bps.map(e=>e.diastolic);
+ const rangeTxt=sysVals.length>=2?Math.min(...sysVals)+'–'+Math.max(...sysVals)+' / '+Math.min(...diaVals)+'–'+Math.max(...diaVals):'Log 2+ readings';
+ const hrs=rangeKeys(28,today).map(k=>healthLog[k]?.restingHR).filter(Number.isFinite);
+ const hrAvg=hrs.length?Math.round(mean(hrs))+' BPM':'—';
+ const primary=bp?bp.entry.systolic+'/'+bp.entry.diastolic+' <small>mmHg</small>':heart?heart.value+' <small>BPM</small>':'—';
+ const when=bp?relative(bp.date):heart?relative(heart.date):'no reading yet';
+ const foot=!bp&&!heart?'Log a resting blood pressure reading or paste Apple Watch heart rate to track trends.'
+  :bp&&category?'Latest resting reading is '+category[1].toLowerCase()+'. Exhale during effort and stay below 160/100 before lifting.'
+  :'Resting heart rate is '+heart.value+' BPM ('+when+').';
+ return '<section class="card ah-card ah-heart" id="ah-heart" aria-labelledby="ah-heart-title">'+
+  '<div class="ah-top"><div class="ah-top-left"><button type="button" class="ah-cat-link" data-focus-checkin="systolic" id="ah-heart-title">Heart <span aria-hidden="true">›</span></button>'+
+  '<div class="ah-heart-read"><strong class="ah-hero-val">'+primary+'</strong><span class="ah-when">'+when+'</span></div>'+
+  '<span class="ah-meta-label">28-Day Range</span><strong class="ah-sub-val">'+rangeTxt+'</strong></div>'+
+  appleHeartGraphic(74)+'</div>'+
+  '<div class="ah-mid ah-split"><div><span>Resting Heart Rate</span><strong>'+(heart?heart.value+' BPM':'—')+'</strong><small>Avg: '+hrAvg+'</small></div>'+
+  '<div><span>Blood Pressure</span><strong>'+(bp?category[1]:'—')+'</strong><small>'+(bp?'Guardrail < 160/100':'AHA normal < 120/80')+'</small></div></div>'+
+  '<p class="ah-foot">'+foot+'</p></section>';
+}
 function summary(){
  const date=dateFrom(today), part=partOfDay(new Date().getHours()), week12=programWeek(date);
  const {ids,mealSlots,previousPlan,trim}=dayPlan(today), entry=log[today]||{}, workout=workoutForDate(date);
@@ -2367,6 +2542,8 @@ function summary(){
  if(trend)weightCaption=trend.change===null?'7-day average of '+trend.count+' weigh-in'+(trend.count===1?'':'s')
   :'7-day average · '+(Math.abs(trend.change)<0.25?'steady':(trend.change<0?'↓ ':'↑ ')+Math.abs(unitOf(trend.change)).toFixed(1)+' '+loadUnit+' in a week');
  const data=ringData();
+ const sleepInfo=sleepScoreData();
+ const vitalsInfo=vitalsData(bp,heart,trend,sleepInfo,steps);
  const weightSpark=tileSpark(rangeKeys(7,today).map(key=>checkins[key]?.weight??null));
  const stepSpark=tileSpark(rangeKeys(7,today).map(key=>healthLog[key]?.steps??null));
  const calSpark=tileSpark(rangeKeys(7,yesterday).map(key=>calorieLog[key]?.intake??null));
@@ -2379,11 +2556,24 @@ function summary(){
   steps&&tile('steps','activity','Steps',steps.value.toLocaleString(),steps.date===today?(steps.value>=8000?'In the 8,000–10,000 range':'Aim for 8,000–10,000'):relative(steps.date)+' · paste today’s','data-paste-health','','',stepSpark),
   heart&&tile('heart','heart','Resting heart rate',String(heart.value),relative(heart.date),'data-paste-health','','bpm')
  ].filter(Boolean);
- return '<header class="today-head"><div><p class="eyebrow">'+dayDate.format(date)+'</p><h1>'+greetings[part]+'</h1><p class="today-sub">'+sub+'</p></div>'+avatar()+'</header>'+readinessPill()+
+ const fitFoot=data[0].value>0?'You’re '+data[0].value.toLocaleString()+' kcal and '+data[2].value+' g protein in. Your rings are making progress.'
+  :'Mark your first meal or log a set to start closing today’s rings.';
+ const stepAvgArr=rangeKeys(14,today).map(k=>healthLog[k]?.steps).filter(Number.isFinite);
+ const stepAvg=stepAvgArr.length?Math.round(mean(stepAvgArr)).toLocaleString():'—';
+ const wkMins=weekMinutes(mondayOf(date));
+ return applePillRail(sleepInfo,vitalsInfo,data,steps,bp,heart)+
+  appleAlertBanner(bp,heart,sleepInfo,relative)+
+  appleEditorialHero(part,sub,streakDays,trend,data,steps)+
+  readinessPill()+
   (programStart?(programStart>today?'<section class="card day-off" aria-labelledby="day-off-title"><h2 id="day-off-title">Day off</h2><p class="secondary">Week 1 starts '+longDate.format(dateFrom(programStart))+'. Rest today: no targets to hit. Eat simply, take a walk and get to bed early.</p></section>':''):
    '<div class="start-row"><button type="button" class="button primary start-program" data-restart-program="today">Start week 1 today</button><button type="button" class="button" data-restart-program="tomorrow">Start tomorrow</button><p id="program-status" role="status"></p></div>')+
-  '<div class="today-bento"><div class="bento-stack"><section class="card rings-card" aria-labelledby="rings-title"><h2 id="rings-title" class="visually-hidden">Today’s progress</h2>'+rings(data)+
-  '<ul class="ring-legend">'+data.map(ring=>'<li class="ring-'+ring.key+'"><span>'+ring.label+'</span><strong>'+ring.text+'</strong></li>').join('')+'</ul></section>'+
+  '<div class="today-bento"><div class="bento-stack"><section class="card rings-card ah-card ah-fitness" id="ah-fitness" aria-labelledby="rings-title"><h2 id="rings-title" class="visually-hidden">Today’s progress</h2>'+
+  '<div class="ah-top"><div class="ah-top-left"><a class="ah-cat-link" href="#gym">Fitness &amp; Nutrition <span aria-hidden="true">›</span></a>'+
+  '<ul class="ring-legend">'+data.map(ring=>'<li class="ring-'+ring.key+'"><i class="ah-dot" aria-hidden="true"></i><div><span>'+ring.label+'</span><strong>'+ring.text+'</strong></div></li>').join('')+'</ul></div>'+
+  rings(data)+'</div>'+
+  '<div class="ah-mid ah-split"><div><span>'+(steps?'Steps':'Weekly Active')+'</span><strong>'+(steps?steps.value.toLocaleString():wkMins+' min')+'</strong><small>'+(steps?'Avg: '+stepAvg:'Goal: 150 min')+'</small></div>'+
+  '<div><span>Today’s Session</span><strong>'+workout.label+'</strong><small>'+workout.duration+'</small></div></div>'+
+  '<p class="ah-foot">'+fitFoot+'</p></section>'+
   weekStrip()+hydrationPill()+'</div>'+
   '<section class="card plan-card" aria-labelledby="today-plan-title"><div class="card-head"><h2 id="today-plan-title">Today’s plan</h2><a class="card-link" href="#plan">All meals</a></div><ul class="task-list">'+
   ids.map((id,i)=>{
@@ -2393,10 +2583,12 @@ function summary(){
   }).join('')+
   taskRow(workoutSlot,'Workout',workout.name,workout.duration,'data-open-workout="'+today+'"',entry[workoutSlot]==='done')+
   datedAddOns(today,previousPlan).map(id=>{const r=recipes[id];return taskRow(addOnSlots[id],'Add-on',r.name,r.nutrition[0]+' kcal · '+r.nutrition[1]+' g protein','data-recipe="'+id+'"',entry[addOnSlots[id]]==='done','',id)}).join('')+'</ul></section></div>'+
+  '<div class="ah-insights-grid">'+appleHeartCard(bp,category,heart,relative)+appleSleepCard(sleepInfo,relative)+appleVitalsCard(vitalsInfo)+'</div>'+
   '<details class="fold checkin-card" id="checkin"'+openAttr('checkin')+'><summary>Daily check-in<small>'+checkinSummary(today)+'</small></summary><div class="fold-body">'+checkinForm(today)+'</div></details>'+
   proteinTip(data[2])+extrasCard(today)+
   '<div class="tile-grid">'+tiles.join('')+'</div>'+
-  '<div class="dash-pair">'+weeklyCheckin()+healthCard()+'</div>'+backupReminder();
+  '<div class="dash-pair">'+weeklyCheckin()+healthCard()+'</div>'+backupReminder()+
+  '<p class="ah-disclaimer">Suggestions are not medical advice and may not be right for you, especially if you are experiencing symptoms or have a medical condition. Talk to your clinician before making changes.</p>';
 }
 const numberText=(value,decimals)=>value.toLocaleString(undefined,{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
 function niceStep(span){
@@ -3003,7 +3195,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='41';
+const appVersion='42';
 function storageBytes(){
  try{
   const data=backupData().data;
@@ -3393,7 +3585,8 @@ function bindTopbar(){
  if(topbarObserver){topbarObserver.disconnect();topbarObserver=null}
  titleEl.textContent=h1?.textContent||'Pulse & Plates';
  bar.classList.remove('is-visible');
- if(!h1||typeof IntersectionObserver!=='function')return;
+ bar.setAttribute('aria-hidden','true');
+ if(!h1||main.querySelector('.ah-pill-rail')||typeof IntersectionObserver!=='function')return;
  topbarObserver=new IntersectionObserver(([entry])=>{
   const show=window.scrollY>36&&!entry.isIntersecting&&entry.boundingClientRect.top<0;
   bar.classList.toggle('is-visible',show);
@@ -4596,6 +4789,17 @@ document.addEventListener('click',e=>{
  if(ds.effort&&Object.hasOwn(efforts,ds.effort)&&focusSession){
   focusSession.effort=focusSession.effort===ds.effort?null:ds.effort;
   for(const chip of focusDialog.querySelectorAll('[data-effort]'))chip.setAttribute('aria-pressed',String(chip.dataset.effort===focusSession.effort));
+  return;
+ }
+ if(ds.jumpCard){
+  const target=document.getElementById(ds.jumpCard);
+  if(target)target.scrollIntoView?.({behavior:reduceMotion()?'auto':'smooth',block:'center'});
+  soundCue('tap');
+  return;
+ }
+ if(ds.dismissAlert){
+  dismissedAlert=ds.dismissAlert;
+  render(false);
   return;
  }
  if(ds.prepView){prepView=ds.prepView==='batch'?'batch':'list';render(false,'[data-prep-view="'+prepView+'"]');return}
