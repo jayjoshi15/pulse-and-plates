@@ -1471,8 +1471,21 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeFilter:'all'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v42<\/strong>/);
+assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v43<\/strong>/);
 assert.doesNotMatch(st.node('#main').innerHTML,/Wikimedia Commons/);
+// v43: Clinical priority (BP in Vitals + Hero recovery), Domain Detail sheets, View Transitions & minimalist tabs.
+{
+ const v43=setup('#today');
+ v43.run("today='2026-12-15';checkins={'2026-12-15':{weight:72.5,systolic:144,diastolic:92,sleep:5.2}};healthLog={'2026-12-15':{steps:9500,restingHR:62}};render(false)");
+ const html=v43.node('#main').innerHTML;
+ assert.match(html,/Take It Easy/);
+ assert.match(html,/2 Outliers/);
+ assert.match(html,/data-domain-sheet="sleep"/);
+ assert.match(v43.run("domainDetailSheet('sleep')"),/Sleep details/);
+ assert.match(v43.run("domainDetailSheet('heart')"),/Heart &amp; blood pressure/);
+ assert.match(v43.run("domainDetailSheet('vitals')"),/Daily vitals/);
+ v43.run("dismissedAlert='';checkins={};healthLog={}");
+}
 // v42: Apple Health iOS 26.4 Liquid Glass pills, clinical yellow alert card, 3-zone Fitness/Heart/Sleep/Vitals cards & Vitals typical band.
 {
  const ah=setup('#today');
