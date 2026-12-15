@@ -987,3 +987,272 @@ main[data-enter=true]>:nth-child(n+6){animation-delay:.1s}
 .extras-list small{color:var(--muted)}
 .extras-card .extra-form .actions{margin-top:10px}
 .ingredients.compact .dry{display:block;color:var(--muted);font-size:.78rem;text-align:right}
+
+/* Phase 1 (v39): iOS 26 Micro-Physics, Dynamic Island Toast, Ultra Tick Rest Dock, Plate Loader, History & Hold Stopwatch */
+body.sheet-open main,body.sheet-open .sidebar{transform:scale(.968);border-radius:20px;filter:brightness(.86);transition:transform .32s var(--ease),filter .32s var(--ease)}
+dialog.sheet{transition:transform .22s var(--ease)}
+.toast.island{display:flex;align-items:center;gap:10px;padding:10px 14px 10px 12px;border-radius:999px;background:rgba(14,14,16,.92);color:#fff;box-shadow:inset 0 .5px 0 rgba(255,255,255,.22),inset 0 0 0 .5px rgba(255,255,255,.12),0 14px 36px rgba(0,0,0,.45);animation:island-in .42s cubic-bezier(.22,1,.36,1)}
+.toast.island .island-icon{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:rgba(168,255,4,.16);color:#a8ff04}
+.toast.island .island-icon svg{width:16px;height:16px}
+.toast.island .island-text{display:grid;gap:1px;min-width:0}
+.toast.island .island-text strong{font-size:.88rem;font-weight:750;line-height:1.2;color:#fff}
+.toast.island .island-text small{font-size:.76rem;color:rgba(255,255,255,.68);line-height:1.25}
+@keyframes island-in{0%{opacity:0;transform:translateX(-50%) translateY(-16px) scale(.72)}65%{opacity:1;transform:translateX(-50%) translateY(2px) scale(1.03)}100%{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}
+
+/* Mechanical odometer rolling digits */
+.roll-ch{display:inline-block;font-style:normal;font-variant-numeric:tabular-nums}
+.roll-up{animation:roll-up .26s cubic-bezier(.22,1,.36,1)}
+.roll-down{animation:roll-down .26s cubic-bezier(.22,1,.36,1)}
+@keyframes roll-up{0%{opacity:.25;transform:translateY(.42em) scaleY(1.12)}100%{opacity:1;transform:none}}
+@keyframes roll-down{0%{opacity:.25;transform:translateY(-.42em) scaleY(1.12)}100%{opacity:1;transform:none}}
+
+/* OLED Breathing Rest Rim in Focus Mode */
+dialog.focus[data-rest-phase=calm]{box-shadow:inset 0 0 0 2px rgba(168,255,4,.32),inset 0 0 36px rgba(168,255,4,.12)}
+dialog.focus[data-rest-phase=warn]{box-shadow:inset 0 0 0 2px rgba(255,159,10,.55),inset 0 0 42px rgba(255,159,10,.18);transition:box-shadow .3s}
+dialog.focus[data-rest-phase=done]{box-shadow:inset 0 0 0 3px rgba(168,255,4,.85),inset 0 0 54px rgba(168,255,4,.24);animation:rim-done 1s ease-in-out 2}
+@keyframes rim-done{0%,100%{box-shadow:inset 0 0 0 2px rgba(168,255,4,.45),inset 0 0 32px rgba(168,255,4,.14)}50%{box-shadow:inset 0 0 0 4px rgba(168,255,4,.95),inset 0 0 64px rgba(168,255,4,.3)}}
+
+/* Apple Watch Ultra–style Focus Rest Dock with vertical draining tick bars */
+.focus-rest{display:block;padding:0;background:none;box-shadow:none;animation:none}
+.focus-rest[data-state=running],.focus-rest[data-state=warn],.focus-rest[data-state=done]{animation:none}
+.focus-rest-svg{display:none}
+.rest-dock-head{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;padding:0 4px}
+.focus-rest .rest-dock-tab{flex:1;height:28px;display:grid;place-items:center;border-radius:14px 14px 0 0;background:rgba(44,44,46,.95);color:var(--ink);font-size:.7rem;font-weight:800;letter-spacing:.14em}
+.rest-nudge{min-width:58px;height:30px;margin-bottom:4px;padding:0 10px;border:0;border-radius:999px;background:rgba(44,44,46,.9);color:var(--muted);font-size:.78rem;font-weight:800;font-variant-numeric:tabular-nums}
+.rest-dock-body{padding:12px 14px 10px;border-radius:22px;background:rgba(28,28,30,.96);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.14)}
+.rest-ticks{display:flex;align-items:flex-end;justify-content:space-between;gap:3px;height:22px;margin-bottom:10px}
+.rest-ticks i{flex:1;max-width:5px;height:20px;border-radius:2px;background:var(--accent);transition:height .28s var(--ease),background-color .28s}
+.focus-rest[data-state=warn] .rest-ticks i:not(.dim){background:#ff9f0a}
+.focus-rest[data-state=done] .rest-ticks i{background:var(--accent)}
+.rest-ticks i.dim{height:11px;background:rgba(255,255,255,.16)}
+.rest-dock-hud{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:8px}
+.rest-stat{display:grid;gap:2px}
+.rest-stat:last-child{text-align:right}
+.rest-stat strong{font-family:var(--rounded);font-size:1.1rem;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}
+.rest-stat span{font-size:.66rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.rest-center{border:0;background:none;padding:0 6px;color:var(--ink);text-align:center;cursor:pointer}
+.rest-center .focus-rest-time{font-size:2rem;line-height:1.05;font-weight:800}
+.rest-center span{display:block;margin-top:2px;font-size:.68rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.focus-rest[data-state=warn] .rest-center span{color:#ff9f0a}
+
+/* Pinned setup note whisper, set type pills (W/D/F), plate loader, hold stopwatch & history sheet */
+.lift-pin{display:flex;align-items:center;gap:7px;margin:0;padding:8px 12px;border-radius:12px;background:var(--fill-2);color:var(--ink);font-size:.84rem;font-weight:550;line-height:1.35}
+.lift-pin .nav-icon{flex:none;color:var(--accent)}
+.lift-pin .nav-icon svg{width:15px;height:15px}
+.focus-pin{margin:0 0 10px}
+.set-extras{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:2px}
+.set-kind-row{display:inline-flex;gap:4px;padding:3px;border-radius:999px;background:var(--fill-2)}
+.set-kind-row.focus-kinds{grid-column:1/-1;justify-self:center;margin:2px 0}
+.kind-chip{min-height:30px;padding:4px 11px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:.76rem;font-weight:750;cursor:pointer;transition:background-color .18s,color .18s}
+.kind-chip[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.kind-chip.kind-w[aria-pressed=true]{background:#ff9f0a;color:#000}
+.kind-chip.kind-d[aria-pressed=true]{background:#32ade6;color:#000}
+.kind-chip.kind-f[aria-pressed=true]{background:#ff453a;color:#fff}
+.set-kind-pill{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;font-size:.7rem;font-weight:800;vertical-align:1px}
+.set-kind-pill.kind-w{background:rgba(255,159,10,.2);color:#ff9f0a}
+.set-kind-pill.kind-d{background:rgba(50,173,230,.2);color:#32ade6}
+.set-kind-pill.kind-f{background:rgba(255,69,58,.2);color:#ff453a}
+:root[data-theme=light] .set-kind-pill.kind-w{color:#9a5b00;background:rgba(255,159,10,.18)}
+:root[data-theme=light] .set-kind-pill.kind-d{color:#006599;background:rgba(50,173,230,.18)}
+:root[data-theme=light] .set-kind-pill.kind-f{color:#c92a2a;background:rgba(255,69,58,.16)}
+.lift-tool-btns{display:flex;flex-wrap:wrap;gap:6px}
+
+/* Color-coded Olympic plate loader pill */
+.plate-bar{grid-column:1/-1;flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:7px 11px;border-radius:14px;background:var(--fill-2);font-size:.76rem}
+.plate-bar[hidden]{display:none}
+.plate-label{margin-right:4px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:.68rem}
+.plate{display:inline-grid;place-items:center;min-width:28px;height:24px;padding:0 6px;border-radius:7px;font-style:normal;font-weight:800;font-variant-numeric:tabular-nums;font-size:.75rem}
+.plate-red{background:#e03131;color:#fff}
+.plate-blue{background:#1971c2;color:#fff}
+.plate-yellow{background:#f59f00;color:#000}
+.plate-green{background:#2f9e44;color:#fff}
+.plate-white{background:#f1f3f5;color:#111;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)}
+.plate-slate{background:#495057;color:#fff}
+.plate-zinc{background:#868e96;color:#fff}
+
+/* Hands-free 3-2-1 timed hold stopwatch */
+.hold-card{display:flex;align-items:center;gap:12px;margin:0 0 8px;padding:10px 12px;border-radius:18px;background:var(--fill-2);box-shadow:inset 0 0 0 .5px var(--sep)}
+.hold-card[data-hold-phase=countdown]{background:rgba(255,159,10,.16);box-shadow:inset 0 0 0 1px rgba(255,159,10,.45)}
+.hold-card[data-hold-phase=running]{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.hold-ring{width:42px;height:42px;flex:none}
+.hold-ring circle{fill:none;stroke-width:4.5;stroke-linecap:round}
+.hold-ring circle:first-child{stroke:var(--fill)}
+.hold-ring-fill{stroke:var(--accent);stroke-dasharray:100;transition:stroke-dashoffset .25s linear}
+.hold-meta{flex:1;min-width:0;display:grid;gap:1px}
+.hold-kicker{font-size:.76rem;font-weight:650;color:var(--muted)}
+.hold-clock{font-family:var(--rounded);font-size:1.35rem;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}
+
+/* Exercise History, e1RM, Rep-Max Ladder & Pin Stack sheets */
+.pin-note-form{display:grid;gap:6px;margin:14px 0 16px}
+.pin-note-form label{display:flex;align-items:center;gap:6px;font-size:.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.pin-note-form label svg{width:14px;height:14px;color:var(--accent)}
+.pin-note-row{display:flex;gap:8px}
+.pin-note-row input{flex:1;min-width:0}
+.hist-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.hist-stats div{padding:11px 10px;border-radius:16px;background:var(--raised);text-align:center}
+.hist-stats span{display:block;font-size:.72rem;font-weight:650;color:var(--muted)}
+.hist-stats strong{display:block;margin-top:3px;font-family:var(--rounded);font-size:1.15rem;font-weight:800;font-variant-numeric:tabular-nums}
+.hist-spark{margin-bottom:14px;padding:10px 12px;border-radius:16px;background:var(--raised)}
+.hist-spark small{display:block;margin-bottom:4px;color:var(--muted);font-size:.74rem;font-weight:650}
+.mini-e1rm{display:block;width:100%;height:56px}
+.mini-e1rm polyline{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.hist-sub{margin:14px 0 8px;font-size:.78rem;font-weight:750;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.ladder-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.ladder-grid div{padding:8px 4px;border-radius:12px;background:var(--raised);text-align:center}
+.ladder-grid span{display:block;font-size:.68rem;font-weight:750;color:var(--accent)}
+.ladder-grid strong{display:block;margin-top:2px;font-size:.8rem;font-weight:750;font-variant-numeric:tabular-nums}
+.stack-cta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:12px 14px;border-radius:16px;background:var(--raised)}
+.stack-cta strong{display:block;font-size:.92rem}
+.stack-cta small{display:block;color:var(--muted);font-size:.78rem;margin-top:2px}
+.hist-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hist-list li{padding:10px 12px;border-radius:14px;background:var(--raised)}
+.hist-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.hist-head small{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+.hist-sets{margin:0;font-size:.86rem;color:var(--muted);line-height:1.45}
+.stack-gen{display:grid;gap:10px;margin:14px 0}
+.stack-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stack-fields label{display:grid;gap:4px;font-size:.76rem;font-weight:650;color:var(--muted)}
+.stack-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+.stack-add{display:flex;gap:8px;margin:12px 0 16px}
+.stack-add input{flex:1;min-width:0}
+.focus-head .icon-button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+
+/* Phase 2 & Phase 3: 3D Muscle Atlas, Clinical Dual-Stem BP, Regression Pills, Day-Off, Places, Ruler Dial, Feel/Strain, Breathing, Milestones, Recap & Photo Compare */
+.head-actions,.head-right{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.trend-pill{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:var(--fill-2);color:var(--ink);font-size:.76rem;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* Clinical Apple Health Dual-Stem Blood Pressure Chart */
+.bp-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:8px 12px;border-radius:14px;background:var(--fill-2);font-size:.82rem;color:var(--muted)}
+.bp-strip strong{color:var(--ink);font-variant-numeric:tabular-nums;margin:0 3px}
+.bp-tag{font-style:normal;font-weight:750;font-size:.74rem;padding:2px 8px;border-radius:999px;background:var(--card)}
+.bp-band{fill:var(--accent);opacity:.11}
+.bp-edge{fill:none;stroke:var(--accent);stroke-width:1.1;opacity:.34}
+.bp-stem{stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;opacity:.55}
+.bp-dia-dot{fill:var(--card);stroke:var(--accent);stroke-width:2.2}
+.chart .guide-warn{stroke:#ff9f0a;opacity:.75}
+.key.hollow{background:var(--card)!important;box-shadow:inset 0 0 0 2px var(--accent)}
+
+/* Interactive 360° 3D Muscle Heat & Recovery Atlas */
+.muscle-atlas{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:8px 0 12px}
+@media (min-width:860px){.muscle-atlas{grid-template-columns:minmax(250px,300px) minmax(0,1fr);align-items:start}}
+.atlas-stage{display:grid;gap:8px;padding:12px;border-radius:20px;background:#07080b;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12)}
+.atlas-canvas{display:block;width:100%;height:280px;border-radius:14px;cursor:grab;touch-action:pan-y;background:#07080b}
+.atlas-canvas:active{cursor:grabbing}
+.atlas-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.atlas-mode{display:grid;grid-template-columns:1fr 1fr;min-width:160px;padding:3px;border-radius:999px;background:rgba(255,255,255,.1)}
+.atlas-mode button{min-height:32px;padding:4px 12px;border:0;border-radius:999px;background:transparent;color:rgba(255,255,255,.68);font-size:.8rem;font-weight:700;cursor:pointer}
+.atlas-mode button[aria-selected=true]{background:#a8ff04;color:#000}
+.atlas-views{display:flex;gap:5px}
+.atlas-views .chip{min-height:32px;padding:4px 11px;font-size:.76rem;background:rgba(255,255,255,.1);color:#fff}
+.atlas-views .chip[aria-pressed=true]{background:#a8ff04;color:#000}
+.atlas-legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;color:rgba(255,255,255,.68);font-size:.74rem}
+.atlas-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px;vertical-align:-1px}
+.dot-low{background:#fa8f14}.dot-high{background:#fa243d}.dot-tired{background:#fa3838}.dot-mid{background:#ffa60f}.dot-fresh{background:#38db6b}
+.muscle-list li{display:block;padding:2px 0}
+.muscle-row-btn{width:100%;display:grid;grid-template-columns:minmax(88px,112px) minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 8px;border:0;border-radius:12px;background:transparent;color:inherit;text-align:left;cursor:pointer;transition:background-color .18s}
+.muscle-row-btn:hover,.muscle-list li.is-focused .muscle-row-btn{background:var(--fill-2)}
+.segmented button[aria-selected=true]{background:var(--seg-on);color:var(--ink)}
+:root[data-theme=light] .segmented button[aria-selected=true]{background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.rec-pill{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;font-style:normal;font-size:.7rem;font-weight:750;font-variant-numeric:tabular-nums}
+.rec-fresh{background:rgba(50,215,75,.16);color:#32d74b}.rec-mid{background:rgba(255,159,10,.18);color:#ff9f0a}.rec-tired{background:rgba(255,69,58,.18);color:#ff453a}
+:root[data-theme=light] .rec-fresh{color:#157a2c}:root[data-theme=light] .rec-mid{color:#9a5b00}:root[data-theme=light] .rec-tired{color:#c92a2a}
+.atlas-detail{margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--fill-2)}
+.atlas-detail strong{display:block;font-size:.88rem;margin-bottom:2px}
+.atlas-detail p{margin:0}
+.sub-muscles{margin:8px 0 10px;border-top:.5px solid var(--sep);padding-top:8px}
+.sub-muscles>summary{cursor:pointer;font-size:.84rem;font-weight:650;color:var(--accent);padding:4px 0}
+.sub-muscle-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:6px;margin-top:8px}
+.sub-m{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:7px 9px;border-radius:11px;background:var(--fill-2);font-size:.78rem}
+.sub-m span{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub-m strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.goals-form{display:grid;gap:8px;margin:14px 0}
+.goal-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;background:var(--raised)}
+.goal-row span{flex:1;font-weight:650}
+.goal-row input{width:76px;text-align:center}
+.goal-row small{color:var(--muted)}
+.lift-metric-seg{max-width:210px}
+
+/* Day-off pass calendar mark & Gym Places */
+.off-mark{background:#32ade6}
+.place-list{display:grid;gap:10px;margin:14px 0}
+.place-card{padding:12px;border-radius:18px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--sep)}
+.place-card.is-active{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.place-top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.place-pick{flex:1;min-width:0;border:0;background:none;padding:0;text-align:left;color:var(--ink);cursor:pointer}
+.place-pick strong{display:block;font-size:.96rem}
+.place-pick small{display:block;color:var(--muted);font-size:.78rem;margin-top:2px}
+.option.is-unavail{opacity:.58}
+
+/* Tactile Horizontal Ruler Dial on Check-In */
+.dial-field{position:relative;display:grid;gap:5px;min-width:0}
+.dial-toggle{position:absolute;top:0;right:0;padding:2px 9px;border:0;border-radius:999px;background:var(--fill-2);color:var(--accent);font-size:.72rem;font-weight:750;cursor:pointer}
+.dial-toggle[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.ruler-wrap{padding:8px 10px;border-radius:14px;background:var(--fill-2)}
+.ruler-wrap[hidden]{display:none}
+.ruler-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.ruler-val{font-family:var(--rounded);font-size:1.05rem;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}
+.ruler-head small{font-size:.72rem;color:var(--muted)}
+.ruler-track{position:relative;height:34px;display:flex;align-items:center;border-radius:10px;background:repeating-linear-gradient(90deg,var(--sep) 0 1px,transparent 1px 10px)}
+.ruler-needle{position:absolute;left:50%;top:2px;bottom:2px;width:2px;margin-left:-1px;border-radius:2px;background:var(--accent);pointer-events:none}
+.ruler-range{width:100%;margin:0;accent-color:var(--accent);cursor:ew-resize}
+
+/* Session Feel (Half-Stars + 5-Bar Strain) & Cooldown Breathing Orb */
+.tonnage-line{margin:4px 0 10px;color:var(--accent);font-weight:700;font-size:.92rem}
+.feel-card{display:grid;gap:8px;margin:0 0 14px;padding:14px;border-radius:18px;background:var(--card)}
+.feel-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.82rem}
+.feel-label{color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:.72rem}
+.star-row{display:flex;gap:6px}
+.star-btn{width:40px;height:40px;border:0;border-radius:12px;background:var(--fill-2);padding:0;display:grid;place-items:center;cursor:pointer}
+.star-glyph{font-size:1.45rem;color:rgba(255,255,255,.22);line-height:1}
+.star-glyph.on{color:#ffd60a}
+.star-glyph.half{background:linear-gradient(90deg,#ffd60a 50%,rgba(255,255,255,.22) 50%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.strain-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.strain-seg{height:12px;border:0;border-radius:999px;background:var(--fill);cursor:pointer;transition:background-color .2s}
+.strain-seg.on{background:#ff9f0a}
+.breath-card{display:flex;align-items:center;gap:14px;margin:0 0 14px;padding:14px;border-radius:18px;background:var(--card)}
+.breath-orb{flex:none;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle,#00f5ea,rgba(0,245,234,.22));box-shadow:0 0 22px rgba(0,245,234,.35);transition:transform 3.6s ease-in-out}
+.breath-meta{flex:1;min-width:0;display:grid;gap:2px}
+.breath-meta strong{font-size:.98rem}
+.breath-meta small{color:var(--muted);font-size:.8rem}
+
+/* Monochrome Apple-Style Milestone Medal Shelf */
+.medal-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px;margin-top:8px}
+.medal-tile{display:grid;justify-items:center;gap:4px;padding:12px 8px;border-radius:18px;background:var(--fill-2);text-align:center}
+.medal-tile.earned{background:linear-gradient(160deg,var(--accent-soft),var(--fill-2));box-shadow:inset 0 0 0 .5px var(--accent)}
+.medal-ring{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--accent) calc(var(--p) * 1%),var(--fill) 0);padding:3px}
+.medal-ring span{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;background:var(--card);font-size:.74rem;font-weight:800;font-variant-numeric:tabular-nums}
+.medal-tile.earned .medal-ring span{color:var(--accent);font-size:1rem}
+.medal-tile strong{font-size:.8rem;line-height:1.2}
+.medal-tile small{font-size:.7rem;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* Monthly Recap Deck, Training Tools & Progress Photo Split-Slider */
+.recap-deck{display:grid;gap:14px;margin-top:10px}
+.recap-card{padding:26px 20px;border-radius:22px;background:radial-gradient(circle at 86% 14%,rgba(168,255,4,.18),transparent 55%),var(--raised);box-shadow:inset 0 0 0 .5px var(--sep);text-align:left}
+.recap-big{display:flex;align-items:baseline;gap:8px;margin:8px 0 10px}
+.recap-big strong{font-family:var(--rounded);font-size:3rem;font-weight:900;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.recap-big span{font-size:1.1rem;font-weight:750;color:var(--accent)}
+.recap-sub{margin:0;color:var(--muted);font-size:.92rem}
+.recap-dots{display:flex;justify-content:center;gap:6px}
+.recap-dot{width:8px;height:8px;padding:0;border:0;border-radius:999px;background:var(--fill);cursor:pointer;transition:width .22s,background-color .22s}
+.recap-dot[aria-current=true]{width:24px;background:var(--accent)}
+.ladder-grid.ladder-6{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (min-width:460px){.ladder-grid.ladder-6{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.warmup-ramp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.warmup-ramp div{padding:10px 8px;border-radius:14px;background:var(--raised);text-align:center}
+.warmup-ramp span{display:block;font-size:.72rem;color:var(--muted)}
+.warmup-ramp strong{display:block;margin-top:3px;font-size:.92rem;font-variant-numeric:tabular-nums}
+.ai-paste-form{margin:14px 0;padding:12px;border-radius:16px;background:var(--raised)}
+.ai-paste-form h3{margin:0 0 4px;font-size:.94rem}
+.compare-stage{position:relative;aspect-ratio:3/4;max-height:360px;margin:14px auto 6px;border-radius:18px;overflow:hidden;background:#000}
+.cmp-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.cmp-clip{position:absolute;inset:0;overflow:hidden}
+.cmp-divider{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 12px rgba(0,0,0,.7);pointer-events:none}
+.cmp-tag{position:absolute;bottom:10px;padding:3px 9px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font-size:.74rem;font-weight:700;pointer-events:none}
+.cmp-left{left:10px}.cmp-right{right:10px}
+.cmp-slider{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+.compare-meta{text-align:center;margin:0 0 12px}
+.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:12px}
+.photo-tile{margin:0;border-radius:14px;overflow:hidden;background:var(--raised)}
+.photo-tile img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover}
+.photo-tile figcaption{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px 8px;font-size:.74rem;color:var(--muted)}
+.photo-tile .icon-button{width:28px;height:28px;min-height:28px}

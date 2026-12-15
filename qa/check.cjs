@@ -1471,8 +1471,49 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeFilter:'all'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v38<\/strong>/);
+assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v39<\/strong>/);
 assert.doesNotMatch(st.node('#main').innerHTML,/Wikimedia Commons/);
+// Phase 1 (v39): set kinds (W/D/F), warm-up exclusion, pinned setup notes, pin stacks, Smith plates, History sheet & plank hold stopwatch.
+{
+ assert.equal(st.run("validSet({reps:10,kg:20})"),true);
+ assert.equal(st.run("validSet({reps:8,kg:10,kind:'w'})"),true);
+ assert.equal(st.run("validSet({reps:10,kg:20,kind:'d'})"),true);
+ assert.equal(st.run("validSet({reps:10,kg:20,kind:'f'})"),true);
+ assert.equal(st.run("validSet({reps:10,kg:20,kind:'x'})"),false);
+ assert.equal(st.run("workingSets([{reps:8,kg:10,kind:'w'},{reps:10,kg:20}]).length"),1);
+ assert.deepStrictEqual(JSON.parse(st.run("JSON.stringify(platesPerSide(40))")),[[20,'blue']]);
+ assert.deepStrictEqual(JSON.parse(st.run("JSON.stringify(platesPerSide(35))")),[[15,'yellow'],[2.5,'slate']]);
+ assert.match(st.run("plateBarHtml('smithPress',40)"),/plate-blue">20<\/i>/);
+ st.run("weightStacks={pulldown:[15,22.5,30,37.5]}");
+ assert.equal(st.run("stackStep('pulldown',22.5,1)"),30);
+ assert.equal(st.run("stackStep('pulldown',22.5,-1)"),15);
+ assert.equal(st.run("parseRecord('ff-lift-notes','{\"press\":\"Bench notch 3\"}')!==undefined"),true);
+ assert.equal(st.run("parseRecord('ff-stacks','{\"pulldown\":[15,22.5,30]}')!==undefined"),true);
+ assert.match(st.run("holdStopwatchHtml('plank','2026-12-09')"),/data-hold-start="plank"/);
+ assert.match(st.run("liftHistorySheet('press','2026-12-09')"),/Pinned setup note/);
+ st.run("weightStacks={}");
+ // Phase 2 + Phase 3: regression trendlines, dual-stem BP, 3D muscle atlas & recovery, day-off streak bridge, places, AI meal paste, tools, milestones & recap.
+ assert.equal(st.run("fitTrend([['2026-12-01',75],['2026-12-08',74.5],['2026-12-15',74]]).slopePerWeek"),-0.5);
+ assert.equal(st.run("fitTrend([['2026-12-01',75],['2026-12-08',75.05],['2026-12-15',75]]).flat"),true);
+ st.run("checkins={'2026-12-07':{systolic:118,diastolic:76},'2026-12-09':{systolic:124,diastolic:80}}");
+ assert.match(st.run("bpChart(28)"),/Normal <strong>1\/2<\/strong>[\s\S]*bp-stem/);
+ st.run("checkins={}");
+ assert.equal(st.run("muscleHeatArray('recovery').length"),16);
+ assert.match(st.run("muscleCard()"),/data-atlas-canvas/);
+ assert.match(st.run("milestonesCard()"),/Milestones/);
+ assert.match(st.run("recapSheet()"),/Monthly recap/);
+ assert.match(st.run("toolsSheet(60,8,0)"),/Estimated 1RM/);
+ assert.deepStrictEqual(JSON.parse(st.run("JSON.stringify(parseAiMeal('Paneer wrap — 460 kcal, 32g protein'))")),{name:'Paneer wrap',kcal:460,protein:32});
+ assert.equal(st.run("parseAiMeal('no numbers here')"),null);
+ assert.equal(st.run("parseRecord('ff-days-off','{\"2026-12-09\":\"travel\"}')!==undefined"),true);
+ assert.equal(st.run("parseRecord('ff-days-off','{\"2026-12-09\":\"party\"}')"),undefined);
+ assert.equal(st.run("parseRecord('ff-muscle-goals','{\"Chest\":14}')!==undefined"),true);
+ assert.equal(st.run("parseRecord('ff-session-feel','{\"2026-12-09\":{\"stars\":4.5,\"strain\":4}}')!==undefined"),true);
+ // Day-off pass bridges streak across an unlogged rest/travel day.
+ st.run("today='2026-12-09';log={'2026-12-07':{scheduleVersion:2,0:'done',1:'done',3:'done'},'2026-12-09':{scheduleVersion:2,0:'done',1:'done',3:'done'}};daysOff={'2026-12-08':'travel'}");
+ assert.equal(st.run("streak()"),2);
+ st.run("daysOff={};log={}");
+}
 // 3D exercise viewer: hypertrophy rep tempo curve, arc kinematics, and upgraded controls.
 assert.equal(st.run("repTempo(0.16,false).label"),'Drive · Exhale');
 assert.equal(st.run("repTempo(0.38,false).t"),1);

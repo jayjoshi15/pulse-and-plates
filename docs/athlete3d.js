@@ -565,3 +565,198 @@ window.createAthlete3D = function createAthlete3D(canvas, { quality = 0, onReady
   lost: () => disposed || !!renderer.getContext()?.isContextLost()
  };
 };
+
+// Interactive 360° 3D Muscle Heat & Recovery Atlas for #progress (reuses cached athlete.glb, zero extra downloads).
+function attachHeatShader(mat, u) {
+ mat.onBeforeCompile = shader => {
+  Object.assign(shader.uniforms, u);
+  shader.vertexShader = 'varying vec3 vBindPos;\n' + shader.vertexShader.replace(
+   '#include <begin_vertex>',
+   '#include <begin_vertex>\nvBindPos = position;'
+  );
+  shader.fragmentShader = `
+uniform vec4 uH0;
+uniform vec4 uH1;
+uniform vec4 uH2;
+uniform vec4 uH3;
+uniform float uMode;
+varying vec3 vBindPos;
+float hEll(vec3 p, vec3 c, vec3 r){ return smoothstep(1.18, 0.30, length((p - c) / r)); }
+float hSeg(vec3 p, vec3 a, vec3 b, float r){
+ vec3 pa = p - a, ba = b - a;
+ float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+ return smoothstep(r * 1.32, r * 0.34, length(pa - ba * h));
+}
+void accH(float w, float val, inout float bestW, inout float bestVal){
+ if(w * (0.35 + abs(val)) > bestW * (0.35 + abs(bestVal)) && w > 0.04){ bestW = w; bestVal = val; }
+}
+vec3 heatRamp(float v, float mode){
+ float t = clamp(v, 0.0, 1.0);
+ if(mode > 0.5){
+  // Recovery mode: 0 = fatigued coral-red, 0.5 = recovering amber, 1 = fresh emerald-lime
+  vec3 tired = vec3(0.98, 0.22, 0.22);
+  vec3 mid = vec3(1.0, 0.65, 0.06);
+  vec3 fresh = vec3(0.22, 0.86, 0.42);
+  return t < 0.5 ? mix(tired, mid, t * 2.0) : mix(mid, fresh, (t - 0.5) * 2.0);
+ }
+ // Volume mode: 0 = idle slate, 0.5 = warm amber, 1 = vibrant coral-lime peak
+ vec3 low = vec3(0.98, 0.56, 0.08);
+ vec3 high = vec3(0.98, 0.14, 0.24);
+ return mix(low, high, t);
+}
+` + shader.fragmentShader.replace(
+   '#include <color_fragment>',
+   `#include <color_fragment>
+   float gHeatW = 0.0, gHeatV = 0.0;
+   {
+    vec3 bp = vec3(vBindPos.x, vBindPos.y * 1.07 + 0.94, vBindPos.z);
+    vec3 bm = vec3(abs(bp.x), bp.y, bp.z);
+    accH(hEll(bm, vec3(0.085, 1.36, 0.095), vec3(0.098, 0.078, 0.075)), uH0.x, gHeatW, gHeatV);
+    accH(hEll(bm, vec3(0.195, 1.43, 0.042), vec3(0.072, 0.072, 0.062)), uH0.y, gHeatW, gHeatV);
+    accH(hEll(bm, vec3(0.228, 1.44, -0.012), vec3(0.078, 0.076, 0.062)), uH0.z, gHeatW, gHeatV);
+    accH(hEll(bm, vec3(0.185, 1.42, -0.075), vec3(0.074, 0.070, 0.064)), uH0.w, gHeatW, gHeatV);
+    accH(hSeg(bm, vec3(0.25, 1.39, 0.015), vec3(0.41, 1.24, 0.025), 0.072) * smoothstep(-0.055, 0.005, bp.z), uH1.x, gHeatW, gHeatV);
+    accH(hSeg(bm, vec3(0.24, 1.37, -0.05), vec3(0.41, 1.22, -0.04), 0.074) * smoothstep(0.015, -0.045, bp.z), uH1.y, gHeatW, gHeatV);
+    accH(hSeg(bm, vec3(0.43, 1.21, 0.0), vec3(0.58, 1.06, 0.065), 0.068), uH1.z, gHeatW, gHeatV);
+    accH(hEll(bm, vec3(0.135, 1.27, -0.072), vec3(0.082, 0.15, 0.085)), uH1.w, gHeatW, gHeatV);
+    accH(max(hEll(bm, vec3(0.075, 1.39, -0.10), vec3(0.10, 0.10, 0.07)), hEll(bm, vec3(0.082, 1.49, -0.05), vec3(0.10, 0.06, 0.072))), uH2.x, gHeatW, gHeatV);
+    accH(hEll(bm, vec3(0.055, 1.09, -0.095), vec3(0.078, 0.12, 0.068)), uH2.y, gHeatW, gHeatV);
+    accH(hEll(bp, vec3(0.0, 1.16, 0.11), vec3(0.09, 0.148, 0.075)), uH2.z, gHeatW, gHeatV);
+    accH(hEll(bm, vec3(0.125, 1.12, 0.025), vec3(0.062, 0.115, 0.082)), uH2.w, gHeatW, gHeatV);
+    accH(hEll(bm, vec3(0.085, 0.90, -0.105), vec3(0.095, 0.098, 0.085)), uH3.x, gHeatW, gHeatV);
+    accH(hEll(bm, vec3(0.10, 0.69, 0.065), vec3(0.09, 0.20, 0.085)), uH3.y, gHeatW, gHeatV);
+    accH(hEll(bm, vec3(0.10, 0.69, -0.065), vec3(0.088, 0.195, 0.082)), uH3.z, gHeatW, gHeatV);
+    accH(hEll(bm, vec3(0.115, 0.35, -0.055), vec3(0.072, 0.135, 0.078)), uH3.w, gHeatW, gHeatV);
+    float activeMask = uMode > 0.5 ? step(0.001, gHeatW) * 0.72 : smoothstep(0.02, 0.18, gHeatV) * 0.80;
+    vec3 hc = heatRamp(gHeatV, uMode);
+    diffuseColor.rgb = mix(diffuseColor.rgb, hc * 0.92 + diffuseColor.rgb * 0.22, gHeatW * activeMask);
+   }`
+  ).replace(
+   '#include <emissivemap_fragment>',
+   `#include <emissivemap_fragment>
+   {
+    float eMask = uMode > 0.5 ? step(0.001, gHeatW) * 0.16 : smoothstep(0.05, 0.25, gHeatV) * 0.24;
+    totalEmissiveRadiance += heatRamp(gHeatV, uMode) * gHeatW * eMask;
+   }`
+  );
+ };
+ mat.needsUpdate = true;
+}
+
+window.createMuscleMap3D = function createMuscleMap3D(canvas, { onReady } = {}) {
+ let renderer;
+ try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+ } catch { return null; }
+ renderer.toneMapping = THREE.ACESFilmicToneMapping;
+ renderer.toneMappingExposure = 1.08;
+ renderer.outputColorSpace = THREE.SRGBColorSpace;
+ renderer.setClearColor(0x07080b, 1);
+
+ const scene = new THREE.Scene();
+ const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
+ scene.add(new THREE.HemisphereLight(0xdce8ff, 0x1a1e26, 1.05));
+ const key = new THREE.DirectionalLight(0xfff6ee, 2.1);
+ key.position.set(2.2, 3.8, 3.0);
+ scene.add(key);
+ const fill = new THREE.DirectionalLight(0x9bc0ff, 0.9);
+ fill.position.set(-2.6, 2.0, 1.6);
+ scene.add(fill);
+ const rim = new THREE.DirectionalLight(0xc8e4ff, 1.15);
+ rim.position.set(0.3, 2.6, -3.2);
+ scene.add(rim);
+
+ const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(3.2, 3.2),
+  new THREE.MeshBasicMaterial({ map: getFloorTexture(), transparent: true, depthWrite: false })
+ );
+ floor.rotation.x = -Math.PI / 2;
+ floor.position.y = 0.004;
+ scene.add(floor);
+
+ const u = {
+  uH0: { value: new THREE.Vector4() },
+  uH1: { value: new THREE.Vector4() },
+  uH2: { value: new THREE.Vector4() },
+  uH3: { value: new THREE.Vector4() },
+  uMode: { value: 0.0 }
+ };
+
+ let avatar = null, ready = false, disposed = false, lastState = null;
+
+ function draw(levels, mode, yawDeg) {
+  lastState = [levels, mode, yawDeg];
+  if (!ready || disposed) return;
+  const w = canvas.clientWidth || 300, h = canvas.clientHeight || 320;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+   renderer.setPixelRatio(dpr);
+   renderer.setSize(w, h, false);
+  }
+  cam.aspect = w / h;
+  cam.updateProjectionMatrix();
+  const a = levels || [];
+  u.uH0.value.set(a[0] || 0, a[1] || 0, a[2] || 0, a[3] || 0);
+  u.uH1.value.set(a[4] || 0, a[5] || 0, a[6] || 0, a[7] || 0);
+  u.uH2.value.set(a[8] || 0, a[9] || 0, a[10] || 0, a[11] || 0);
+  u.uH3.value.set(a[12] || 0, a[13] || 0, a[14] || 0, a[15] || 0);
+  u.uMode.value = mode === 'recovery' ? 1.0 : 0.0;
+
+  const rad = (yawDeg || 0) * Math.PI / 180;
+  const dist = 3.68;
+  cam.position.set(Math.sin(rad) * dist, 1.12, Math.cos(rad) * dist);
+  cam.lookAt(0, 0.90, 0);
+  renderer.render(scene, cam);
+ }
+
+ loadAthleteAsset().then(gltf => {
+  if (disposed) return;
+  avatar = cloneSkinned(gltf.scene);
+  avatar.scale.setScalar(0.96);
+  const bones = {};
+  avatar.traverse(o => {
+   if (o.isBone) bones[o.name] = o;
+   if (o.isMesh) { o.frustumCulled = false; attachHeatShader(o.material, u); }
+  });
+  avatar.updateMatrixWorld(true);
+  // Natural anatomical standing stance: swing arms smoothly down beside torso in world space
+  const wp = name => bones[name].getWorldPosition(new THREE.Vector3());
+  const swing = (name, childName, targetDir) => {
+   const b = bones[name], c = bones[childName];
+   if (!b || !c) return;
+   avatar.updateMatrixWorld(true);
+   const cur = wp(childName).sub(wp(name)).normalize();
+   const dst = targetDir.clone().normalize();
+   const deltaW = new THREE.Quaternion().setFromUnitVectors(cur, dst);
+   const parentW = new THREE.Quaternion();
+   b.parent.getWorldQuaternion(parentW);
+   const curW = new THREE.Quaternion();
+   b.getWorldQuaternion(curW);
+   b.quaternion.copy(parentW.invert().multiply(deltaW.multiply(curW)));
+   avatar.updateMatrixWorld(true);
+  };
+  swing('Bip01_L_UpperArm', 'Bip01_L_Forearm', new THREE.Vector3(0.24, -0.96, 0.04));
+  swing('Bip01_L_Forearm', 'Bip01_L_Hand', new THREE.Vector3(0.14, -0.98, 0.08));
+  swing('Bip01_R_UpperArm', 'Bip01_R_Forearm', new THREE.Vector3(-0.24, -0.96, 0.04));
+  swing('Bip01_R_Forearm', 'Bip01_R_Hand', new THREE.Vector3(-0.14, -0.98, 0.08));
+  // Ground feet neatly on studio floor
+  const box = new THREE.Box3().setFromObject(avatar);
+  if (Number.isFinite(box.min.y)) avatar.position.y -= box.min.y;
+  scene.add(avatar);
+  ready = true;
+  if (lastState) draw(...lastState);
+  onReady?.();
+ }).catch(() => {});
+
+ return {
+  draw,
+  isReady: () => ready,
+  dispose() {
+   disposed = true;
+   floor.geometry.dispose(); floor.material.dispose();
+   if (avatar) avatar.traverse(o => { if (o.isMesh && o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
+   renderer.dispose();
+   try { renderer.getContext()?.getExtension('WEBGL_lose_context')?.loseContext(); } catch {}
+  }
+ };
+};
