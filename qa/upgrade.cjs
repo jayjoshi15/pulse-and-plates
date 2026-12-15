@@ -57,10 +57,12 @@ async function main() {
   });
   await page.goto(root + '#gym');
   await page.locator('[data-gym="0"]').click();
+  if (await page.locator('[data-lift-sheet="press"]').count()) await page.locator('[data-lift-sheet="press"]').click();
   const press = page.locator('[data-lift="press"]');
   await press.getByLabel('Reps', {exact: true}).fill('11');
   await press.getByLabel('Load in kg').fill('15');
   await press.getByRole('button', {name: 'Save set'}).click();
+  if (await page.locator('#sheet[open]').count()) { await page.keyboard.press('Escape'); await page.locator('#sheet').waitFor({state: 'hidden'}); }
   const records = () => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)])));
   const before = await records();
 

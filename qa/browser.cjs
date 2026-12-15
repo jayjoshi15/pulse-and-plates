@@ -813,6 +813,29 @@ async function main(){
   await menu.waitFor({state:'hidden'});
   assert.equal(await mobile.locator('#tabbar [aria-current]').count(),0);
   assert.equal(await fits(mobile),true);
+  // Scroll & bottom-bar regression: fixed tabbar must not use transform, must not move during scroll, and sheets must lock background scroll and dismiss on backdrop tap.
+  await mobile.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
+  await mobile.locator('.rings-card').waitFor();
+  const scrollReg=await mobile.evaluate(async()=>{
+   const tab=document.querySelector('#tabbar'), cs=getComputedStyle(tab);
+   const r0=tab.getBoundingClientRect();
+   window.scrollTo(0,Math.max(0,document.documentElement.scrollHeight-innerHeight));
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   const r1=tab.getBoundingClientRect();
+   window.scrollTo(0,0);
+   return {pos:cs.position,transform:cs.transform,top0:Math.round(r0.top),top1:Math.round(r1.top),left0:Math.round(r0.left),left1:Math.round(r1.left)};
+  });
+  assert.equal(scrollReg.pos,'fixed');
+  assert.equal(scrollReg.transform,'none');
+  assert.equal(scrollReg.top0,scrollReg.top1);
+  assert.equal(scrollReg.left0,scrollReg.left1);
+  await mobile.locator('#tabbar').getByRole('link',{name:'Meals',exact:true}).click();
+  await mobile.locator('[data-meal-options]').click();
+  await mobile.locator('#sheet[open]').waitFor();
+  assert.equal(await mobile.evaluate(()=>getComputedStyle(document.body).overflow),'hidden');
+  await mobile.mouse.click(10,10);
+  await mobile.locator('#sheet').waitFor({state:'hidden'});
+  assert.equal(await mobile.evaluate(()=>document.body.classList.contains('sheet-open')),false);
   await menuFlow(browser);
   await todayFlow(browser);
   await askFlow(browser);
