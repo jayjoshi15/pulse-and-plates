@@ -2295,7 +2295,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='35';
+const appVersion='36';
 function storageBytes(){
  try{
   const data=backupData().data;
@@ -2418,17 +2418,21 @@ function bindTopbar(){
 }
 function render(scroll=false,focus){
  const page=route(), entering=page!==lastPage;
- if(entering)targetsShown=null;
+ if(entering){targetsShown=null;if(typeof releaseAllFigures==='function')releaseAllFigures()}
  lastPage=page;
  const parent=parentOf(page);
- const link=(key,label,current)=>'<a href="#'+key+'"'+(current?' aria-current="page"':'')+'>'+svg(key,current)+label+'</a>';
- document.querySelector('#nav').innerHTML=Object.entries(tabs).map(([key,label])=>link(key,label,parent===key)).join('')+
-  '<span class="nav-gap" aria-hidden="true"></span>'+Object.entries(extras).map(([key,label])=>link(key,label,page===key)).join('');
- document.querySelector('#tabbar').innerHTML=Object.entries(tabs).map(([key,label])=>'<a href="#'+key+'"'+(parent===key?' aria-current="page"':'')+'>'+svg(key,parent===key)+'<span>'+label+'</span></a>').join('');
+ const navEl=document.querySelector('#nav'), tabEl=document.querySelector('#tabbar');
+ if(entering||!navEl.innerHTML){
+  const link=(key,label,current)=>'<a href="#'+key+'"'+(current?' aria-current="page"':'')+'>'+svg(key,current)+label+'</a>';
+  navEl.innerHTML=Object.entries(tabs).map(([key,label])=>link(key,label,parent===key)).join('')+
+   '<span class="nav-gap" aria-hidden="true"></span>'+Object.entries(extras).map(([key,label])=>link(key,label,page===key)).join('');
+  tabEl.innerHTML=Object.entries(tabs).map(([key,label])=>'<a href="#'+key+'"'+(parent===key?' aria-current="page"':'')+'>'+svg(key,parent===key)+'<span>'+label+'</span></a>').join('');
+ }
  // New pages ease in; re-renders on the same page (a tap or a save) stay still.
  main.setAttribute('data-enter',String(entering));
  // Keep open sections open: the toggle event can arrive after a quick re-render.
  for(const fold of main.querySelectorAll('details[id]'))opened.set(fold.id,fold.open);
+ if(typeof releaseAllFigures==='function')releaseAllFigures();
  main.innerHTML=pages[page]();
  updateProfile();
  if(page==='recipes'){document.querySelector('#search').value=query;results()}

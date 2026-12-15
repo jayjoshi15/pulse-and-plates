@@ -1470,7 +1470,7 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeFilter:'all'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v35<\/strong>/);
+assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v36<\/strong>/);
 assert.doesNotMatch(st.node('#main').innerHTML,/Wikimedia Commons/);
 assert.equal(st.run("studioFigures.has('press')&&studioFigures.has('fly')&&studioFigures.has('curl')"),true);
 // 3D exercise viewer: hypertrophy rep tempo curve, arc kinematics, and upgraded controls.

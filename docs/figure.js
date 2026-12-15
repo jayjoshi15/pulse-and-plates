@@ -1002,10 +1002,10 @@ vec3 normalAt(vec3 p){
 float shadow(vec3 ro,vec3 rd,float tmax){
  float res=1.,t=.018;
  for(int i=0;i<36;i++){
-  if(float(i)>=mix(14.,36.,HQ))break;
+  if(float(i)>=mix(10.,36.,HQ))break;
   float h=map(ro+rd*t).x;
   res=min(res,11.*h/t);
-  t+=clamp(h,.012,.18);
+  t+=clamp(h,.015,.22);
   if(res<.002||t>tmax)break;
  }
  return clamp(res,0.,1.);
@@ -1014,7 +1014,7 @@ float shadow(vec3 ro,vec3 rd,float tmax){
 float occlusion(vec3 p,vec3 n){
  float o=0.,s=1.;
  for(int i=1;i<=5;i++){
-  if(float(i)>mix(4.,5.,HQ))break;
+  if(float(i)>mix(3.,5.,HQ))break;
   float h=.01+.048*float(i);
   o+=(h-map(p+n*h).x)*s;
   s*=.7;
@@ -1220,10 +1220,10 @@ void main(){
   float tn=max(-bb-sqrt(disc),0.),tf=min(-bb+sqrt(disc),tFloor);
   float tt=tn;
   for(int i=0;i<150;i++){
-   if(float(i)>=mix(88.,150.,HQ)||tt>tf)break;
+   if(float(i)>=mix(58.,150.,HQ)||tt>tf)break;
    vec2 h=map(ro+rd*tt);
-   if(h.x<.0006*tt){t=tt;hit=h;break;}
-   tt+=h.x*.84;
+   if(h.x<mix(.0014,.0006,HQ)*tt){t=tt;hit=h;break;}
+   tt+=h.x*mix(.92,.84,HQ);
   }
  }
 
@@ -1233,7 +1233,7 @@ void main(){
  } else if(tFloor<1e4){
   vec3 p=ro+rd*tFloor;
   float sh=shadow(p+vec3(0.,.002,0.),key,3.2);
-  float ao=occlusion(p,vec3(0.,1.,0.));
+  float ao=HQ>.5?occlusion(p,vec3(0.,1.,0.)):1.;
   vec2 fp=p.xz-BS.xz;
   float r2=dot(fp,fp);
   float rDist=sqrt(r2);
@@ -1245,10 +1245,10 @@ void main(){
   vec3 floorBase=vec3(.042,.047,.060)*grain*pool+vec3(.32,.48,.76)*(ring1+ring2);
   floorBase*=mix(1.,.24,(1.-sh)*pool)*mix(.34,1.,ao);
 
-  // Real raymarched planar floor reflection (subtle moody mirror reflection of the athlete & glowing muscles!).
+  // Raymarched planar floor reflection runs only on HQ offline posters so live 3D stays ultra-fast & cool.
   vec3 reflCol=vec3(0.);
   float reflFade=smoothstep(1.85,.12,rDist);
-  if(reflFade>.02){
+  if(HQ>.5&&reflFade>.02){
    vec3 rrd=reflect(rd,vec3(0.,1.,0.));
    vec3 rro=p+vec3(0.,.004,0.);
    vec3 roc=rro-BS.xyz;float rbb=dot(roc,rrd);float rcc=dot(roc,roc)-BS.w*BS.w;float rdisc=rbb*rbb-rcc;
@@ -1525,6 +1525,9 @@ function repTempo(phase,isHold){
 
 // Keep at most 2 active WebGL contexts so iPhone Safari never hits its context limit when browsing lifts.
 const liveFigures=[];
+function releaseAllFigures(){
+ while(liveFigures.length)liveFigures[0].release();
+}
 
 function figureViewer(key) {
  return `<div class="figure-viewer" data-figure="${key}">
@@ -1566,12 +1569,15 @@ function connectFigure(viewer) {
  const isStudio=studioFigures.has(key);
  // The stage stays dark in both themes so the live figure matches the poster images.
  const light=false;
- let figure=null,camera,yaw=model.view,elev=model.elev||10,position=0,frame=0,elapsed=0,swayTime=0,lastTick=0,drag=null,started=false,slow=false,orbit=false,playing=false,mode=isStudio?'photo':'3d',pan=0,tilt=0;
+ let figure=null,camera,yaw=model.view,elev=model.elev||10,position=0,frame=0,elapsed=0,swayTime=0,lastTick=0,last3dDraw=0,drag=null,started=false,slow=false,orbit=false,playing=false,inView=true,io=null,mode=isStudio?'photo':'3d',pan=0,tilt=0;
  const size=()=>{
-  const scale=Math.min(window.devicePixelRatio||1,1.6);
-  const width=Math.max(160,Math.round(canvas.clientWidth*scale));
-  canvas.width=width;
-  canvas.height=Math.round(width*.5);
+  const dpr=window.devicePixelRatio||1;
+  // Photo texture mode is ultra-light (<0.3ms) so render crisp Retina; 3D raymarch caps at 1x/560px to keep GPU cool.
+  const maxW=mode==='photo'?960:560;
+  const scale=mode==='photo'?Math.min(dpr,1.5):Math.min(dpr,1);
+  const width=Math.min(maxW,Math.max(160,Math.round(canvas.clientWidth*scale)));
+  const height=Math.round(width*.5);
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
  };
  const stopLoop=()=>{
   cancelAnimationFrame(frame);
@@ -1585,10 +1591,11 @@ function connectFigure(viewer) {
  const release=()=>{
   playing=false;orbit=false;
   stopLoop();
+  if(io){io.disconnect();io=null}
   if(play){play.textContent='Play rep';play.setAttribute('aria-pressed','false')}
   if(orbitBtn)orbitBtn.setAttribute('aria-pressed','false');
   if(figure){figure.dispose();figure=null}
-  started=false;mode=isStudio?'photo':'3d';pan=0;tilt=0;
+  started=false;mode=isStudio?'photo':'3d';pan=0;tilt=0;inView=true;
   yaw=model.view;elev=model.elev||10;
   canvas.hidden=true;poster.hidden=false;
   viewer.classList.remove('live');
@@ -1605,8 +1612,9 @@ function connectFigure(viewer) {
   hintTag.hidden=false;
  };
  const begin=(wantMode=mode)=>{
+  const changed=mode!==wantMode;
   mode=wantMode;
-  if(started){updateHint();return !!figure}
+  if(started){if(changed)size();updateHint();return !!figure}
   while(liveFigures.length>=2){
    const oldest=liveFigures.find(item=>item!==handle);
    if(oldest)oldest.release();else break;
@@ -1623,6 +1631,13 @@ function connectFigure(viewer) {
   viewer.classList.add('live');
   if(backBtn)backBtn.hidden=false;
   updateHint();
+  if(typeof IntersectionObserver==='function'&&!io){
+   io=new IntersectionObserver(([entry])=>{
+    inView=!!entry?.isIntersecting;
+    if(inView&&(playing||orbit))ensureLoop();
+   },{threshold:0.05});
+   io.observe(viewer);
+  }
   return true;
  };
  const draw=(yawNow=yaw,elevNow=elev)=>{
@@ -1636,7 +1651,9 @@ function connectFigure(viewer) {
   figure.draw(model,position,yawNow,muscles,camera,elevNow);
  };
  const tick=time=>{
-  if(!viewer.isConnected||viewer.closest('dialog:not([open])')){release();return}
+  if(!viewer.isConnected||viewer.closest('dialog:not([open])')||viewer.closest('details:not([open])')){release();return}
+  if(document.hidden){stop();return}
+  if(!inView){stopLoop();return}
   if(!lastTick)lastTick=time;
   const dt=Math.min(100,time-lastTick);
   lastTick=time;
@@ -1651,14 +1668,21 @@ function connectFigure(viewer) {
    yaw=(yaw+dt*.032+540)%360-180;
   }
   swayTime+=dt*.001;
-  // Subtle cinematic studio camera parallax breathing while playing so depth reads unmistakably 3D.
-  const swayYaw=(playing&&!orbit&&!drag)?Math.sin(swayTime*.75)*7.5:0;
-  const swayElev=(playing&&!orbit&&!drag)?Math.sin(swayTime*.5)*1.8:0;
-  draw(yaw+swayYaw,Math.max(-4,Math.min(52,elev+swayElev)));
+  // Cap heavy 3D raymarching at ~30fps so scrolling & UI stay buttery smooth; lightweight photo mode runs full 60fps.
+  const is3d=mode!=='photo'||!figure?.hasPhoto();
+  if(!is3d||!last3dDraw||time-last3dDraw>=30){
+   last3dDraw=time;
+   const swayYaw=(playing&&!orbit&&!drag)?Math.sin(swayTime*.75)*7.5:0;
+   const swayElev=(playing&&!orbit&&!drag)?Math.sin(swayTime*.5)*1.8:0;
+   draw(yaw+swayYaw,Math.max(-4,Math.min(52,elev+swayElev)));
+  }
   if(playing||orbit)frame=requestAnimationFrame(tick);
   else stopLoop();
  };
- const ensureLoop=()=>{if(!frame){lastTick=0;frame=requestAnimationFrame(tick)}};
+ const ensureLoop=()=>{if(!frame&&inView&&!document.hidden){lastTick=0;last3dDraw=0;frame=requestAnimationFrame(tick)}};
+ for(const parentDetails of [viewer.closest('.how-to'),viewer.closest('.lift')]){
+  parentDetails?.addEventListener('toggle',()=>{if(!parentDetails.open&&started)release()});
+ }
  play?.addEventListener('click',()=>{
   if(playing){stop();return}
   if(!begin(isStudio?'photo':'3d'))return;
