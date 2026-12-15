@@ -1,5 +1,5 @@
 // Bump version together with the ?v= query strings in index.html whenever an asset changes.
-const version = '37';
+const version = '38';
 const cachePrefix = 'pulse-and-plates:' + self.registration.scope + ':';
 const cacheName = cachePrefix + version;
 const root = self.registration.scope;
@@ -8,7 +8,7 @@ const toUrls = list => list.map(file => new URL(file, root).href);
 // Core shell, scripts, styles, 32 exercise posters and 42 small square thumbnails (~1.1 MB total)
 // precache atomically during install so updates finish quickly even on cellular connections.
 const coreAssets = toUrls([
-  './', './index.html', ...['styles.css', 'data.js', 'training.js', 'figure.js', 'app.js'].map(file => './' + file + '?v=' + version),
+  './', './index.html', ...['styles.css', 'data.js', 'training.js', 'figure.js', 'athlete3d.js', 'app.js'].map(file => './' + file + '?v=' + version),
   './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png',
   './assets/figures/birdDog.webp',
   './assets/figures/cable.webp',
@@ -86,8 +86,13 @@ const coreAssets = toUrls([
   './assets/meals/thumbs/toorchilla.webp',
 ]);
 
-// Full 800 x 800 meal photos (~6.3 MB) warm in resilient chunks so one slow request never blocks install.
+// Full 800 x 800 meal photos and the 3D rigged human athlete bundle warm in resilient chunks so install stays fast.
 const mealFullAssets = toUrls([
+  './assets/athlete.glb',
+  './vendor/three.module.min.js',
+  './vendor/GLTFLoader.js',
+  './vendor/BufferGeometryUtils.js',
+  './vendor/meshopt_decoder.module.js',
   './assets/meals/acharitofu.webp',
   './assets/meals/bhurji.webp',
   './assets/meals/chaased.webp',

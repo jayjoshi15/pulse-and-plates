@@ -1273,9 +1273,10 @@ for(const file of fs.readdirSync(path.join(docs,'assets/meals/thumbs')))assert.o
 const version=vm.runInContext('version',worker);
 const html=fs.readFileSync(path.join(docs,'index.html'),'utf8');
 const queries=[...html.matchAll(/\?v=(\w+)/g)].map(match=>match[1]);
-assert.equal(queries.length,5);
+assert.equal(queries.length,6);
 assert.ok(queries.every(query=>query===version),'index.html ?v= must match the service worker version');
-for(const file of ['data','training','figure','app'])assert.ok(cached.includes(scope+file+'.js?v='+version));
+for(const file of ['data','training','figure','athlete3d','app'])assert.ok(cached.includes(scope+file+'.js?v='+version));
+assert.ok(cached.includes(scope+'assets/athlete.glb'));
 assert.ok(cached.includes(scope+'styles.css?v='+version));
 
 // Appearance: Dark OLED by default. Light and System persist, apply before render and travel in backups.
@@ -1470,9 +1471,8 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeFilter:'all'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v37<\/strong>/);
+assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v38<\/strong>/);
 assert.doesNotMatch(st.node('#main').innerHTML,/Wikimedia Commons/);
-assert.equal(st.run("studioFigures.has('press')&&studioFigures.has('fly')&&studioFigures.has('curl')"),true);
 // 3D exercise viewer: hypertrophy rep tempo curve, arc kinematics, and upgraded controls.
 assert.equal(st.run("repTempo(0.16,false).label"),'Drive · Exhale');
 assert.equal(st.run("repTempo(0.38,false).t"),1);

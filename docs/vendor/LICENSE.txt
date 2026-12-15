@@ -1,0 +1,3 @@
+Third-party MIT-licensed assets bundled for offline use:
+- Three.js (r170), GLTFLoader, BufferGeometryUtils, and MeshoptDecoder: MIT License (https://github.com/mrdoob/three.js)
+- Microsoft Rocketbox Avatar (docs/assets/athlete.glb, derived from sports-male-01): MIT License (https://github.com/microsoft/Microsoft-Rocketbox)

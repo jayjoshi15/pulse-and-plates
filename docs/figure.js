@@ -1336,64 +1336,7 @@ function figureCallouts(key,model,t,yaw,camera,aspect) {
  return result;
 }
 
-// Lifts with photorealistic 3D studio renders: Play rep animates the real studio athlete directly; Turn/360° opens 3D angle view.
-const studioFigures = new Set(['press','incline','fly','pushUp','smithPress','pulldown','machinePress','pecDeck','curl']);
-
-const photoShader = `
-precision highp float;
-uniform vec2 uRes;
-uniform sampler2D uTex;
-uniform float uT;
-uniform float uPhase;
-uniform float uPan;
-uniform float uTilt;
-
-vec3 sampleHalf(vec2 p,float side){
- // p in [0,1]x[0,1] for one half of the 2:1 studio poster; extend outer studio columns cleanly outside [0,1].
- vec2 q=vec2(clamp(p.x,.015,.985),clamp(p.y,.005,.995));
- float u=side*.5+q.x*.5;
- return texture2D(uTex,vec2(u,1.-q.y)).rgb;
-}
-
-void main(){
- vec2 uv=gl_FragCoord.xy/uRes;
- float aspect=uRes.x/max(uRes.y,1.);
- // Subtle cinematic push-in zoom at peak contraction and gentle parallax when dragging.
- float zoom=1.03+.048*uT;
- vec2 c=(uv-.5)/zoom;
- c.x-=uPan*.06;
- c.y-=uTilt*.03;
- // Map 2:1 stage to centered 1:1 athlete frame (width 1/aspect of stage).
- float halfW=.5*aspect;
- vec2 p=vec2(c.x*aspect+.5,c.y+.5);
-
- // Crisp athletic transition curve: spend more time razor-sharp in Start & Peak poses, glide cleanly through mid-rep.
- float blend=smoothstep(.12,.88,uT);
- float mid=sin(blend*3.14159);
- // Subtle vertical drive lift during concentric/eccentric glide to amplify motion feel.
- vec2 pA=p+vec2(0.,-mid*.014);
- vec2 pB=p+vec2(0.,mid*.014);
-
- vec3 colA=sampleHalf(pA,0.);
- vec3 colB=sampleHalf(pB,1.);
- vec3 col=mix(colA,colB,blend);
-
- // Seamless dark OLED gym studio fade on side margins (zero horizontal pixel streaks!).
- float edgeMask=smoothstep(-.02,.10,p.x)*smoothstep(1.02,.90,p.x);
- vec3 studioBg=mix(vec3(.075,.08,.09),vec3(.032,.035,.042),smoothstep(.28,.62,uv.y));
- float vig=1.-.28*dot(uv-vec2(.5,.52),uv-vec2(.5,.52));
- col=mix(studioBg,col,edgeMask)*vig;
- col*=1.+.05*uT;
-
- // Sleek 3px bottom tempo progress bar (Apple Move crimson on drive/peak, crisp silver on lower/stretch).
- if(gl_FragCoord.y<4.){
-  float barFill=step(uv.x,uPhase);
-  vec3 barCol=mix(vec3(.65,.72,.82),vec3(.98,.07,.31),step(uPhase,.46));
-  col=mix(col*.45,barCol,barFill*.92);
- }
- gl_FragColor=vec4(col,1.);
-}`;
-
+// Fallback procedural WebGL figure (used only if Three.js athlete3d.js is unavailable).
 function createFigure(canvas,{quality=0,light=false}={}) {
  const gl=canvas.getContext('webgl',{antialias:false,alpha:false,preserveDrawingBuffer:true,powerPreference:'low-power'});
  if(!gl)return null;
@@ -1406,16 +1349,11 @@ function createFigure(canvas,{quality=0,light=false}={}) {
  };
  const vSrc='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
  const program=gl.createProgram();
- const photoProgram=gl.createProgram();
  try{
   gl.attachShader(program,compile(gl.VERTEX_SHADER,vSrc));
   gl.attachShader(program,compile(gl.FRAGMENT_SHADER,figureShader));
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
-  gl.attachShader(photoProgram,compile(gl.VERTEX_SHADER,vSrc));
-  gl.attachShader(photoProgram,compile(gl.FRAGMENT_SHADER,photoShader));
-  gl.linkProgram(photoProgram);
-  if(!gl.getProgramParameter(photoProgram,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(photoProgram));
  }catch(error){
   if(typeof console!=='undefined')console.warn('Figure shader unavailable',error);
   return null;
@@ -1423,58 +1361,19 @@ function createFigure(canvas,{quality=0,light=false}={}) {
  const buffer=gl.createBuffer();
  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
- const bindQuad=prog=>{
-  gl.useProgram(prog);
-  const attribute=gl.getAttribLocation(prog,'a');
-  gl.enableVertexAttribArray(attribute);
-  gl.vertexAttribPointer(attribute,2,gl.FLOAT,false,0,0);
- };
- bindQuad(program);
+ gl.useProgram(program);
+ const attribute=gl.getAttribLocation(program,'a');
+ gl.enableVertexAttribArray(attribute);
+ gl.vertexAttribPointer(attribute,2,gl.FLOAT,false,0,0);
  const at={};
  for(const name of ['uRes','J','TS','TU','TF','AN','MU','GA','GB','CO','CX','CY','CZ','BS','FT','HQ','GN','LIGHT','ACT'])at[name]=gl.getUniformLocation(program,name);
- const pat={};
- for(const name of ['uRes','uTex','uT','uPhase','uPan','uTilt'])pat[name]=gl.getUniformLocation(photoProgram,name);
  const flat=list=>new Float32Array(list.flat());
- let lighting=light,tex=null,photoReady=false;
- const uploadPhoto=img=>{
-  if(!img||!img.naturalWidth||gl.isContextLost())return;
-  if(!tex)tex=gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D,tex);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
-  photoReady=true;
- };
+ let lighting=light;
  return {
   setLight(value){lighting=value},
-  setPhoto(img){
-   if(!img)return;
-   if(img.complete&&img.naturalWidth)uploadPhoto(img);
-   else img.addEventListener('load',()=>uploadPhoto(img),{once:true});
-  },
-  hasPhoto:()=>photoReady,
-  drawPhoto(t,phase,pan=0,tilt=0){
-   if(!photoReady||!tex)return false;
-   const width=canvas.width,height=canvas.height;
-   gl.viewport(0,0,width,height);
-   bindQuad(photoProgram);
-   gl.activeTexture(gl.TEXTURE0);
-   gl.bindTexture(gl.TEXTURE_2D,tex);
-   gl.uniform1i(pat.uTex,0);
-   gl.uniform2f(pat.uRes,width,height);
-   gl.uniform1f(pat.uT,t);
-   gl.uniform1f(pat.uPhase,phase);
-   gl.uniform1f(pat.uPan,pan);
-   gl.uniform1f(pat.uTilt,tilt);
-   gl.drawArrays(gl.TRIANGLES,0,3);
-   return true;
-  },
   draw(model,t,yawDegrees,muscles,camera,elevOverride){
    const width=canvas.width,height=canvas.height;
    gl.viewport(0,0,width,height);
-   bindQuad(program);
    const scene=figureScene(model,t);
    const elev=elevOverride===undefined?(model.elev||10):elevOverride;
    const {origin,forward,right,upward}=cameraBasis(camera,yawDegrees,elev);
@@ -1566,15 +1465,14 @@ function connectFigure(viewer) {
  const model=figureModels[key]();
  const muscles=liftMuscles[key]||[[],[]];
  const isHold=key==='plank';
- const isStudio=studioFigures.has(key);
- // The stage stays dark in both themes so the live figure matches the poster images.
+ // The stage stays dark in both themes so the live 3D athlete matches the poster images.
  const light=false;
- let figure=null,camera,yaw=model.view,elev=model.elev||10,position=0,frame=0,elapsed=0,swayTime=0,lastTick=0,last3dDraw=0,drag=null,started=false,slow=false,orbit=false,playing=false,inView=true,io=null,mode=isStudio?'photo':'3d',pan=0,tilt=0;
+ let figure=null,usingMesh=false,camera,yaw=model.view,elev=model.elev||10,position=0,frame=0,elapsed=0,swayTime=0,lastTick=0,last3dDraw=0,drag=null,started=false,slow=false,orbit=false,playing=false,inView=true,io=null;
  const size=()=>{
   const dpr=window.devicePixelRatio||1;
-  // Photo texture mode is ultra-light (<0.3ms) so render crisp Retina; 3D raymarch caps at 1x/560px to keep GPU cool.
-  const maxW=mode==='photo'?960:560;
-  const scale=mode==='photo'?Math.min(dpr,1.5):Math.min(dpr,1);
+  // Three.js rigged mesh renders in <1.5ms at crisp Retina DPR; fallback raymarch caps at 1x/560px.
+  const maxW=usingMesh?960:560;
+  const scale=usingMesh?Math.min(dpr,1.6):Math.min(dpr,1);
   const width=Math.min(maxW,Math.max(160,Math.round(canvas.clientWidth*scale)));
   const height=Math.round(width*.5);
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
@@ -1595,7 +1493,7 @@ function connectFigure(viewer) {
   if(play){play.textContent='Play rep';play.setAttribute('aria-pressed','false')}
   if(orbitBtn)orbitBtn.setAttribute('aria-pressed','false');
   if(figure){figure.dispose();figure=null}
-  started=false;mode=isStudio?'photo':'3d';pan=0;tilt=0;inView=true;
+  started=false;usingMesh=false;inView=true;
   yaw=model.view;elev=model.elev||10;
   canvas.hidden=true;poster.hidden=false;
   viewer.classList.remove('live');
@@ -1606,31 +1504,27 @@ function connectFigure(viewer) {
   if(idx>=0)liveFigures.splice(idx,1);
  };
  const handle={viewer,release};
- const updateHint=()=>{
-  if(!hintTag)return;
-  hintTag.textContent=mode==='photo'?'Studio rep · Tap Turn for 3D':'Drag to orbit 3D';
-  hintTag.hidden=false;
+ const draw=(yawNow=yaw,elevNow=elev)=>{
+  if(figure)figure.draw(model,position,yawNow,muscles,camera,elevNow,key);
  };
- const begin=(wantMode=mode)=>{
-  const changed=mode!==wantMode;
-  mode=wantMode;
-  if(started){if(changed)size();updateHint();return !!figure}
+ const begin=()=>{
+  if(started)return !!figure;
   while(liveFigures.length>=2){
    const oldest=liveFigures.find(item=>item!==handle);
    if(oldest)oldest.release();else break;
   }
   started=true;
   canvas.hidden=false;
+  usingMesh=typeof window!=='undefined'&&typeof window.createAthlete3D==='function';
   size();
-  figure=createFigure(canvas,{quality:0,light});
-  if(!figure){canvas.hidden=true;started=false;return false}
-  if(isStudio&&poster)figure.setPhoto(poster);
+  figure=usingMesh?window.createAthlete3D(canvas,{quality:0,onReady:()=>draw()}):createFigure(canvas,{quality:0,light});
+  if(!figure){canvas.hidden=true;started=false;usingMesh=false;return false}
   liveFigures.push(handle);
   camera=figureCamera(model,model.view,model.elev||10,canvas.width/canvas.height,180);
   poster.hidden=true;
   viewer.classList.add('live');
   if(backBtn)backBtn.hidden=false;
-  updateHint();
+  if(hintTag){hintTag.textContent='Drag to orbit 360°';hintTag.hidden=false}
   if(typeof IntersectionObserver==='function'&&!io){
    io=new IntersectionObserver(([entry])=>{
     inView=!!entry?.isIntersecting;
@@ -1639,16 +1533,6 @@ function connectFigure(viewer) {
    io.observe(viewer);
   }
   return true;
- };
- const draw=(yawNow=yaw,elevNow=elev)=>{
-  if(!figure)return;
-  if(mode==='photo'&&figure.hasPhoto()){
-   const pPan=pan+(playing&&!drag?Math.sin(swayTime*.7)*.22:0);
-   const pTilt=tilt+(playing&&!drag?Math.sin(swayTime*.45)*.12:0);
-   figure.drawPhoto(position,elapsed,pPan,pTilt);
-   return;
-  }
-  figure.draw(model,position,yawNow,muscles,camera,elevNow);
  };
  const tick=time=>{
   if(!viewer.isConnected||viewer.closest('dialog:not([open])')||viewer.closest('details:not([open])')){release();return}
@@ -1665,15 +1549,14 @@ function connectFigure(viewer) {
    if(phaseTag){phaseTag.textContent=rep.label;phaseTag.hidden=false}
   }
   if(orbit&&!drag){
-   yaw=(yaw+dt*.032+540)%360-180;
+   yaw=(yaw+dt*.036+540)%360-180;
   }
   swayTime+=dt*.001;
-  // Cap heavy 3D raymarching at ~30fps so scrolling & UI stay buttery smooth; lightweight photo mode runs full 60fps.
-  const is3d=mode!=='photo'||!figure?.hasPhoto();
-  if(!is3d||!last3dDraw||time-last3dDraw>=30){
+  // Three.js rigged athlete runs buttery 60fps; fallback raymarch caps at 30fps.
+  if(usingMesh||!last3dDraw||time-last3dDraw>=30){
    last3dDraw=time;
-   const swayYaw=(playing&&!orbit&&!drag)?Math.sin(swayTime*.75)*7.5:0;
-   const swayElev=(playing&&!orbit&&!drag)?Math.sin(swayTime*.5)*1.8:0;
+   const swayYaw=(playing&&!orbit&&!drag)?Math.sin(swayTime*.7)*6.5:0;
+   const swayElev=(playing&&!orbit&&!drag)?Math.sin(swayTime*.45)*1.5:0;
    draw(yaw+swayYaw,Math.max(-4,Math.min(52,elev+swayElev)));
   }
   if(playing||orbit)frame=requestAnimationFrame(tick);
@@ -1685,9 +1568,7 @@ function connectFigure(viewer) {
  }
  play?.addEventListener('click',()=>{
   if(playing){stop();return}
-  if(!begin(isStudio?'photo':'3d'))return;
-  orbit=false;
-  if(orbitBtn)orbitBtn.setAttribute('aria-pressed','false');
+  if(!begin())return;
   playing=true;
   play.textContent='Pause';
   play.setAttribute('aria-pressed','true');
@@ -1698,32 +1579,27 @@ function connectFigure(viewer) {
   slowBtn.setAttribute('aria-pressed',String(slow));
  });
  orbitBtn?.addEventListener('click',()=>{
-  if(!begin('3d'))return;
+  if(!begin())return;
   orbit=!orbit;
   orbitBtn.setAttribute('aria-pressed',String(orbit));
   if(orbit)ensureLoop();
   else if(!playing)stopLoop();
  });
  turn?.addEventListener('click',()=>{
-  if(!begin('3d'))return;
+  if(!begin())return;
   yaw=yaw+90>180?yaw-270:yaw+90;
   draw();
  });
  backBtn?.addEventListener('click',()=>release());
  canvas.addEventListener('pointerdown',event=>{
-  drag={x:event.clientX,y:event.clientY,yaw,elev,pan,tilt};
+  drag={x:event.clientX,y:event.clientY,yaw,elev};
   if(hintTag)hintTag.hidden=true;
   canvas.setPointerCapture(event.pointerId);
  });
  canvas.addEventListener('pointermove',event=>{
   if(!drag)return;
-  if(mode==='photo'){
-   pan=Math.max(-1,Math.min(1,drag.pan+(event.clientX-drag.x)/140));
-   tilt=Math.max(-1,Math.min(1,drag.tilt-(event.clientY-drag.y)/140));
-  }else{
-   yaw=drag.yaw+(event.clientX-drag.x)*.75;
-   elev=Math.max(-4,Math.min(52,drag.elev+(event.clientY-drag.y)*.42));
-  }
+  yaw=drag.yaw+(event.clientX-drag.x)*.75;
+  elev=Math.max(-4,Math.min(52,drag.elev+(event.clientY-drag.y)*.42));
   if(!frame)draw();
  });
  canvas.addEventListener('lostpointercapture',()=>{drag=null});
