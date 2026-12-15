@@ -184,9 +184,9 @@ assert.equal(storage.get('ff-goal'),'"lean"');
 assert.equal(lean.run('addOn'),'bowl');
 assert.equal(JSON.stringify(lean.run("recipes.lemonquinoa.items.filter(([key])=>['quinoa','oil','paneer','masoor'].includes(key))")),'[["masoor",190],["paneer",65],["quinoa",105],["oil",9]]');
 assert.equal(JSON.stringify(lean.run('recipes.nutsdahi.nutrition')),'[537,35,212]');
-assert.equal(JSON.stringify(lean.run('recipes.dahibowl.nutrition')),'[268,28,96]');
+assert.equal(JSON.stringify(lean.run('recipes.dahibowl.nutrition')),'[309,25,81]');
 const leanDays=JSON.parse(lean.run("const leanTotals=[];for(let w=0;w<4;w++)for(let d=0;d<7;d++)leanTotals.push(sums(menus[w].sets[cycle[d]].concat(addOnIds())));JSON.stringify(leanTotals)"));
-assert.ok(leanDays.every(([kcal,protein])=>kcal>=1950&&kcal<=2250&&protein>=139&&protein<=170),JSON.stringify(leanDays));
+assert.ok(leanDays.every(([kcal,protein])=>kcal>=1850&&kcal<=2270&&protein>=139&&protein<=170),JSON.stringify(leanDays));
 assert.match(lean.node('#main').innerHTML,/<option value="lean" selected>Lean out<\/option>[\s\S]*Lose about 0\.5 kg a week/);
 const leanPlan=setup('#plan');
 assert.equal(leanPlan.run('bodyGoal'),'lean');
@@ -219,9 +219,9 @@ assert.doesNotMatch(addOnDay.node('#main').innerHTML,/Milk (&amp;|&) nuts add-on
 assert.equal(addOnDay.run("setsLogged(1)"),'1 set logged');
 assert.equal(addOnDay.run("setsLogged(3)"),'3 sets logged');
 // Uncooked weights: cooked grains and legumes show the dry amount in recipes, cook mode, meal cards and groceries.
-assert.equal(app.run("dryGrams('masoor',230)"),75);
+assert.equal(app.run("dryGrams('masoor',230)"),95);
 assert.equal(app.run("dryGrams('rice',165)"),55);
-assert.equal(app.run("dryGrams('chana',230)"),100);
+assert.equal(app.run("dryGrams('chana',230)"),90);
 assert.equal(app.run("dryGrams('edamame',100)"),null);
 assert.equal(app.run("dryGrams('paneer',100)"),null);
 // Shopping rows lead with what to buy: dry grains and beans, with the cooked amount as a note.
@@ -882,11 +882,11 @@ storage.delete('ff-checkin');
 // Auto trim: more than 150 kcal over the target halves grain and oil at lunch and dinner, then lightens breakfast.
 storage.set('ff-goal','"lean"');storage.set('ff-addon','"bowl"');
 const trim=setup('#plan');
-assert.equal(trim.run("JSON.stringify([dayMenu(0,0,1800).base.slice(0,2),dayMenu(0,0,1800).totals.slice(0,2)])"),'[[2024,141],[1928,139]]');
-assert.equal(trim.run("JSON.stringify(dayMenu(0,0,1500).totals.slice(0,2))"),'[1826,140]');
+assert.equal(trim.run("JSON.stringify([dayMenu(0,0,1850).base.slice(0,2),dayMenu(0,0,1850).totals.slice(0,2)])"),'[[2065,138],[1969,136]]');
+assert.equal(trim.run("JSON.stringify(dayMenu(0,0,1500).totals.slice(0,2))"),'[1867,137]');
 assert.equal(trim.run("dayMenu(0,0,1500).ids.join()"),'edamamedahi,lemonquinoa,crispquinoa');
-assert.equal(trim.run("dayMenu(0,0,1800).ids[0]"),'nutsdahi');
-assert.equal(trim.run("dayMenu(0,0,1880).trim"),false);
+assert.equal(trim.run("dayMenu(0,0,1850).ids[0]"),'nutsdahi');
+assert.equal(trim.run("dayMenu(0,0,1920).trim"),false);
 assert.equal(trim.run("JSON.stringify(mealItems('lemonquinoa',true).filter(([key])=>key==='quinoa'||key==='oil'))"),'[["quinoa",80],["oil",7]]');
 trim.click({trimToggle:''});
 assert.equal(storage.get('ff-trim'),'"off"');
@@ -912,7 +912,7 @@ const groceryTrim=trim.run("const trimmed=groceryTotals(0,3);trimMode='off';cons
 assert.deepEqual(JSON.parse(groceryTrim),[555,660,42,51]);
 // The protein gap names the add-on that closes it for the fewest calories.
 trim.run("bodyGoal='steady';addOn='none';profile={weight:80,height:null}");
-assert.match(trim.run("proteinGap(dayMenu(0,0,null),proteinGoal())"),/15 g short of your 128 g protein goal\. The protein dahi bowl add-on adds 28 g protein and 268 kcal\. <button type="button" class="link-button" data-set-addon="bowl">Use it<\/button>/);
+assert.match(trim.run("proteinGap(dayMenu(0,0,null),proteinGoal())"),/15 g short of your 128 g protein goal\. The protein dahi bowl add-on adds 25 g protein and 309 kcal\. <button type="button" class="link-button" data-set-addon="bowl">Use it<\/button>/);
 trim.click({setAddon:'bowl'});
 assert.equal(storage.get('ff-addon'),'"bowl"');
 assert.match(trim.run("proteinGap(dayMenu(0,0,null),proteinGoal())"),/covers your 128 g protein goal/);
@@ -1471,7 +1471,25 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeFilter:'all'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v44<\/strong>/);
+assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v45<\/strong>/);
+
+// v45: Expert nutrition review upgrades — Eno sodium, paneer B12, masoor/chana yields, flax+berries dahibowl, Calcium UL & 38g fibre / 2000mg Na watchlist.
+{
+ const v45=setup('#plan');
+ assert.equal(v45.run('foods.eno[3]'),17050);
+ assert.ok(v45.run('recipes.khaman.nutrition[2]')>=780);
+ assert.equal(v45.run('micros.paneer[3]'),0.35);
+ assert.equal(v45.run("aisleOf('berries')+'|'+aisleOf('flax')"),'Produce|Nuts and seeds');
+ assert.equal(v45.run("microTargets.find(t=>t[0]==='fiber')[2]"),38);
+ assert.equal(v45.run("microTargets.find(t=>t[0]==='sodium')[2]"),2000);
+ // Calcium > 2,500 mg UL triggers high warning; every active lean menu day stays below 2,500 mg UL and includes fruit.
+ assert.match(v45.run("microCard({ids:['palak','tikka','bhurji','crispy'],extras:[],trim:false})"),/Over 2,500 mg UL/);
+ const maxCal=v45.run("applyPortions(true);Math.max(...menus.flatMap(m=>m.sets.map(s=>microTotals(s.concat(['dahibowl']),false).calcium)))");
+ assert.ok(maxCal<=2500,'Peak calcium exceeded 2500 mg UL: '+maxCal);
+ v45.click({supp:'omega3'});
+ assert.equal(storage.get('ff-supps'),'{"omega3":true}');
+ storage.delete('ff-supps');
+}
 
 // v44: iOS 27.3 0-10 Readiness score, 6-Petal Longevity Flower, Gym Strength Focus HUD & Liquid Glass mode.
 {

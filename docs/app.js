@@ -135,7 +135,7 @@ const themes={dark:'Dark OLED',light:'Light',system:'System'};
 // Effort on the final set of a lift: reps left in reserve. It steers the next load suggestion.
 // Supplements you take: the micronutrient watchlist counts B12, calcium and iron from them, and the hydration pill
 // reminds you about creatine.
-const supplementChecks={creatine:'Creatine',b12:'Vitamin B12',d:'Vitamin D',calcium:'Calcium',iron:'Iron'};
+const supplementChecks={creatine:'Creatine',b12:'Vitamin B12',d:'Vitamin D',omega3:'Algal Omega-3',calcium:'Calcium',iron:'Iron'};
 const efforts={easy:['Easy','3+ reps left'],solid:['Solid','1–2 reps left'],max:['Max','no reps left']};
 const recordChecks={
  'ff-anchor':validDate,
@@ -666,7 +666,7 @@ function quickAddSheet(){
 }
 // Micronutrient watchlist for a menu day: planned meals and add-ons, plus the supplements ticked in Supplements.
 // Targets are adult reference intakes; iron uses 1.8 times the usual amount because plant iron is absorbed less well.
-const microTargets=[['fiber','Fibre',30,'g','min'],['iron','Iron',14,'mg','min'],['b12','Vitamin B12',2.4,'µg','min'],['calcium','Calcium',1000,'mg','min'],['sodium','Sodium',2300,'mg','max']];
+const microTargets=[['fiber','Fibre',38,'g','min'],['iron','Iron',14,'mg','min'],['b12','Vitamin B12',2.4,'µg','min'],['calcium','Calcium',1000,'mg','min',2500],['sodium','Sodium',2000,'mg','max']];
 function microTotals(ids,trim){
  const total={fiber:0,iron:0,calcium:0,b12:0,sodium:0};
  for(const id of ids)for(const [key,g] of mealItems(id,trim)){
@@ -678,14 +678,15 @@ function microTotals(ids,trim){
 function microCard(menu){
  const total=microTotals(menu.ids.concat(menu.extras),menu.trim);
  const covered={b12:supps.b12,calcium:supps.calcium,iron:supps.iron};
- const rows=microTargets.map(([key,name,target,unit,kind])=>{
+ const rows=microTargets.map(([key,name,target,unit,kind,ul])=>{
   const value=total[key], share=Math.min(100,Math.round(value/target*100)), shown=numberText(value,value<10?1:0)+' '+unit;
-  const status=kind==='max'?(value>target?'high':value>target*.65?'ok':'good'):covered[key]?'supp':value>=target?'good':value>=target*.7?'ok':'low';
-  const note={good:kind==='max'?'Well under':'Covered',ok:kind==='max'?'Moderate':'Close',low:'Low',high:'High',supp:'+ supplement'}[status];
+  const overUl=Boolean(ul&&value>ul);
+  const status=overUl?'high':kind==='max'?(value>target?'high':value>target*.65?'ok':'good'):covered[key]?'supp':value>=target?'good':value>=target*.7?'ok':'low';
+  const note=overUl?'Over '+ul.toLocaleString()+' '+unit+' UL':{good:kind==='max'?'Well under':'Covered',ok:kind==='max'?'Moderate':'Close',low:'Low',high:'High',supp:'+ supplement'}[status];
   return '<li class="micro micro-'+status+'"><span class="micro-name">'+name+'</span><span class="micro-bar" aria-hidden="true"><i style="width:'+share+'%"></i></span><span class="micro-value">'+shown+'<small>'+note+'</small></span></li>';
  }).join('');
  return '<details class="fold micro-card" id="micro"'+openAttr('micro')+'><summary>Micronutrient watchlist<small>'+microSummary(total,covered)+'</small></summary><div class="fold-body"><ul class="micro-list" data-micros>'+rows+'</ul>'+
-  '<p class="fine">From this day’s planned meals and add-on, before added salt, plus the supplements you tick in <a href="#supplements">Supplements</a>. Daily references: fibre 30 g, iron 14 mg (vegetarian), B12 2.4 µg, calcium 1,000 mg and sodium under 2,300 mg.</p></div></details>';
+  '<p class="fine">From this day’s planned meals and add-on, before added salt, plus supplements ticked in <a href="#supplements">Supplements</a>. Daily references: fibre 38 g, iron 14 mg (vegetarian), B12 2.4 µg, calcium 1,000–2,500 mg and sodium under 2,000 mg total. Keep chai/coffee 1 hour away from dal or spinach, and use iodized table salt.</p></div></details>';
 }
 function microSummary(total,covered){
  const low=microTargets.filter(([key,,target,,kind])=>kind==='min'&&!covered[key]&&total[key]<target*.7).map(([,name])=>name);
@@ -870,10 +871,10 @@ function results(){
  document.querySelector('#recipe-results').innerHTML=found.length?found.map(r=>'<div class="recipe-card-wrap">'+card(r.id)+'<button type="button" class="fav-button" data-fav-recipe="'+r.id+'" aria-pressed="'+Boolean(favRecipes[r.id])+'" aria-label="'+(favRecipes[r.id]?'Remove '+r.name+' from favorites':'Save '+r.name+' to favorites')+'">'+svg('star')+'</button></div>').join(''):'<p class="secondary">'+(recipeFilter==='fav'?'No favorite recipes yet. Tap the star on any recipe to save it here.':'No recipes match your search.')+'</p>';
 }
 const aisles=[
- ['Produce',['onion','tomato','cucumber','spinach','pepper','carrot','cabbage','peas','mango','apple','banana','lemon','ginger','garlic','chilli','mint','cilantro']],
+ ['Produce',['onion','tomato','cucumber','spinach','pepper','carrot','cabbage','peas','mango','apple','banana','berries','lemon','ginger','garlic','chilli','mint','cilantro']],
  ['Dairy and tofu',['dahi','milk','paneer','tofu']],
  ['Beans, grains and flour',['chana','rajma','lobia','masoor','mixdal','moong','masoordal','toor','edamame','quinoa','rice','oats','atta','besan','ragi','mag']],
- ['Nuts and seeds',['almond','walnut','cashew','peanut','pumpkin','sesame','dryedamame']],
+ ['Nuts and seeds',['almond','walnut','cashew','peanut','pumpkin','sesame','dryedamame','flax']],
  ['Spices and pantry',['oil','cumin','turmeric','paprika','coriander','garam','tamarind','cinnamon','cardamom','cocoa','mustard','jaggery','eno']]
 ];
 const aisleOf=key=>(aisles.find(([,keys])=>keys.includes(key))||aisles[aisles.length-1])[0];
@@ -1882,16 +1883,18 @@ async function keepAwake(on){
 }
 function supplements(){
  const nutrients = [
-  ['Vitamin B12', 'Milk, dahi and B12-fortified foods can help meet your needs. Vegetarian diets are often low in B12, so ask about a blood test. If intake or a test result is low, ask about a B12 supplement and the right dose.',
-   'https://ods.od.nih.gov/factsheets/VitaminB12-Consumer/'],
-  ['Vitamin D', 'Check labels for fortified milk or plant drinks. If intake is low or your clinician identifies a need, ask about vitamin D2 or vegetarian D3 and the dose that fits.',
+  ['Vitamin D', 'Plain yogurt and paneer in Canada are rarely fortified with vitamin D, and winter sunlight (Oct–Apr) produces little skin synthesis. Many adults take 1,000 IU (25 µg) D3 daily with a meal containing fat—confirm your dose with your clinician.',
    'https://ods.od.nih.gov/factsheets/VitaminD-Consumer/'],
-  ['Iron', 'Pair dal, rajma or chana with lemon, guava or bell pepper to improve iron absorption. Take an iron supplement only if a clinician recommends it after reviewing your intake or bloodwork.',
+  ['Omega-3 fats (Algal EPA/DHA)', 'Ground flaxseed in the daily dahi bowl covers ALA omega-3s, but conversion to EPA/DHA is low. An algae-based supplement (250–500 mg EPA + DHA/day) closes the gap on a vegetarian diet.',
+   'https://ods.od.nih.gov/factsheets/Omega3FattyAcids-Consumer/'],
+  ['Vitamin B12', 'Strained dahi and milk provide B12, while paneer retains much less after whey drainage. Ask for a serum B12 test; if low or borderline, take a cyanocobalamin supplement (e.g. 250–500 µg 2–3×/week).',
+   'https://ods.od.nih.gov/factsheets/VitaminB12-Consumer/'],
+  ['Iodine', 'Use Canadian iodized table salt (up to 1/2 tsp/day total across cooking) rather than uniodized pink salt, kosher salt or kala namak to meet the 150 µg/day thyroid requirement.',
+   'https://ods.od.nih.gov/factsheets/Iodine-Consumer/'],
+  ['Iron', 'Pair dal, chana or spinach with lemon or bell pepper, and keep tea or coffee at least 1 hour away from iron-rich meals. Take supplemental iron only if bloodwork (ferritin) shows deficiency.',
    'https://ods.od.nih.gov/factsheets/Iron-Consumer/'],
-  ['Calcium', 'Count milk, dahi and calcium-set tofu toward your intake. Check the tofu label. If your diet comes up short, ask whether a supplement makes sense.',
-   'https://ods.od.nih.gov/factsheets/Calcium-Consumer/'],
-  ['Omega-3 fats', 'Ground flaxseed, chia and walnuts provide omega-3 fats. Algae-based EPA and DHA are vegetarian options if you and your clinician decide a supplement is useful.',
-   'https://ods.od.nih.gov/factsheets/Omega3FattyAcids-Consumer/']
+  ['Calcium', 'This menu already supplies about 1,900–2,250 mg/day from dahi, paneer and calcium-set tofu—well above the 1,000 mg target. Avoid extra calcium supplements so total intake stays below the 2,500 mg upper limit.',
+   'https://ods.od.nih.gov/factsheets/Calcium-Consumer/']
  ];
  return head('Supplements')+
  '<section class="card supp-checks" aria-labelledby="taking-title"><h2 id="taking-title">What I take</h2><p class="secondary">Counts toward your Meals watchlist and Today’s creatine reminder.</p>'+
@@ -3360,7 +3363,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='44';
+const appVersion='45';
 function storageBytes(){
  try{
   const data=backupData().data;
@@ -3675,7 +3678,7 @@ function settings(){
  '</div><button class="button" type="submit">Save steps</button><p id="equipment-status" class="fine" role="status"></p></form></section></div>'+
  '<div class="settings-group"><p class="ios-section-title">Data &amp; offline</p><section class="panel"><div class="ios-head"><span class="ios-icon tone-blue">'+svg('cloud')+'</span><h2>Backup &amp; CSV</h2></div><p class="secondary">Records stay on this device. Safari and the Home Screen app keep separate data, so save a backup now and then.'+(backupAt?' Last backup: '+longDate.format(dateFrom(backupAt))+'.':' No backup saved yet.')+'</p><div class="actions"><button class="button primary" type="button" data-export>Save a backup</button><input id="import-file" class="visually-hidden" type="file" accept="application/json,.json"><label class="button" for="import-file">Restore a backup</label><button class="button" type="button" data-export-csv>Export CSV</button><input id="import-csv-file" class="visually-hidden" type="file" accept=".csv,text/csv"><label class="button" for="import-csv-file">Import CSV</label></div><p id="backup-status" class="fine" role="status"></p></section></div>'+
  '<div class="settings-group"><p class="ios-section-title">App info</p><section class="panel"><ul class="app-meta-list"><li><span>Offline cache</span><strong>v'+appVersion+'</strong></li><li><span>On-device records</span><strong>'+kb+' KB</strong></li><li><span>Recipes &amp; photos</span><strong>'+Object.keys(recipes).length+' meals</strong></li><li><span>Audio chimes &amp; ticks</span><button type="button" class="chip" data-sound-toggle aria-pressed="'+(soundPref==='on')+'">'+(soundPref==='on'?'On':'Muted')+'</button></li></ul><div class="actions"><button type="button" class="button" data-refresh-cache>'+svg('refresh')+'Check for updates</button></div><p id="cache-status" class="fine" role="status"></p></section></div></div>'+
- '<div class="fold-list">'+fold('labels','Food label values','<p class="fine">Enter values per 100 g from your own labels. Leave a box blank to keep the generic value shown. Totals, recipes and groceries update everywhere. For homemade dahi, use your milk label and batch yield.</p>'+
+ '<div class="fold-list">'+fold('labels','Food label values','<p class="fine">Enter values per 100 g from your own labels. Tip for Canada: Costco 0% plain Greek yogurt is about 59 kcal / 10.2 g protein / 36 mg sodium (saving ~100 kcal/day vs generic dahi), and standard Indian-grocery paneer is often 290–305 kcal unless labelled reduced-fat. Totals, recipes and groceries update everywhere.</p>'+
  '<form id="label-form" class="label-form">'+labelFoods.map(key=>'<fieldset><legend>'+defaultFoods[key][0]+'</legend>'+labelField(key,1,'kcal')+labelField(key,2,'Protein g')+labelField(key,3,'Sodium mg')+'</fieldset>').join('')+
  '<div class="actions"><button class="button primary" type="submit">Save label values</button><button class="button" type="button" data-reset-labels>Use generic values</button></div><p id="label-status" class="fine" role="status"></p></form>')+
  fold('health-shortcut','Apple Watch sync','<p>Bring steps, exercise minutes, active energy, resting heart rate, HRV and sleep in from Apple Health without any account or connection.</p>'+shortcutSteps())+

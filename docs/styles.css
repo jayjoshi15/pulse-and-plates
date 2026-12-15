@@ -1560,6 +1560,8 @@ dialog.focus[data-rest-phase=done]{box-shadow:inset 0 0 0 3px rgba(168,255,4,.85
 :root[data-glass=tinted][data-theme=light]{--glass:rgba(255,255,255,.97);--glass-line:rgba(0,0,0,.12)}
 :root[data-glass=tinted][data-theme=light] .ah-card,:root[data-glass=tinted][data-theme=light] .card{background:#fff}
 
-/* 6. Reminders-style Spring Check-off Micro-Interaction */
+/* 6. Reminders-style Spring Check-off Micro-Interaction & Compact Gym Lead */
 @keyframes check-pop{0%{transform:scale(.82)}55%{transform:scale(1.16)}100%{transform:scale(1)}}
 .task.is-done .check,.batch-list input:checked,.groceries input:checked{animation:check-pop .28s var(--spring)}
+.page-lead[data-program-week]{margin:-4px 0 10px;padding:7px 12px;border-radius:14px;background:var(--fill-2);font-size:.82rem;line-height:1.35}
+.hint[data-bp-check]{padding:8px 12px;border-radius:14px;font-size:.82rem;line-height:1.38}
