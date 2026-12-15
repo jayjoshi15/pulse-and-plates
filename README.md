@@ -2,7 +2,7 @@
 
 Pulse & Plates is a vegetarian meal prep and strength training app for people who enjoy Indian food and want a practical weekly routine. Plan your meals, scale recipes, check off groceries, and track what you did each day.
 
-Four tabs keep each screen short: **Today**, **Meals** (Plan, My menu, Recipes and Groceries), **Gym** and **Progress** (Trends and Calendar). Supplements, Ask Claude and Settings open from the profile button at the top of every page. The app is dark first, follows your device's light or dark setting, and uses system fonts, so every screen works offline. How-to notes, portion details and longer guides stay folded until you open them.
+Four tabs keep each screen calm and focused: **Today**, **Meals** (Plan, My menu, Recipes and Groceries), **Gym** and **Progress** (Trends and Calendar). Supplements, Ask Claude and Settings open from the profile button at the top of every page. Secondary views use compact steppers, inset grouped lists and progressive-disclosure sheets so every screen fits in about one viewport while keeping every feature one tap away. The app is Dark OLED first, supports Light and System themes, keeps Liquid Glass strictly on floating navigation chrome, and uses system fonts so every screen works offline.
 
 <p>
   <img src="screenshots/today-dark.png" alt="Today in dark mode with calorie, workout and protein rings, the week strip and today's plan" width="250">
@@ -28,8 +28,10 @@ Four tabs keep each screen short: **Today**, **Meals** (Plan, My menu, Recipes a
 
 ### Meals
 
-- Swipe through photo cards for each meal. Tap a card to flip it for the ingredients and method. **Choose** opens a sheet of every breakfast, lunch or dinner you can have instead, with filters such as Under 20 min, Paneer, Tofu & edamame, Dal & beans, Gujarati-style and No cooking, and how each changes your protein and calories. Your pick replaces the menu suggestion for that day and repeats when the menu week comes round again. **Cook** opens cook mode. Switch to **List** for a compact view.
-- **My menu** shows a whole menu week on one screen: breakfast, lunch and dinner for each day, with each day's calories and protein. Tap any meal to pick another. **Same breakfast every day** sets one breakfast for the week, **Repeat every week** copies the week into the other three menu weeks, and **Back to the menu** clears your picks. Your picks show on Today, Meals and Groceries. A meal you've ticked off keeps what you ate, even if you change that day's pick later.
+- **Plan** opens with a merged day/week stepper (`‹ Today · Day · Week 1 ▾ ›`), a clean list of the day's meals, one primary **Cook** button, and a nutrition summary row. Tap any meal to cook, inspect ingredients, or swap it with filters (Under 20 min, Paneer, Tofu & edamame, Dal & beans, Gujarati-style and No cooking) showing protein and calorie differences. Open the **···** menu for swipeable **Photo cards** (tap to flip), daily add-ons, **Auto trim**, **Bulk prep**, and **+ Quick add**.
+- **My menu** lists the 7 days of the selected menu week in a compact grouped list with a single week stepper. Tap any day to swap breakfast, lunch or dinner; open **···** for **Same breakfast every day**, **Repeat every week**, **Back to the menu** and the weekly shopping list. A meal ticked off keeps what was eaten even if that day's pick changes later.
+- **Recipes** opens with search, a single **Filter ▾** sheet, and Apple Health–style browse collections (Favorites, Gujarati-style quick, Under 20 minutes, Paneer, Tofu & edamame, Dal & beans, and All 42 recipes).
+- **Groceries** and **Batch prep** share a compact toggle and range picker (`2 days`, `Mon–Wed`, `Full week`, `Month`) over collapsible aisle and prep-phase rows. Items lead with dry weights for grains and beans, support one-tap **Already at home**, and keep food-safety and strained-dahi guides in the **···** menu.
 - Compare the day's plan with your calorie target. With **Auto trim** on, a day more than 150 kcal over target halves the quinoa, rice and oil at lunch and dinner. If the day is still over, the almond, walnut & cashew dahi becomes roasted edamame dahi. Each change is listed with the calories it saves.
 - On **Today**, the change button next to lunch, dinner or breakfast opens the same picker, until that meal is ticked off.
 - Cook mode goes one step at a time in large text: get your ingredients ready, then each step with **Back** and **Next**, a swipe or the arrow keys. A step that names minutes offers a timer that keeps running while you move on. **Read aloud** speaks each step, and the screen stays on. At the end, **Mark as eaten** ticks the meal off on Today. Batch-cooked portions show when to eat them by.
@@ -69,10 +71,9 @@ Four tabs keep each screen short: **Today**, **Meals** (Plan, My menu, Recipes a
 
 ### Progress and Health
 
-- See this week's working sets per muscle group (chest, back, legs, shoulders, arms and core), against the plan. Swapped exercises count toward the muscles they train.
-- Compare weight, blood pressure, active minutes and measurements over 4 or 12 weeks. A heatmap shows the last 12 weeks of meals and workouts. Charts answer pointer and keyboard and include a table view.
-- Sync steps, exercise minutes, active energy, resting heart rate, HRV and sleep from an iPhone Shortcut. See [Health shortcut](#health-shortcut).
-- Read about optional creatine and ways to cover nutrients in a vegetarian diet, with links to NIH guidance.
+- **Gym** opens with a 7-day strip, one workout hero with **Start workout** (Focus Mode), and collapsed exercise rows with set-progress dots. Tap any exercise to log sets, view warm-ups and progression hints, swap equipment, or orbit the 3D form guide. Open **···** for kg/lb units, Express (25 min), Travel bodyweight, Gym places, calculators, calendar link and the training guide.
+- **Progress** pairs the 28-day Longevity Vitality hero with a 6-row inset grouped list (**Weight & body**, **Blood pressure**, **Strength & lifts**, **3D Muscle atlas**, **Consistency & milestones**, **Calorie target**) that drills into interactive charts, tables and the 12-week heatmap. **Calendar** uses a compact week strip, a **Month ▾** sheet, and three summary rows per day (**Meals & workout**, **Calories & extras**, **Daily check-in**).
+- **Settings** and **Supplements** use inset grouped lists with detail sheets and full `44 × 44 pt` tap targets.
 
 ### Your records
 
