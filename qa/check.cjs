@@ -1106,12 +1106,12 @@ health.run("checkins={};healthLog={}");
 assert.equal(health.run("saveHealth('Steps: 8421\\nExercise: 32\\nResting HR: 61')"),true);
 assert.deepEqual(JSON.parse(storage.get('ff-health')),{[health.run('today')]:{steps:8421,restingHR:61}});
 assert.equal(health.run('checkins[today].minutes'),32);
-assert.match(health.node('#main').innerHTML,/tile-title">Steps<\/span><\/span><strong class="tile-value">8,421<\/strong><span class="tile-caption">In the 8,000–10,000 range/);
-assert.match(health.node('#main').innerHTML,/tile-title">Resting heart rate<\/span><\/span><strong class="tile-value">61 bpm<\/strong><span class="tile-caption">today/);
+assert.match(health.node('#main').innerHTML,/tile-title">Steps<\/span>[\s\S]*?<strong class="tile-value">8,421<\/strong>[\s\S]*?<span class="tile-caption">In the 8,000–10,000 range/);
+assert.match(health.node('#main').innerHTML,/tile-title">Resting heart rate<\/span>[\s\S]*?<strong class="tile-value">61 <small>bpm<\/small><\/strong>[\s\S]*?<span class="tile-caption">today/);
 assert.doesNotMatch(health.node('#main').innerHTML,/Bring in steps/);
 // Yesterday's steps still show, with a nudge to paste today's.
 health.run("healthLog={[dateKey(offset(dateFrom(today),-1))]:{steps:9100}};render()");
-assert.match(health.node('#main').innerHTML,/tile-value">9,100<\/strong><span class="tile-caption">yesterday · paste today’s/);
+assert.match(health.node('#main').innerHTML,/tile-value">9,100<\/strong>[\s\S]*?<span class="tile-caption">yesterday · paste today’s/);
 // With no Health numbers yet, the empty tiles are left out and the Apple Health card explains what it brings in.
 health.run("healthLog={};render()");
 assert.doesNotMatch(health.node('#main').innerHTML,/tile-title">(Steps|Resting heart rate)</);
@@ -1140,7 +1140,7 @@ assert.equal(opened.run('route()'),'today');
 assert.deepEqual(JSON.parse(storage.get('ff-health')),{'2026-12-09':{steps:9412,restingHR:58,hrv:46,activeKcal:520}});
 assert.deepEqual(JSON.parse(storage.get('ff-checkin')),{'2026-12-09':{minutes:34,sleep:7.4}});
 assert.equal(opened.node('#toast').textContent,'Synced from Apple Watch: 9,412 steps · 34 exercise minutes · 520 active kcal · resting 58 bpm · HRV 46 ms · 7.4 h sleep.');
-assert.match(opened.node('#main').innerHTML,/tile-title">Sleep<\/span><\/span><strong class="tile-value">7\.4 h<\/strong><span class="tile-caption">In the 7–9 h range/);
+assert.match(opened.node('#main').innerHTML,/tile-title">Sleep<\/span>[\s\S]*?<strong class="tile-value">7\.4 <small>h<\/small><\/strong>[\s\S]*?<span class="tile-caption">In the 7–9 h range/);
 // A morning run with lower running totals keeps the higher same-day numbers; pasted text replaces them.
 opened.run("location.hash='#sync?steps=300&ex=2&kcal=40';handleSync()");
 assert.deepEqual(JSON.parse(storage.get('ff-health'))['2026-12-09'],{steps:9412,restingHR:58,hrv:46,activeKcal:520});
@@ -1175,7 +1175,7 @@ for(const [value,valid] of [['{"2026-12-07":{"sleep":7.5}}',true],['{"2026-12-07
 assert.equal(opened.run("checkins={[today]:{weight:75,sleep:6.8}};checkinSummary(today)"),'75.0 kg · 6.8 h sleep');
 opened.run("location.hash='#today';checkins={};render()");
 assert.match(opened.node('#main').innerHTML,/<input name="sleep" type="number" inputmode="decimal" min="0" max="24" step="0\.1" value="">/);
-assert.match(opened.node('#main').innerHTML,/class="tile tone-sleep" data-focus-checkin="sleep">[\s\S]*?tile-value">—<\/strong><span class="tile-caption">Log last night’s sleep/);
+assert.match(opened.node('#main').innerHTML,/class="tile tone-sleep" data-focus-checkin="sleep">[\s\S]*?tile-value">—<\/strong>[\s\S]*?<span class="tile-caption">Log last night’s sleep/);
 // Today: three rings, the week strip, the weekly check-in and a backup reminder when records exist without a recent backup.
 const rings=setup('#today');
 rings.run("checkins={};log={};calorieLog={};workoutSets={};backupAt=null;savedRings=programStart;programStart=null;render()");
@@ -1446,9 +1446,33 @@ assert.match(bp.node('#main').innerHTML,/data-prep-view="batch" aria-pressed="fa
 bp.click({prepView:'batch'});
 const batch=bp.node('#main').innerHTML;
 assert.match(batch,/<h2 id="batch-title">Batch prep<\/h2>/);
-assert.match(batch,/<h3 class="aisle">Cook once<\/h3><ul class="batch-list"><li><strong>Cook \d+ g dry quinoa → about [\d.]+ k?g cooked<\/strong><small>\d meals?: /);
+assert.match(batch,/<h3 class="aisle">Cook once<\/h3><ul class="batch-list"><li><label><input type="checkbox" data-batch-item="quinoa"><span class="batch-text"><strong>Cook \d+ g dry quinoa → about [\d.]+ k?g cooked<\/strong><small>\d meals?: /);
 assert.match(batch,/<h3 class="aisle">Prep protein<\/h3>[\s\S]*Cube \d+ g paneer/);
 assert.doesNotMatch(batch,/grocery-card/);
+
+// Phase 1 + Phase 2 additions: water undo + custom goal, recipe filters + favorites, interactive batch prep, richer Ask Claude, and Settings app info.
+const p2=setup('#today');
+p2.click({waterAdd:'500'});
+assert.equal(storage.get('ff-water'),'{"2026-12-09":{"ml":500}}');
+assert.match(p2.node('#main').innerHTML,/data-water-add="-250"/);
+p2.click({waterAdd:'-250'});
+assert.equal(storage.get('ff-water'),'{"2026-12-09":{"ml":250}}');
+p2.click({waterAdd:'-250'});
+assert.equal(storage.get('ff-water'),'{}');
+assert.equal(p2.run("parseRecord('ff-water-goal','3000')"),3000);
+assert.equal(p2.run("parseRecord('ff-water-goal','500')"),undefined);
+const rec=setup('#recipes');
+rec.click({favRecipe:'khaman'});
+assert.equal(storage.get('ff-favs'),'{"khaman":true}');
+rec.click({recipeFilter:'fav'});
+assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,1);
+assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
+rec.click({recipeFilter:'all'});
+assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
+const st=setup('#settings');
+assert.match(st.node('#main').innerHTML,/Offline cache<\/span><strong>v32<\/strong>/);
+assert.doesNotMatch(st.node('#main').innerHTML,/Wikimedia Commons/);
+storage.delete('ff-favs');storage.delete('ff-water');storage.delete('ff-water-goal');storage.delete('ff-batch-prep');
 bp.click({prepView:'list'});
 assert.match(bp.node('#main').innerHTML,/grocery-card/);
 

@@ -1,9 +1,13 @@
 // Bump version together with the ?v= query strings in index.html whenever an asset changes.
-const version = '31';
+const version = '32';
 const cachePrefix = 'pulse-and-plates:' + self.registration.scope + ':';
 const cacheName = cachePrefix + version;
 const root = self.registration.scope;
-const assets = new Set([
+const toUrls = list => list.map(file => new URL(file, root).href);
+
+// Core shell, scripts, styles, 32 exercise posters and 42 small square thumbnails (~1.1 MB total)
+// precache atomically during install so updates finish quickly even on cellular connections.
+const coreAssets = toUrls([
   './', './index.html', ...['styles.css', 'data.js', 'training.js', 'figure.js', 'app.js'].map(file => './' + file + '?v=' + version),
   './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png',
   './assets/figures/birdDog.webp',
@@ -38,48 +42,6 @@ const assets = new Set([
   './assets/figures/smithPress.webp',
   './assets/figures/splitSquat.webp',
   './assets/figures/squat.webp',
-  './assets/meals/acharitofu.webp',
-  './assets/meals/bhurji.webp',
-  './assets/meals/chaased.webp',
-  './assets/meals/chaat.webp',
-  './assets/meals/chanadahi.webp',
-  './assets/meals/chilla.webp',
-  './assets/meals/chole.webp',
-  './assets/meals/cocoa.webp',
-  './assets/meals/crispquinoa.webp',
-  './assets/meals/dahibowl.webp',
-  './assets/meals/dalpaneer.webp',
-  './assets/meals/edamamedahi.webp',
-  './assets/meals/gingerquinoa.webp',
-  './assets/meals/kadai.webp',
-  './assets/meals/kadhi.webp',
-  './assets/meals/khaman.webp',
-  './assets/meals/khichdikadhi.webp',
-  './assets/meals/lassi.webp',
-  './assets/meals/lemonquinoa.webp',
-  './assets/meals/lobia.webp',
-  './assets/meals/magpaneer.webp',
-  './assets/meals/mango.webp',
-  './assets/meals/masoor.webp',
-  './assets/meals/masoorchilla.webp',
-  './assets/meals/milknuts.webp',
-  './assets/meals/mintquinoa.webp',
-  './assets/meals/mixeddal.webp',
-  './assets/meals/moong.webp',
-  './assets/meals/moongchilla.webp',
-  './assets/meals/nutsdahi.webp',
-  './assets/meals/nutstopup.webp',
-  './assets/meals/oats.webp',
-  './assets/meals/palak.webp',
-  './assets/meals/paratha.webp',
-  './assets/meals/peas.webp',
-  './assets/meals/pepper.webp',
-  './assets/meals/ragi.webp',
-  './assets/meals/rajma.webp',
-  './assets/meals/tametapaneer.webp',
-  './assets/meals/tawa.webp',
-  './assets/meals/tikka.webp',
-  './assets/meals/toorchilla.webp',
   './assets/meals/thumbs/acharitofu.webp',
   './assets/meals/thumbs/bhurji.webp',
   './assets/meals/thumbs/chaased.webp',
@@ -122,12 +84,71 @@ const assets = new Set([
   './assets/meals/thumbs/tawa.webp',
   './assets/meals/thumbs/tikka.webp',
   './assets/meals/thumbs/toorchilla.webp',
-].map(file => new URL(file, root).href));
+]);
+
+// Full 800 x 800 meal photos (~6.3 MB) warm in resilient chunks so one slow request never blocks install.
+const mealFullAssets = toUrls([
+  './assets/meals/acharitofu.webp',
+  './assets/meals/bhurji.webp',
+  './assets/meals/chaased.webp',
+  './assets/meals/chaat.webp',
+  './assets/meals/chanadahi.webp',
+  './assets/meals/chilla.webp',
+  './assets/meals/chole.webp',
+  './assets/meals/cocoa.webp',
+  './assets/meals/crispquinoa.webp',
+  './assets/meals/dahibowl.webp',
+  './assets/meals/dalpaneer.webp',
+  './assets/meals/edamamedahi.webp',
+  './assets/meals/gingerquinoa.webp',
+  './assets/meals/kadai.webp',
+  './assets/meals/kadhi.webp',
+  './assets/meals/khaman.webp',
+  './assets/meals/khichdikadhi.webp',
+  './assets/meals/lassi.webp',
+  './assets/meals/lemonquinoa.webp',
+  './assets/meals/lobia.webp',
+  './assets/meals/magpaneer.webp',
+  './assets/meals/mango.webp',
+  './assets/meals/masoor.webp',
+  './assets/meals/masoorchilla.webp',
+  './assets/meals/milknuts.webp',
+  './assets/meals/mintquinoa.webp',
+  './assets/meals/mixeddal.webp',
+  './assets/meals/moong.webp',
+  './assets/meals/moongchilla.webp',
+  './assets/meals/nutsdahi.webp',
+  './assets/meals/nutstopup.webp',
+  './assets/meals/oats.webp',
+  './assets/meals/palak.webp',
+  './assets/meals/paratha.webp',
+  './assets/meals/peas.webp',
+  './assets/meals/pepper.webp',
+  './assets/meals/ragi.webp',
+  './assets/meals/rajma.webp',
+  './assets/meals/tametapaneer.webp',
+  './assets/meals/tawa.webp',
+  './assets/meals/tikka.webp',
+  './assets/meals/toorchilla.webp',
+]);
+
+const assets = new Set([...coreAssets, ...mealFullAssets]);
+
+async function warmBatch(cache, urls) {
+  for (let i = 0; i < urls.length; i += 6) {
+    await Promise.allSettled(urls.slice(i, i + 6).map(async url => {
+      if (await cache.match(url)) return;
+      const response = await fetch(new Request(url, { cache: 'reload' }));
+      if (response.ok) await cache.put(url, response);
+    }));
+  }
+}
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
-    await cache.addAll([...assets].map(url => new Request(url, {cache: 'reload'})));
+    await cache.addAll(coreAssets.map(url => new Request(url, { cache: 'reload' })));
+    await warmBatch(cache, mealFullAssets);
     await self.skipWaiting();
   })());
 });
@@ -155,7 +176,11 @@ self.addEventListener('fetch', event => {
   if (assets.has(request.url)) {
     event.respondWith((async () => {
       const cache = await caches.open(cacheName);
-      return (await cache.match(request)) || fetch(request);
+      const hit = await cache.match(request);
+      if (hit) return hit;
+      const response = await fetch(request);
+      if (response.ok) await cache.put(request, response.clone());
+      return response;
     })());
   }
 });

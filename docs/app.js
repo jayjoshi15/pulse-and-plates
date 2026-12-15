@@ -45,6 +45,14 @@ const icons={
  drop:'<path d="M12 3.5s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11z"/>',
  watch:'<rect x="6.5" y="6" width="11" height="12" rx="3.2"/><path d="m9 6 .6-2.5h4.8L15 6M9 18l.6 2.5h4.8L15 18M12 9.5V12l1.6 1"/>',
  bolt:'<path d="M13 3 5.5 13.2H12L11 21l7.5-10.2H12z"/>',
+ star:'<path d="m12 3.5 2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6-4.4-4.2 6-.9z"/>',
+ refresh:'<path d="M20 11a8 8 0 1 0 2 5.3M20 4v7h-7"/>',
+};
+const tabFilled={
+ today:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="4.8" fill="currentColor" stroke="none"/>',
+ plan:'<path d="M3.5 11h17a8.5 8.5 0 0 1-17 0z" fill="currentColor" stroke="none"/><path d="M8 3.5v4m4-4v4m4-4v4" fill="none" stroke="currentColor" stroke-width="2"/>',
+ gym:'<rect x="2.2" y="9" width="2.4" height="6" rx="1" fill="currentColor" stroke="none"/><rect x="5.8" y="6.2" width="2.8" height="11.6" rx="1.2" fill="currentColor" stroke="none"/><rect x="15.4" y="6.2" width="2.8" height="11.6" rx="1.2" fill="currentColor" stroke="none"/><rect x="19.4" y="9" width="2.4" height="6" rx="1" fill="currentColor" stroke="none"/><path d="M8.6 12h6.8" fill="none" stroke="currentColor" stroke-width="2.4"/>',
+ progress:'<rect x="3.5" y="10.5" width="3.8" height="9.5" rx="1.4" fill="currentColor" stroke="none"/><rect x="10.1" y="4" width="3.8" height="16" rx="1.4" fill="currentColor" stroke="none"/><rect x="16.7" y="12.5" width="3.8" height="7.5" rx="1.4" fill="currentColor" stroke="none"/>',
 };
 // Four tabs. Meals and Progress hold related views behind a segmented control; Supplements, Ask Claude and
 // Settings open from the profile button.
@@ -52,7 +60,7 @@ const tabs={today:'Today',plan:'Meals',gym:'Gym',progress:'Progress'};
 const sections={plan:[['plan','Plan'],['menu','My menu'],['recipes','Recipes'],['prep','Groceries']],progress:[['progress','Trends'],['tracker','Calendar']]};
 const extras={supplements:'Supplements',ask:'Ask Claude',settings:'Settings'};
 const parentOf=page=>Object.keys(sections).find(key=>sections[key].some(([sub])=>sub===page))??(Object.hasOwn(extras,page)?'more':page);
-const svg=key=>'<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24">'+icons[key]+'</svg></span>';
+const svg=(key,filled=false)=>'<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24">'+(filled&&tabFilled[key]?tabFilled[key]:icons[key])+'</svg></span>';
 const main=document.querySelector('#main');
 const dialog=document.querySelector('#recipe');
 const fmt=new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric'});
@@ -154,6 +162,9 @@ const recordChecks={
  'ff-express':value=>everyEntry(value,(date,on)=>validDate(date)&&on===true),
  'ff-water':value=>everyEntry(value,(date,day)=>validDate(date)&&isRecord(day)&&Object.keys(day).length>0&&Object.entries(day).every(([key,item])=>
   (key==='ml'&&Number.isInteger(item)&&item>=0&&item<=10000)||(key==='creatine'&&item===true))),
+ 'ff-water-goal':value=>Number.isInteger(value)&&value>=1000&&value<=6000,
+ 'ff-favs':value=>everyEntry(value,(id,on)=>Object.hasOwn(recipes,id)&&on===true),
+ 'ff-batch-prep':value=>everyEntry(value,(w,items)=>/^[0-3]$/.test(w)&&everyEntry(items,(k,done)=>Object.hasOwn(foods,k)&&typeof done==='boolean')),
  'ff-supps':value=>everyEntry(value,(key,on)=>Object.hasOwn(supplementChecks,key)&&on===true),
  'ff-reschedule':value=>everyEntry(value,(date,plan)=>validDate(date)&&(plan==='moved'||plan==='travel'||(Number.isInteger(plan)&&plan>=0&&plan<=6))),
  'ff-equipment-lb':value=>everyEntry(value,(type,step)=>Object.hasOwn(equipmentStepsLb,type)&&Number.isFinite(step)&&step>0&&step<=45)
@@ -283,6 +294,7 @@ let pantry=read('ff-pantry',{});
 let pullUpLog=read('ff-pullup-type',{});
 let theme=read('ff-theme','dark');
 let effortLog=read('ff-effort',{}), expressLog=read('ff-express',{}), reschedule=read('ff-reschedule',{}), waterLog=read('ff-water',{}), supps=read('ff-supps',{});
+let waterGoalMl=read('ff-water-goal',2500), favRecipes=read('ff-favs',{}), batchPrepLog=read('ff-batch-prep',{}), recipeFilter='all';
 const lightQuery=window.matchMedia?.('(prefers-color-scheme: light)');
 function applyTheme(){
  const shown=theme==='light'||(theme==='system'&&lightQuery?.matches)?'light':'dark', root=document.documentElement;
@@ -493,7 +505,7 @@ function planCalories(ids,kcal){
 }
 // Page title with the profile button and an optional segmented control.
 const avatar=()=>'<button type="button" class="avatar-button" data-open-menu aria-label="Profile, supplements, Ask Claude and settings">'+svg('person')+'</button>';
-const head=(title,after='')=>'<header class="page-head"><div class="title-row"><h1>'+title+'</h1>'+avatar()+'</div>'+after+'</header>';
+const head=(title,after='',action='')=>'<header class="page-head"><div class="title-row"><h1>'+title+'</h1><div class="title-actions">'+action+avatar()+'</div></div>'+after+'</header>';
 function segments(group){
  const page=route();
  return '<nav class="segments" aria-label="'+tabs[group]+' views">'+sections[group].map(([key,label])=>'<a href="#'+key+'"'+(key===page?' aria-current="page"':'')+'>'+label+'</a>').join('')+'</nav>';
@@ -639,7 +651,7 @@ function plan(){
   :'Food labels, recipes and wearables give estimates. Average three morning weigh-ins each week and compare two-week trends. If your weight is dropping and you want to hold it steady, use an add-on or increase grain portions. If it rises beyond your intended trend, step back down.';
  const viewKey=week+':'+day;
  const start=carouselAt?.key===viewKey?Math.min(carouselAt.index,meals.length-1):isToday?Math.max(0,meals.findIndex(meal=>meal.slot===currentMealSlot())):0;
- return head('Meals',segments('plan')+quickAddButton())+
+ return head('Meals',segments('plan'),quickAddButton())+
  '<section id="weekly"><div class="picker">'+weekButtons()+dayButtons('day',day)+'</div>'+
  '<p class="secondary menu-line">'+currentMenus()[week].name+(lean?' · lean-out portions':'')+(menu.extras.length?' · with add-on':'')+(menu.trim?' · trimmed to target':'')+'</p>'+
  targetCard(menu,goal,isToday?extraSums(today):[0,0])+microCard(menu)+
@@ -726,7 +738,7 @@ function myMenu(){
  const {monday,ahead}=menuWeekStart(week), goal=proteinGoal(), picks=weekPicks(week);
  const totals=days.map((_,d)=>dayMenu(week,d).totals), average=i=>Math.round(totals.reduce((sum,t)=>sum+t[i],0)/7);
  const when=['this week','next week','in 2 weeks','in 3 weeks'][ahead];
- return head('Meals',segments('plan')+quickAddButton())+
+ return head('Meals',segments('plan'),quickAddButton())+
   '<p class="secondary planner-intro">Choose what you eat each day. Tap a meal to pick another. Your picks replace the menu on Today, Meals and Groceries, and come back every 4 weeks with this menu week.</p>'+
   '<div class="picker">'+weekButtons()+'</div>'+
   '<p class="secondary menu-line">'+currentMenus()[week].name+' · '+dateRange(monday,offset(monday,6))+', '+when+'</p>'+
@@ -737,7 +749,7 @@ function myMenu(){
   (picks?'<button type="button" class="button" data-reset-week="'+week+'">Back to the menu</button>':'')+
   '<button type="button" class="button" data-prep-week>'+svg('prep')+'Shopping list</button></div>'+
   '<p class="fine" id="menu-status" role="status"></p></section>'+
-  days.map((_,d)=>plannerDay(week,d,monday,ahead,goal)).join('');
+  '<div class="planner-days">'+days.map((_,d)=>plannerDay(week,d,monday,ahead,goal)).join('')+'</div>';
 }
 function saveMenuPicks(breakfast,main){
  const era=earlierEra(today);
@@ -781,12 +793,23 @@ function weekBreakfastSheet(w){
   '<div class="option-list">'+choices.map(id=>optionRow(id,'data-choose-breakfast="'+id+'" data-w="'+w+'" data-d="0" data-all',id===same,'',null)).join('')+'</div>'+
   '<p class="fine pick-empty" hidden>No breakfasts match this filter.</p>';
 }
+function recipeFilterChips(){
+ const favCount=Object.keys(favRecipes).length;
+ const chips=[['all','All'],...(favCount?[['fav','★ Favorites ('+favCount+')']]:[['fav','★ Favorites']]),...pickFilters.map(([key,label])=>[key,label])];
+ return '<div class="pick-filters recipe-filters" role="group" aria-label="Filter recipes">'+
+  chips.map(([key,label])=>'<button type="button" class="chip" data-recipe-filter="'+key+'" aria-pressed="'+(recipeFilter===key)+'">'+label+'</button>').join('')+'</div>';
+}
 function library(){
- return head('Meals',segments('plan')+quickAddButton())+'<input id="search" class="filter" type="search" aria-label="Find a recipe or ingredient" placeholder="Search recipes or ingredients"><div id="recipe-results" class="meal-grid" aria-live="polite"></div>';
+ return head('Meals',segments('plan'),quickAddButton())+'<input id="search" class="filter" type="search" aria-label="Find a recipe or ingredient" placeholder="Search recipes or ingredients">'+recipeFilterChips()+'<div id="recipe-results" class="meal-grid" aria-live="polite"></div>';
 }
 function results(){
- const found=Object.values(recipes).filter(r=>(r.name+' '+r.items.map(([id])=>foods[id][0]).join(' ')).toLowerCase().includes(query.trim().toLowerCase()));
- document.querySelector('#recipe-results').innerHTML=found.length?found.map(r=>card(r.id)).join(''):'<p>No recipes match your search.</p>';
+ const q=query.trim().toLowerCase();
+ const found=Object.values(recipes).filter(r=>{
+  if(recipeFilter==='fav'&&!favRecipes[r.id])return false;
+  if(recipeFilter!=='all'&&recipeFilter!=='fav'&&!pickTags(r.id).includes(recipeFilter))return false;
+  return !q||(r.name+' '+r.items.map(([id])=>foods[id][0]).join(' ')).toLowerCase().includes(q);
+ }).sort((a,b)=>(Boolean(favRecipes[b.id])-Boolean(favRecipes[a.id])));
+ document.querySelector('#recipe-results').innerHTML=found.length?found.map(r=>'<div class="recipe-card-wrap">'+card(r.id)+'<button type="button" class="fav-button" data-fav-recipe="'+r.id+'" aria-pressed="'+Boolean(favRecipes[r.id])+'" aria-label="'+(favRecipes[r.id]?'Remove '+r.name+' from favorites':'Save '+r.name+' to favorites')+'">'+svg('star')+'</button></div>').join(''):'<p class="secondary">'+(recipeFilter==='fav'?'No favorite recipes yet. Tap the star on any recipe to save it here.':'No recipes match your search.')+'</p>';
 }
 const aisles=[
  ['Produce',['onion','tomato','cucumber','spinach','pepper','carrot','cabbage','peas','mango','apple','banana','lemon','ginger','garlic','chilli','mint','cilantro']],
@@ -838,7 +861,7 @@ function batchTask(key,g){
  return 'Chop '+massText(g)+' '+foods[key][0].toLowerCase();
 }
 function batchPrep(){
- const count=prepDays===28?7:prepDays, totals={}, uses={}, target=calorieTarget()?.target;
+ const count=prepDays===28?7:prepDays, totals={}, uses={}, target=calorieTarget()?.target, checked=batchPrepLog[week]||{};
  for(let n=0;n<count;n++){
   const menu=dayMenu(week,n,dayTarget(target,n));
   for(const id of menu.ids.concat(menu.extras))for(const [key,g] of mealItems(id,menu.trim)){
@@ -847,12 +870,15 @@ function batchPrep(){
    (uses[key]??=new Set()).add(recipes[id].name);
   }
  }
- return '<section class="card batch-card" aria-labelledby="batch-title"><div class="card-head"><h2 id="batch-title">Batch prep</h2><span class="fine">'+(count===3?'Mon–Wed':'Full week')+'</span></div>'+
-  '<p class="secondary">'+currentMenus()[week].name+' · cook, prep and chop once for '+(count===3?'the next three days':'the week')+'. Follows your picks and trims.</p>'+
+ const allKeys=batchGroups.flatMap(([,keys])=>keys.filter(key=>totals[key]));
+ const doneCount=allKeys.filter(key=>checked[key]).length;
+ return '<section class="card batch-card" aria-labelledby="batch-title"><div class="card-head"><h2 id="batch-title">Batch prep</h2><span class="fine" data-batch-count>'+doneCount+' of '+allKeys.length+' done · '+(count===3?'Mon–Wed':'Full week')+'</span></div>'+
+  '<p class="secondary">'+currentMenus()[week].name+' · cook, prep and chop once for '+(count===3?'the next three days':'the week')+'. Follows your picks and trims.'+(prepDays===28?' Batch prep shows one week at a time.':'')+'</p>'+
+  (doneCount?'<div class="batch-actions"><button type="button" class="button small" data-batch-clear>Clear ticks</button></div>':'')+
   batchGroups.map(([name,keys])=>{
    const list=keys.filter(key=>totals[key]);
    return list.length?'<h3 class="aisle">'+name+'</h3><ul class="batch-list">'+list.map(key=>{const meals=[...uses[key]];
-    return '<li><strong>'+batchTask(key,totals[key])+'</strong><small>'+meals.length+' meal'+(meals.length===1?'':'s')+': '+meals.slice(0,4).join(', ')+(meals.length>4?' and '+(meals.length-4)+' more':'')+'</small></li>'}).join('')+'</ul>':'';
+    return '<li><label><input type="checkbox" data-batch-item="'+key+'"'+(checked[key]?' checked':'')+'><span class="batch-text"><strong>'+batchTask(key,totals[key])+'</strong><small>'+meals.length+' meal'+(meals.length===1?'':'s')+': '+meals.slice(0,4).join(', ')+(meals.length>4?' and '+(meals.length-4)+' more':'')+'</small></span></label></li>'}).join('')+'</ul>':'';
   }).join('')+
   '<p class="fine">Cool cooked grains and beans within an hour and keep them in the fridge for 3–4 days; freeze portions for later in the week. Keep cubed paneer under water in a closed box for up to 3 days.</p></section>';
 }
@@ -868,7 +894,7 @@ function prep(){
    '<button type="button" class="icon-button home-toggle" data-pantry="'+key+'" aria-pressed="'+Boolean(pantry[key])+'" aria-label="'+(pantry[key]?'Move '+name+' back to the list':'I have '+name+' at home')+'" title="'+(pantry[key]?'Back to the list':'Have at home')+'">'+svg('home')+'</button></li>';
  };
  const trimmedDays=Array.from({length:count},(_,n)=>dayMenu(count===28?Math.floor(n/7):week,n%7).trim).filter(Boolean).length;
- return head('Meals',segments('plan')+quickAddButton())+
+ return head('Meals',segments('plan'),quickAddButton())+
  '<div class="picker">'+(count===28?'':weekButtons())+'<div class="inline-select"><label for="prep-days">List for</label><select id="prep-days"><option value="3" '+(count===3?'selected':'')+'>Mon–Wed</option><option value="7" '+(count===7?'selected':'')+'>Week</option><option value="28" '+(count===28?'selected':'')+'>Month</option></select></div></div>'+
  prepToggle()+(prepView==='batch'?batchPrep():
  '<section class="card grocery-card"><div class="card-head"><h2>Shopping list</h2><span class="fine" data-grocery-count>'+groceryCount(toBuy.filter(([key])=>checked[key]).length,toBuy.length)+'</span></div>'+
@@ -1290,7 +1316,7 @@ function focusView(){
  '<div class="focus-body">'+(session.saved?'':'<p class="watch-nudge" data-watch-nudge>'+svg('watch')+'<span>Start <strong>Traditional Strength Training</strong> on your Apple Watch for live HR &amp; rings.</span></p>')+(mate!==null?'<p class="superset-tag">Superset '+(mate>i?'A1':'A2')+' · then '+lifts[session.keys[mate]].name+'</p>':'')+
  '<h2 class="focus-title" id="focus-title">'+lift.name+'</h2><p class="focus-target">'+liftTarget(key,date,target)+' · Rest '+lift.rest+'</p>'+
  '<img class="focus-figure" src="assets/figures/'+key+'.webp" width="960" height="480" alt="'+lift.name+': start and end positions, worked muscles in colour" decoding="async">'+
- warmupFor(key,date,session.keys)+progressHint(key,date)+
+ (logged.length?'':warmupFor(key,date,session.keys))+progressHint(key,date)+
  '<div class="set-track" aria-label="'+logged.length+' of '+target+' sets done">'+Array.from({length:Math.max(target,logged.length+1)},(_,n)=>
   '<span class="'+(n<logged.length?'done':n===logged.length?'next':'')+'">'+(n<logged.length?logged[n].reps:'Set '+(n+1))+'</span>').join('')+'</div>'+
  '<form class="focus-form" data-set-lift="'+key+'" data-workout-date="'+date+'" data-focus-form>'+
@@ -1522,19 +1548,33 @@ function taskRow(slot,label,title,meta,open,done,change='',photo=''){
   '<button class="task-main'+(photo?' with-photo':'')+'" type="button" '+open+'>'+(photo?'<span class="meal-thumb task-thumb">'+mealArt(photo,'thumb')+'</span>':'')+'<span class="task-text"><small>'+label+'</small><strong>'+title+'</strong><span>'+meta+'</span></span></button>'+
   (change&&!done?'<button type="button" class="icon-button task-change" '+change+' aria-label="Choose a different '+label.toLowerCase()+'">'+svg('swap')+'</button>':'')+'</li>';
 }
-function tile(icon,tone,title,value,caption,action,status=''){
+function tileSpark(values){
+ const clean=values.filter(Number.isFinite);
+ if(clean.length<2)return '';
+ const min=Math.min(...clean), max=Math.max(...clean), span=Math.max(max-min,.01);
+ const bars=values.slice(-7), w=5, gap=2;
+ return '<svg class="tile-spark" viewBox="0 0 '+(bars.length*(w+gap)-gap)+' 22" aria-hidden="true">'+bars.map((v,i)=>{
+  if(!Number.isFinite(v))return '';
+  const h=Math.max(4,Math.round(((v-min)/span)*16+5));
+  return '<rect x="'+(i*(w+gap))+'" y="'+(22-h)+'" width="'+w+'" height="'+h+'"'+(i===bars.length-1?' class="last"':'')+'/>';
+ }).join('')+'</svg>';
+}
+function tile(icon,tone,title,value,caption,action,status='',unit='',spark=''){
  const link=action[0]==='#';
+ const display=value==='—'?'—':value+(unit?' <small>'+unit+'</small>':'');
  return (link?'<a class="tile tone-'+tone+'" href="'+action+'">':'<button type="button" class="tile tone-'+tone+'" '+action+'>')+
-  '<span class="tile-top"><span class="tile-icon">'+svg(icon)+'</span><span class="tile-title">'+title+'</span></span><strong class="tile-value">'+value+'</strong>'+
+  '<span class="tile-top"><span class="tile-icon">'+svg(icon)+'</span><span class="tile-title">'+title+'</span><span class="tile-chevron" aria-hidden="true"></span></span>'+
+  '<span class="tile-mid"><strong class="tile-value">'+display+'</strong>'+spark+'</span>'+
   '<span class="tile-caption'+(status?' status-'+status:'')+'">'+caption+'</span>'+(link?'</a>':'</button>');
 }
-// Water: +250 ml or +500 ml a tap, with a creatine tick when Supplements lists creatine.
-const waterGoal=2500;
+// Water: +250 ml, +500 ml, or −250 ml undo, with a configurable daily target and creatine chip.
 function hydrationPill(){
- const day=waterLog[today]||{}, ml=day.ml||0, share=Math.min(100,Math.round(ml/waterGoal*100));
+ const day=waterLog[today]||{}, ml=day.ml||0, goal=waterGoalMl||2500, share=Math.min(100,Math.round(ml/goal*100));
+ const goalL=(goal/1000).toLocaleString(undefined,{minimumFractionDigits:goal%1000?1:0,maximumFractionDigits:2});
  return '<section class="card hydration" aria-labelledby="water-title"><span class="water-icon" aria-hidden="true">'+svg('drop')+'</span><div class="water-main"><h2 id="water-title">Water</h2>'+
-  '<p class="water-amount" data-water>'+(ml/1000).toLocaleString(undefined,{minimumFractionDigits:ml%1000?1:0,maximumFractionDigits:2})+' of '+waterGoal/1000+' L</p><span class="water-bar" aria-hidden="true"><i style="width:'+share+'%"></i></span></div>'+
-  '<div class="water-actions"><button type="button" class="chip" data-water-add="250" aria-label="Add 250 ml of water">+250 ml</button><button type="button" class="chip" data-water-add="500" aria-label="Add 500 ml of water">+500 ml</button>'+
+  '<p class="water-amount" data-water>'+(ml/1000).toLocaleString(undefined,{minimumFractionDigits:ml%1000?1:0,maximumFractionDigits:2})+' of '+goalL+' L</p><span class="water-bar" aria-hidden="true"><i style="width:'+share+'%"></i></span></div>'+
+  '<div class="water-actions">'+(ml>0?'<button type="button" class="chip" data-water-add="-250" aria-label="Remove 250 ml of water">−250</button>':'')+
+  '<button type="button" class="chip" data-water-add="250" aria-label="Add 250 ml of water">+250 ml</button><button type="button" class="chip" data-water-add="500" aria-label="Add 500 ml of water">+500 ml</button>'+
   (supps.creatine?'<button type="button" class="chip creatine" data-creatine aria-pressed="'+Boolean(day.creatine)+'">'+(day.creatine?'Creatine ✓':'Creatine 3–5 g')+'</button>':'')+'</div></section>';
 }
 function saveWater(change){
@@ -1550,10 +1590,11 @@ function saveWater(change){
 // Sleep from the check-in or the Watch sync: last night's hours, with the 7-day average when there are three nights.
 function sleepTile(relative){
  const last=latest('sleep');
- const nights=rangeKeys(7,today).map(key=>checkins[key]?.sleep).filter(Number.isFinite);
+ const series=rangeKeys(7,today).map(key=>checkins[key]?.sleep??null);
+ const nights=series.filter(Number.isFinite);
  const average=nights.length>=3?mean(nights):null;
- const caption=!last?'Log last night’s sleep':(average!==null?'7-day average '+hoursText(average)+' · ':'')+(last.date===today?(last.entry.sleep>=7?'In the 7–9 h range':'Aim for 7–9 hours'):relative(last.date));
- return tile('moon','sleep','Sleep',last?hoursText(last.entry.sleep):'—',caption,'data-focus-checkin="sleep"',last&&last.date===today&&last.entry.sleep<6?'warn':'');
+ const caption=!last?'Log last night’s sleep':(average!==null?'7-day avg '+hoursText(average)+' · ':'')+(last.date===today?(last.entry.sleep>=7?'In the 7–9 h range':'Aim for 7–9 hours'):relative(last.date));
+ return tile('moon','sleep','Sleep',last?numberText(last.entry.sleep,last.entry.sleep%1?1:0):'—',caption,'data-focus-checkin="sleep"',last&&last.date===today&&last.entry.sleep<6?'warn':'',last?'h':'',tileSpark(series));
 }
 // The three rings: calories eaten against the target, today's workout and protein eaten against the goal.
 function ringData(){
@@ -1580,8 +1621,13 @@ function ringData(){
  ];
 }
 function rings(data){
- const radii=[54,41,28];
- return '<svg class="rings" viewBox="0 0 132 132" aria-hidden="true">'+data.map((ring,i)=>{
+ const radii=[54,40,26];
+ const grads='<defs>'+
+  '<linearGradient id="ring-grad-calories" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fa114f"/><stop offset="100%" stop-color="#ff3b6e"/></linearGradient>'+
+  '<linearGradient id="ring-grad-workout" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#8de619"/><stop offset="100%" stop-color="#b8ff2e"/></linearGradient>'+
+  '<linearGradient id="ring-grad-protein" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#00c7ff"/><stop offset="100%" stop-color="#00f5ea"/></linearGradient>'+
+  '</defs>';
+ return '<svg class="rings" viewBox="0 0 132 132" aria-hidden="true">'+grads+data.map((ring,i)=>{
   const share=ring.goal>0?Math.min(1,ring.value/ring.goal):0;
   return '<circle class="ring-track ring-'+ring.key+'" cx="66" cy="66" r="'+radii[i]+'"/>'+
    (share>0?'<circle class="ring-fill ring-'+ring.key+'" cx="66" cy="66" r="'+radii[i]+'" pathLength="100" stroke-dasharray="'+(share*100).toFixed(1)+' 100" transform="rotate(-90 66 66)"/>':'');
@@ -1808,14 +1854,17 @@ function summary(){
  if(trend)weightCaption=trend.change===null?'7-day average of '+trend.count+' weigh-in'+(trend.count===1?'':'s')
   :'7-day average · '+(Math.abs(trend.change)<0.25?'steady':(trend.change<0?'↓ ':'↑ ')+Math.abs(trend.change).toFixed(1)+' kg in a week');
  const data=ringData();
+ const weightSpark=tileSpark(rangeKeys(7,today).map(key=>checkins[key]?.weight??null));
+ const stepSpark=tileSpark(rangeKeys(7,today).map(key=>healthLog[key]?.steps??null));
+ const calSpark=tileSpark(rangeKeys(7,yesterday).map(key=>calorieLog[key]?.intake??null));
  const tiles=[
-  tile('scale','body','Weight',trend?kgText(trend.now):'—',weightCaption,'data-focus-checkin="weight"'),
-  tile('heart','heart','Blood pressure',bp?bp.entry.systolic+'/'+bp.entry.diastolic:'—',bp?category[1]+' · '+relative(bp.date):'Log a resting reading','data-focus-checkin="systolic"',category?category[0]:''),
-  tile('flame','calories','Calories',balance===null?'—':(balance>0?'+':balance<0?'−':'')+kcalText(Math.abs(balance)),balance===null?'Log yesterday’s totals':bodyGoal==='lean'?'Daily average vs burn · goal −'+leanDeficit:'Daily average vs burn','data-open-date="'+yesterday+'"'),
+  tile('scale','body','Weight',trend?numberText(trend.now,1):'—',weightCaption,'data-focus-checkin="weight"','',trend?'kg':'',weightSpark),
+  tile('heart','heart','Blood pressure',bp?bp.entry.systolic+'/'+bp.entry.diastolic:'—',bp?category[1]+' · '+relative(bp.date):'Log a resting reading','data-focus-checkin="systolic"',category?category[0]:'',bp?'mmHg':''),
+  tile('flame','calories','Calories',balance===null?'—':(balance>0?'+':balance<0?'−':'')+Math.abs(balance).toLocaleString(),balance===null?'Log yesterday’s totals':bodyGoal==='lean'?'Daily avg vs burn · goal −'+leanDeficit:'Daily avg vs burn','data-open-date="'+yesterday+'"','',balance===null?'':'kcal',calSpark),
   sleepTile(relative),
-  tile('streak','nutrition','Meal streak',streakDays+' day'+(streakDays===1?'':'s'),'Every meal marked done','#tracker'),
-  steps&&tile('steps','activity','Steps',steps.value.toLocaleString(),steps.date===today?(steps.value>=8000?'In the 8,000–10,000 range':'Aim for 8,000–10,000'):relative(steps.date)+' · paste today’s','data-paste-health'),
-  heart&&tile('heart','heart','Resting heart rate',heart.value+' bpm',relative(heart.date),'data-paste-health')
+  tile('streak','nutrition','Meal streak',String(streakDays),'Every meal marked done','#tracker','',streakDays===1?'day':'days'),
+  steps&&tile('steps','activity','Steps',steps.value.toLocaleString(),steps.date===today?(steps.value>=8000?'In the 8,000–10,000 range':'Aim for 8,000–10,000'):relative(steps.date)+' · paste today’s','data-paste-health','','',stepSpark),
+  heart&&tile('heart','heart','Resting heart rate',String(heart.value),relative(heart.date),'data-paste-health','','bpm')
  ].filter(Boolean);
  return '<header class="today-head"><div><p class="eyebrow">'+dayDate.format(date)+'</p><h1>'+greetings[part]+'</h1><p class="today-sub">'+sub+'</p></div>'+avatar()+'</header>'+readinessPill()+
   (programStart?(programStart>today?'<section class="card day-off" aria-labelledby="day-off-title"><h2 id="day-off-title">Day off</h2><p class="secondary">Week 1 starts '+longDate.format(dateFrom(programStart))+'. Rest today: no targets to hit. Eat simply, take a walk and get to bed early.</p></section>':''):
@@ -1952,7 +2001,7 @@ function calorieBars(){
  const values=keys.map(key=>calorieLog[key]?.intake??null), logged=values.filter(value=>value!==null), goal=calorieTarget();
  const caption='<figcaption><strong>Calories eaten</strong> <span class="fine">last 7 days</span>'+(logged.length?'<span class="chart-legend"><span><i class="key key-avg"></i>Average</span>'+(goal?'<span><i class="key key-target"></i>Target</span>':'')+(goal&&logged.some(value=>value>goal.target*1.1)?'<span><i class="key key-over"></i>Over</span>':'')+'</span>':'')+'</figcaption>';
  if(!logged.length)return '<figure class="chart">'+caption+'<p class="chart-empty fine">Log calories eaten in the calendar to see the last 7 days.</p></figure>';
- const average=Math.round(mean(logged)), W=320,H=150,L=40,R=12,T=16,B=22;
+ const average=Math.round(mean(logged)), W=320,H=162,L=40,R=12,T=26,B=22;
  const top=Math.ceil(Math.max(...logged,goal?.target??0,average)*1.1/500)*500, step=top<=2000?500:1000;
  const y=value=>T+(top-value)/top*(H-T-B), slot=(W-L-R)/7, width=Math.min(26,slot*.6), base=y(0);
  let plot='';
@@ -1964,7 +2013,10 @@ function calorieBars(){
   return [dayDate.format(dateFrom(key)),left+width/2,[value],[value===null?base:base-height]];
  });
  if(goal)plot+='<line class="guide" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(goal.target)+'" y2="'+y(goal.target)+'"/>';
- plot+='<line class="avg-line" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(average)+'" y2="'+y(average)+'"/><text class="avg-label" x="'+(W-R)+'" y="'+(y(average)-5)+'" text-anchor="end">avg '+average.toLocaleString()+'</text>';
+ const avgText='avg '+average.toLocaleString(), pillW=avgText.length*7+14;
+ plot+='<line class="avg-line" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(average)+'" y2="'+y(average)+'"/>'+
+  '<rect class="avg-pill" x="'+(W-R-pillW)+'" y="2" width="'+pillW+'" height="18" rx="9"/>'+
+  '<text class="avg-label" x="'+(W-R-pillW/2)+'" y="14.5" text-anchor="middle">'+avgText+'</text>';
  return '<figure class="chart">'+caption+'<div class="chart-plot chart-bars" role="group" tabindex="0" aria-label="Calories eaten on '+logged.length+' of the last 7 days, averaging '+kcalText(average)+(goal?' against a target of '+kcalText(goal.target):'')+'. Use the arrow keys to read each day." data-chart="'+chartData({unit:'kcal',decimals:0,names:['Eaten'],keys:['cal'],rows})+'">'+
   '<svg viewBox="0 0 '+W+' '+H+'" aria-hidden="true">'+plot+'</svg><div class="chart-tip" aria-live="polite"></div></div>'+
   chartTable(['Day','Calories eaten'],keys.map((key,i)=>[dayDate.format(dateFrom(key)),values[i]===null?'—':kcalText(values[i])]))+'</figure>';
@@ -2192,6 +2244,18 @@ function claudeSummary(count){
   return day&&'- '+lifts[key].name+', '+when(day)+': '+setsText(key,workoutSets[day][key].filter(validSet))+'.';
  }).filter(Boolean);
  lines.push(...(liftLines.length?liftLines:['- None logged.']));
+ const sleeps=readings('sleep',count), stepVals=keys.map(k=>healthLog[k]?.steps).filter(Number.isFinite);
+ const rhrVals=keys.map(k=>healthLog[k]?.restingHR).filter(Number.isFinite), hrvVals=keys.map(k=>healthLog[k]?.hrv).filter(Number.isFinite);
+ const waterVals=keys.map(k=>waterLog[k]?.ml).filter(v=>Number.isFinite(v)&&v>0);
+ const ready=readiness(today), activeSupps=Object.keys(supps).filter(k=>supps[k]&&supplementChecks[k]).map(k=>supplementChecks[k]);
+ const recovery=[];
+ if(sleeps.length)recovery.push('- Sleep: '+sleeps.length+' night'+(sleeps.length===1?'':'s')+', average '+hoursText(mean(sleeps.map(([,v])=>v)))+'.');
+ if(stepVals.length)recovery.push('- Steps: average '+Math.round(mean(stepVals)).toLocaleString()+' over '+stepVals.length+' day'+(stepVals.length===1?'':'s')+'.');
+ if(rhrVals.length||hrvVals.length)recovery.push('- Heart: '+[rhrVals.length&&'resting HR avg '+Math.round(mean(rhrVals))+' bpm',hrvVals.length&&'HRV avg '+Math.round(mean(hrvVals))+' ms'].filter(Boolean).join(', ')+'.');
+ if(ready)recovery.push('- Today’s readiness: '+readinessLevels[ready.level]+' ('+ready.detail+').');
+ if(waterVals.length)recovery.push('- Water: average '+(Math.round(mean(waterVals)/100)/10).toLocaleString()+' L over '+waterVals.length+' day'+(waterVals.length===1?'':'s')+' (goal '+(waterGoalMl/1000).toLocaleString()+' L).');
+ if(activeSupps.length)recovery.push('- Supplements: '+activeSupps.join(', ')+'.');
+ if(recovery.length)lines.push('','Recovery & habits',...recovery);
  return lines.join('\n');
 }
 const changeText=request=>'Please update the Pulse & Plates app in my pulse-and-plates GitHub repository.\n\nChange: '+request+
@@ -2230,35 +2294,47 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
+const appVersion='32';
+function storageBytes(){
+ try{
+  const data=backupData().data;
+  return Object.entries(data).reduce((sum,[k,v])=>sum+k.length+String(v).length,0);
+ }catch{return 0}
+}
 function settings(){
+ const waterGoals=[2000,2500,3000,3500,4000];
+ const kb=(storageBytes()/1024).toFixed(1);
  return head('Settings')+
- '<div class="panels"><section class="panel"><h2>Profile</h2>'+
+ '<div class="panels">'+
+ '<div class="settings-group"><p class="ios-section-title">Profile</p><section class="panel"><div class="ios-head"><span class="ios-icon tone-body">'+svg('person')+'</span><h2>Profile</h2></div>'+
  '<form id="profile-form"><div class="field-grid"><label>Weight in kg<input id="weight" name="weight" type="number" inputmode="decimal" min="0.1" step="0.1" value="'+(profile.weight??'')+'"></label>'+
  '<label>Height in cm<input id="height" name="height" type="number" inputmode="decimal" min="0.1" step="0.1" value="'+(profile.height??'')+'"></label></div>'+
- '<button class="button primary" type="submit">Save profile</button><p id="profile-status" class="fine" role="status"></p></form></section>'+
- '<section class="panel"><h2>Goal and program</h2><div class="inline-select"><label for="goal-select">Goal</label><select id="goal-select">'+Object.entries(goals).map(([key,label])=>'<option value="'+key+'"'+(bodyGoal===key?' selected':'')+'>'+label+'</option>').join('')+'</select></div>'+
+ '<button class="button primary" type="submit">Save profile</button><p id="profile-status" class="fine" role="status"></p></form></section></div>'+
+ '<div class="settings-group"><p class="ios-section-title">Goal &amp; program</p><section class="panel"><div class="ios-head"><span class="ios-icon tone-nutrition">'+svg('flame')+'</span><h2>Goal and program</h2></div><div class="inline-select"><label for="goal-select">Goal</label><select id="goal-select">'+Object.entries(goals).map(([key,label])=>'<option value="'+key+'"'+(bodyGoal===key?' selected':'')+'>'+label+'</option>').join('')+'</select></div>'+
  '<p class="secondary" data-goal-text>'+(bodyGoal==='lean'?'Lose about 0.5 kg a week with lean-out portions, the protein dahi bowl and about 1.9 g of protein per kg.':'Hold your weight within about 1 kg with full portions and about 1.6 g of protein per kg.')+'</p><p id="goal-status" class="fine" role="status"></p>'+
  '<div class="inline-select"><label for="trim-select">Auto trim</label><select id="trim-select"><option value="auto"'+(trimMode==='auto'?' selected':'')+'>On</option><option value="off"'+(trimMode==='off'?' selected':'')+'>Off</option></select></div>'+
  '<p class="fine">When a day’s plan is more than '+trimLimit+' kcal over your target, halve grain and oil at lunch and dinner, then swap the almond dahi for roasted edamame dahi.</p>'+
+ '<div class="inline-select"><label for="water-goal-select">Daily water goal</label><select id="water-goal-select">'+waterGoals.map(ml=>'<option value="'+ml+'"'+(waterGoalMl===ml?' selected':'')+'>'+(ml/1000).toFixed(1)+' L</option>').join('')+'</select></div><p id="water-goal-status" class="fine" role="status"></p>'+
  '<p class="secondary">'+(programStart?(programStart>today?'Week 1 starts ':'Started ')+longDate.format(dateFrom(programStart))+(programWeek(dateFrom(today))>=1?' · week '+programWeek(dateFrom(today)):'')+'. Review your progress every 12 weeks.':'Start on the day you begin lifting.')+'</p><div class="actions"><button class="button" type="button" data-restart-program="today">'+(programStart?'Restart at week 1 today':'Start week 1 today')+'</button><button class="button" type="button" data-restart-program="tomorrow">'+(programStart?'Restart tomorrow':'Start tomorrow')+'</button></div><p id="program-status" class="fine" role="status"></p>'+
  '<div class="inline-select"><label for="three-sets-select">Full sets start</label><select id="three-sets-select">'+[2,3].map(n=>'<option value="'+n+'"'+(threeSetsWeek===n?' selected':'')+'>Week '+n+'</option>').join('')+'</select></div>'+
- '<p class="fine">Choose week 2 only if week 1 felt easy: clean form, 3–4 reps left, soreness gone within 48 hours and normal blood pressure.</p><p id="three-sets-status" class="fine" role="status"></p></section>'+
- '<section class="panel"><h2>Appearance</h2><div class="segmented theme-picker" role="radiogroup" aria-label="Appearance">'+Object.entries(themes).map(([key,label])=>
+ '<p class="fine">Choose week 2 only if week 1 felt easy: clean form, 3–4 reps left, soreness gone within 48 hours and normal blood pressure.</p><p id="three-sets-status" class="fine" role="status"></p></section></div>'+
+ '<div class="settings-group"><p class="ios-section-title">Display</p><section class="panel"><h2>Appearance</h2><div class="segmented theme-picker" role="radiogroup" aria-label="Appearance">'+Object.entries(themes).map(([key,label])=>
   '<button type="button" role="radio" data-theme-choice="'+key+'" aria-checked="'+(theme===key)+'">'+label+'</button>').join('')+'</div>'+
- '<p class="fine">Dark OLED uses true black, which saves battery on iPhone OLED screens. System follows your iPhone’s Light or Dark setting.</p><p id="theme-status" class="fine" role="status"></p></section>'+
- '<section class="panel"><h2>Weights and steps</h2>'+
+ '<p id="theme-status" class="fine" role="status"></p></section><p class="ios-footer">Dark OLED uses true black, which saves battery on iPhone OLED screens. System follows your iPhone’s Light or Dark setting.</p></div>'+
+ '<div class="settings-group"><p class="ios-section-title">Gym equipment</p><section class="panel"><div class="ios-head"><span class="ios-icon tone-activity">'+svg('gym')+'</span><h2>Weights and steps</h2></div>'+
  '<div class="inline-select"><label for="unit-select">Lifting units</label><select id="unit-select">'+[['kg','Kilograms (kg)'],['lb','Pounds (lb)']].map(([unit,name])=>'<option value="'+unit+'"'+(unit===loadUnit?' selected':'')+'>'+name+'</option>').join('')+'</select></div>'+
  '<p class="fine">Choose the unit printed on your gym’s dumbbells, plates and stacks. Logged loads convert when you switch. Body weight stays in kg.</p><p id="unit-status" class="fine" role="status"></p>'+
  '<p class="secondary">Steps are the smallest jump your gym allows. Load suggestions round to these.</p><form id="equipment-form"><div class="field-grid">'+
  Object.keys(equipmentSteps).map(type=>'<label>'+equipmentNames[type]+' ('+loadUnit+')<input name="'+type+'" type="number" inputmode="decimal" min="'+(inLb()?0.5:0.25)+'" max="'+(inLb()?45:20)+'" step="any" placeholder="'+(inLb()?equipmentStepsLb:equipmentSteps)[type]+'" value="'+((inLb()?equipmentLb:equipment)[type]??'')+'"></label>').join('')+
- '</div><button class="button" type="submit">Save steps</button><p id="equipment-status" class="fine" role="status"></p></form></section>'+
- '<section class="panel"><h2>Backup</h2><p class="secondary">Records stay on this device. Safari and the Home Screen app keep separate data, so save a backup now and then.'+(backupAt?' Last backup: '+longDate.format(dateFrom(backupAt))+'.':' No backup saved yet.')+'</p><div class="actions"><button class="button primary" type="button" data-export>Save a backup</button><input id="import-file" class="visually-hidden" type="file" accept="application/json,.json"><label class="button" for="import-file">Restore a backup</label></div><p id="backup-status" class="fine" role="status"></p></section></div>'+
+ '</div><button class="button" type="submit">Save steps</button><p id="equipment-status" class="fine" role="status"></p></form></section></div>'+
+ '<div class="settings-group"><p class="ios-section-title">Data &amp; offline</p><section class="panel"><div class="ios-head"><span class="ios-icon tone-blue">'+svg('cloud')+'</span><h2>Backup</h2></div><p class="secondary">Records stay on this device. Safari and the Home Screen app keep separate data, so save a backup now and then.'+(backupAt?' Last backup: '+longDate.format(dateFrom(backupAt))+'.':' No backup saved yet.')+'</p><div class="actions"><button class="button primary" type="button" data-export>Save a backup</button><input id="import-file" class="visually-hidden" type="file" accept="application/json,.json"><label class="button" for="import-file">Restore a backup</label></div><p id="backup-status" class="fine" role="status"></p></section></div>'+
+ '<div class="settings-group"><p class="ios-section-title">App info</p><section class="panel"><ul class="app-meta-list"><li><span>Offline cache</span><strong>v'+appVersion+'</strong></li><li><span>On-device records</span><strong>'+kb+' KB</strong></li><li><span>Recipes &amp; photos</span><strong>'+Object.keys(recipes).length+' meals</strong></li></ul><div class="actions"><button type="button" class="button" data-refresh-cache>'+svg('refresh')+'Check for updates</button></div><p id="cache-status" class="fine" role="status"></p></section></div></div>'+
  '<div class="fold-list">'+fold('labels','Food label values','<p class="fine">Enter values per 100 g from your own labels. Leave a box blank to keep the generic value shown. Totals, recipes and groceries update everywhere. For homemade dahi, use your milk label and batch yield.</p>'+
  '<form id="label-form" class="label-form">'+labelFoods.map(key=>'<fieldset><legend>'+defaultFoods[key][0]+'</legend>'+labelField(key,1,'kcal')+labelField(key,2,'Protein g')+labelField(key,3,'Sodium mg')+'</fieldset>').join('')+
  '<div class="actions"><button class="button primary" type="submit">Save label values</button><button class="button" type="button" data-reset-labels>Use generic values</button></div><p id="label-status" class="fine" role="status"></p></form>')+
  fold('health-shortcut','Apple Watch sync','<p>Bring steps, exercise minutes, active energy, resting heart rate, HRV and sleep in from Apple Health without any account or connection.</p>'+shortcutSteps())+
  fold('install','Install on iPhone','<ol><li>Open Pulse &amp; Plates in Safari.</li><li>Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</li><li>Turn on <strong>Open as Web App</strong> if it appears, then tap <strong>Add</strong>.</li></ol><p>Open Pulse &amp; Plates from your Home Screen to use it like an app.</p>')+
- fold('credits','Images and credits','<p>Exercise figures are drawn by this app’s own 3D renderer. Meal photos show similar dishes from Wikimedia Commons, credited on each recipe.</p>')+'</div>';
+ fold('credits','Images and credits','<p>Exercise figures are drawn by this app’s own 3D renderer. All 42 meal photos use a cohesive overhead WebP editorial set (800 × 800 px cards and 192 × 192 px list thumbnails), cached offline for instant loading.</p>')+'</div>';
 }
 function backupData(){
  const restored=restoredRecords(localStorage.getItem(restoreKey));
@@ -2324,15 +2400,30 @@ async function importBackup(input){
 }
 const pages={today:summary,plan,menu:myMenu,recipes:library,prep,gym,progress,supplements,tracker,ask,settings,more};
 function route(){const key=location.hash.slice(1);return Object.hasOwn(pages,key)?key:'today'}
+let topbarObserver=null;
+function bindTopbar(){
+ const bar=document.querySelector('#topbar'), titleEl=document.querySelector('#topbar-title'), h1=main.querySelector('h1');
+ if(!bar||!titleEl)return;
+ if(topbarObserver){topbarObserver.disconnect();topbarObserver=null}
+ titleEl.textContent=h1?.textContent||'Pulse & Plates';
+ bar.classList.remove('is-visible');
+ if(!h1||typeof IntersectionObserver!=='function')return;
+ topbarObserver=new IntersectionObserver(([entry])=>{
+  const show=window.scrollY>36&&!entry.isIntersecting&&entry.boundingClientRect.top<0;
+  bar.classList.toggle('is-visible',show);
+  bar.setAttribute('aria-hidden',String(!show));
+ },{threshold:0});
+ topbarObserver.observe(h1);
+}
 function render(scroll=false,focus){
  const page=route(), entering=page!==lastPage;
  if(entering)targetsShown=null;
  lastPage=page;
  const parent=parentOf(page);
- const link=(key,label,current)=>'<a href="#'+key+'"'+(current?' aria-current="page"':'')+'>'+svg(key)+label+'</a>';
+ const link=(key,label,current)=>'<a href="#'+key+'"'+(current?' aria-current="page"':'')+'>'+svg(key,current)+label+'</a>';
  document.querySelector('#nav').innerHTML=Object.entries(tabs).map(([key,label])=>link(key,label,parent===key)).join('')+
   '<span class="nav-gap" aria-hidden="true"></span>'+Object.entries(extras).map(([key,label])=>link(key,label,page===key)).join('');
- document.querySelector('#tabbar').innerHTML=Object.entries(tabs).map(([key,label])=>'<a href="#'+key+'"'+(parent===key?' aria-current="page"':'')+'>'+svg(key)+'<span>'+label+'</span></a>').join('');
+ document.querySelector('#tabbar').innerHTML=Object.entries(tabs).map(([key,label])=>'<a href="#'+key+'"'+(parent===key?' aria-current="page"':'')+'>'+svg(key,parent===key)+'<span>'+label+'</span></a>').join('');
  // New pages ease in; re-renders on the same page (a tap or a save) stay still.
  main.setAttribute('data-enter',String(entering));
  // Keep open sections open: the toggle event can arrive after a quick re-render.
@@ -2349,6 +2440,7 @@ function render(scroll=false,focus){
  }
  for(const plot of main.querySelectorAll('.chart-plot'))bindChart(plot);
  if(scroll)window.scrollTo(0,0);
+ bindTopbar();
  if(focus)main.querySelector(focus)?.focus({preventScroll:true});
 }
 const reduceMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -2714,6 +2806,23 @@ document.addEventListener('change',e=>{
   if(saveChoice('ff-trim',e.target.value,'Your browser could not save auto trim.'))trimMode=e.target.value;
   render(false,'#trim-select');
  }
+ if(e.target.id==='water-goal-select'){
+  const ml=Number(e.target.value);
+  if(Number.isInteger(ml)&&ml>=1000&&ml<=6000){
+   const saved=saveChoice('ff-water-goal',ml,'Your browser could not save your water goal.');
+   if(saved)waterGoalMl=ml;
+   render(false,'#water-goal-select');
+   if(saved)document.querySelector('#water-goal-status').textContent='Daily water goal set to '+(ml/1000).toFixed(1)+' L.';
+  }
+ }
+ if(e.target.dataset.batchItem&&Object.hasOwn(foods,e.target.dataset.batchItem)){
+  const key=e.target.dataset.batchItem, next={...batchPrepLog,[week]:{...(batchPrepLog[week]||{})}};
+  if(e.target.checked)next[week][key]=true;else delete next[week][key];
+  if(!Object.keys(next[week]).length)delete next[week];
+  if(saveChoice('ff-batch-prep',next,'Your browser could not save this batch prep item.'))batchPrepLog=next;
+  render(false,'[data-batch-item="'+key+'"]');
+  return;
+ }
  if(e.target.id==='addon-select'&&Object.hasOwn(addOnPlans,e.target.value)){
   if(saveChoice('ff-addon',e.target.value,'Your browser could not save this add-on.'))addOn=e.target.value;
   render(false,'#addon-select');
@@ -3034,10 +3143,41 @@ document.addEventListener('click',e=>{
   return;
  }
  if(ds.waterAdd){
-  const ml=Math.min(10000,(waterLog[today]?.ml||0)+Number(ds.waterAdd));
-  if(saveWater({ml}))render(false,'[data-water-add="'+ds.waterAdd+'"]');
+  const ml=Math.max(0,Math.min(10000,(waterLog[today]?.ml||0)+Number(ds.waterAdd)));
+  if(saveWater({ml}))render(false,ml>0?'[data-water-add="'+ds.waterAdd+'"]':'[data-water-add="250"]');
   return;
  }
+ if(ds.recipeFilter){
+  recipeFilter=ds.recipeFilter;
+  for(const chip of main.querySelectorAll('[data-recipe-filter]'))chip.setAttribute('aria-pressed',String(chip.dataset.recipeFilter===recipeFilter));
+  results();
+  return;
+ }
+ if(ds.favRecipe&&Object.hasOwn(recipes,ds.favRecipe)){
+  const next={...favRecipes};
+  if(next[ds.favRecipe])delete next[ds.favRecipe];else next[ds.favRecipe]=true;
+  if(saveChoice('ff-favs',next,'Your browser could not save favorite recipes.'))favRecipes=next;
+  render(false,'[data-fav-recipe="'+ds.favRecipe+'"]');
+  return;
+ }
+ if('batchClear'in ds){
+  const next={...batchPrepLog};
+  delete next[week];
+  if(saveChoice('ff-batch-prep',next,'Your browser could not clear batch prep ticks.'))batchPrepLog=next;
+  render(false,'[data-prep-view="batch"]');
+  return;
+ }
+ if('refreshCache'in ds){
+  const status=document.querySelector('#cache-status');
+  if('serviceWorker'in navigator){
+   if(status)status.textContent='Checking for updates…';
+   navigator.serviceWorker.getRegistration().then(reg=>reg?reg.update():null).then(()=>{
+    if(status)status.textContent='Checked. You are on offline cache v'+appVersion+'.';
+   }).catch(()=>{if(status)status.textContent='Offline or unable to reach the server right now.'});
+  }else if(status)status.textContent='Offline cache v'+appVersion+' (service worker unavailable in this browser).';
+  return;
+ }
+ if('reloadApp'in ds){location.reload();return}
  if('creatine'in ds){
   if(saveWater({creatine:!waterLog[today]?.creatine}))render(false,'[data-creatine]');
   return;
@@ -3247,5 +3387,17 @@ render();
 // Ask the browser to keep these records when storage runs low. Safari may decline; backups still matter.
 try{navigator.storage?.persisted?.().then(kept=>kept||navigator.storage.persist?.()).catch(()=>{})}catch{}
 if (document.documentElement.dataset.offline === 'enabled' && 'serviceWorker' in navigator) {
+ let hadController=Boolean(navigator.serviceWorker.controller);
+ navigator.serviceWorker.addEventListener?.('controllerchange',()=>{
+  if(!hadController){hadController=true;return}
+  toast('New version ready.');
+  const note=document.querySelector('#toast');
+  if(note&&!note.querySelector('[data-reload-app]')){
+   const btn=document.createElement('button');
+   btn.type='button';btn.className='toast-action';btn.dataset.reloadApp='';btn.textContent='Reload';
+   note.append(btn);
+   clearTimeout(toast.timer);
+  }
+ });
  navigator.serviceWorker.register('./sw.js').catch(error => console.warn('Offline setup failed.', error));
 }
