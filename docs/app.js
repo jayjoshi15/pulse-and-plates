@@ -1315,7 +1315,7 @@ function focusView(){
  '<button type="button" class="icon-button" data-swap-lift="'+session.originals[i]+'" data-workout-date="'+date+'" aria-label="Swap exercise">'+svg('swap')+'</button></header>'+
  '<div class="focus-body">'+(session.saved?'':'<p class="watch-nudge" data-watch-nudge>'+svg('watch')+'<span>Start <strong>Traditional Strength Training</strong> on your Apple Watch for live HR &amp; rings.</span></p>')+(mate!==null?'<p class="superset-tag">Superset '+(mate>i?'A1':'A2')+' · then '+lifts[session.keys[mate]].name+'</p>':'')+
  '<h2 class="focus-title" id="focus-title">'+lift.name+'</h2><p class="focus-target">'+liftTarget(key,date,target)+' · Rest '+lift.rest+'</p>'+
- '<img class="focus-figure" src="assets/figures/'+key+'.webp" width="960" height="480" alt="'+lift.name+': start and end positions, worked muscles in colour" decoding="async">'+
+ '<div class="focus-stage figure-viewer" data-figure="'+key+'"><img class="focus-figure" src="assets/figures/'+key+'.webp" width="960" height="480" alt="'+lift.name+': start and end positions, worked muscles in colour" decoding="async"><canvas class="focus-figure" hidden aria-label="Live 3D exercise animation"></canvas><span class="figure-phase" data-figure-phase hidden></span><button type="button" class="focus-play-chip" data-figure-play aria-pressed="false">Play rep</button></div>'+
  (logged.length?'':warmupFor(key,date,session.keys))+progressHint(key,date)+
  '<div class="set-track" aria-label="'+logged.length+' of '+target+' sets done">'+Array.from({length:Math.max(target,logged.length+1)},(_,n)=>
   '<span class="'+(n<logged.length?'done':n===logged.length?'next':'')+'">'+(n<logged.length?logged[n].reps:'Set '+(n+1))+'</span>').join('')+'</div>'+
@@ -1360,6 +1360,7 @@ function renderFocus(){
  if(!focusSession)return;
  focusDialog.innerHTML=focusView();
  focusDialog.setAttribute('aria-labelledby','focus-title');
+ bindFigures(focusDialog);
  if(restEnd>Date.now())updateRest();
 }
 // After a saved set: move to the superset partner without rest, otherwise rest and move on when this lift is done.
@@ -2294,7 +2295,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='32';
+const appVersion='33';
 function storageBytes(){
  try{
   const data=backupData().data;

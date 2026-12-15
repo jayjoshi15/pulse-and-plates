@@ -515,12 +515,38 @@ const liftMuscles = {
  plank:[['abs'],['obliques','frontDelts','glutes']]
 };
 
+// Spherical direction interpolation so arms swing along anatomical arcs instead of cutting straight chords.
+function slerpBone(origin,fromEnd,toEnd,t){
+ const a=v3.sub(fromEnd,origin), b=v3.sub(toEnd,origin);
+ const la=v3.len(a), lb=v3.len(b);
+ if(la<.02||lb<.02)return mixPoint(fromEnd,toEnd,t);
+ const ua=v3.mul(a,1/la), ub=v3.mul(b,1/lb);
+ const dot=Math.max(-1,Math.min(1,v3.dot(ua,ub)));
+ const len=la+(lb-la)*t;
+ if(dot>.998||dot<-.98)return v3.add(origin,v3.mul(v3.norm(mixPoint(ua,ub,t)),len));
+ const theta=Math.acos(dot), sinT=Math.sin(theta);
+ const w0=Math.sin((1-t)*theta)/sinT, w1=Math.sin(t*theta)/sinT;
+ return v3.add(origin,v3.mul(v3.add(v3.mul(ua,w0),v3.mul(ub,w1)),len));
+}
+
 function poseAt(model,t) {
  const pose=Object.fromEntries(Object.entries(model.from).map(([key,from])=>
   [key,Array.isArray(from[0])?from.map((p,i)=>mixPoint(p,model.to[key][i],t)):mixPoint(from,model.to[key],t)]));
  if(model.curl){
   const elbowAngle=-Math.PI*.5+t*Math.PI*.84;
   pose.hands=pose.elbows.map(([x,y,z])=>[x,y+.26*Math.sin(elbowAngle),z+.26*Math.cos(elbowAngle)]);
+ }else if(t>0&&t<1&&!model.handle){
+  // Preserve upper-arm and forearm bone lengths along smooth circular arcs on free-weight movements.
+  for(const i of [0,1]){
+   const shF=model.from.shoulders[i], shT=model.to.shoulders[i];
+   const elF=model.from.elbows[i], elT=model.to.elbows[i];
+   const haF=model.from.hands[i], haT=model.to.hands[i];
+   const sh=pose.shoulders[i];
+   const elOff=v3.sub(slerpBone([0,0,0],v3.sub(elF,shF),v3.sub(elT,shT),t),[0,0,0]);
+   pose.elbows[i]=v3.add(sh,elOff);
+   const haOff=v3.sub(slerpBone([0,0,0],v3.sub(haF,elF),v3.sub(haT,elT),t),[0,0,0]);
+   pose.hands[i]=v3.add(pose.elbows[i],haOff);
+  }
  }
  return pose;
 }
@@ -836,17 +862,19 @@ void main(){
  vec3 rd=normalize(CZ+(uv.x*CX+uv.y*CY)*FT);
  vec3 ro=CO;
  float dark=1.-LIGHT;
- vec3 bgTop=mix(vec3(.93,.93,.95),vec3(.045,.047,.055),dark);
- vec3 bgLow=mix(vec3(.80,.81,.84),vec3(.006,.006,.008),dark);
+ vec3 bgTop=mix(vec3(.93,.93,.95),vec3(.036,.04,.052),dark);
+ vec3 bgLow=mix(vec3(.80,.81,.84),vec3(.004,.005,.008),dark);
  vec2 sv=gl_FragCoord.xy/uRes;
  vec3 col=mix(bgLow,bgTop,smoothstep(0.,1.,sv.y));
- col*=1.-.35*dark*length(sv-vec2(.5,.62));
+ float halo=exp(-2.8*dot(sv-vec2(.5,.48),sv-vec2(.5,.48)));
+ col+=dark*vec3(.028,.032,.044)*halo;
+ col*=1.-.38*dark*length(sv-vec2(.5,.56));
  float tFloor=rd.y<0.?-ro.y/rd.y:1e5;
  vec3 oc=ro-BS.xyz;float bb=dot(oc,rd);float cc=dot(oc,oc)-BS.w*BS.w;float disc=bb*bb-cc;
  float t=1e5;vec2 hit=vec2(0.);
- vec3 key=normalize(-.55*CX+.85*CY-.5*CZ);
- vec3 fill=normalize(.8*CX+.15*CY-.45*CZ);
- vec3 rim=normalize(.25*CX+.45*CY+.85*CZ);
+ vec3 key=normalize(-.52*CX+.86*CY-.48*CZ);
+ vec3 fill=normalize(.82*CX+.18*CY-.42*CZ);
+ vec3 rim=normalize(.28*CX+.52*CY+.82*CZ);
  if(disc>0.){
   float tn=max(-bb-sqrt(disc),0.),tf=min(-bb+sqrt(disc),tFloor);
   float tt=tn;
@@ -859,44 +887,53 @@ void main(){
  }
  if(t<1e4){
   vec3 p=ro+rd*t;vec3 n=normalAt(p);
-  vec3 alb;float gloss=.25;float spec=.25;float emit=0.;
+  vec3 alb;float gloss=.3;float spec=.3;float emit=0.;vec3 glowCol=vec3(0.);
   if(hit.y<.5){
    gTag=true;gMain=0.;gHelp=0.;body(p);gTag=false;
-   alb=vec3(.27,.265,.26);
-   alb=mix(alb,vec3(1.,.32,.0)*.62,gHelp*(1.-gMain));
-   alb=mix(alb,vec3(1.,.015,.06)*.7,gMain);
-   emit=gMain*.3+gHelp*.2;spec=.22+.1*max(gMain,gHelp);gloss=.4;
-  } else if(hit.y<1.5){alb=vec3(.16,.165,.18);spec=.9;gloss=.8;}
-  else if(hit.y<2.5){alb=vec3(.035,.036,.04);spec=.3;gloss=.35;}
-  else if(hit.y<3.5){alb=vec3(.05,.05,.055);spec=.6;gloss=.55;}
-  else if(hit.y<4.5){alb=vec3(.03,.03,.035);spec=.7;gloss=.7;}
-  else if(hit.y<5.5){alb=vec3(.025,.026,.03);spec=.5;gloss=.6;}
-  else if(hit.y<6.5){alb=vec3(.012,.014,.016);spec=.08;gloss=.2;}
-  else {alb=vec3(.5,.5,.52);spec=.4;gloss=.6;}
+   // Apple Studio matte-graphite / titanium anatomical figure with rich saturated muscle illumination.
+   alb=vec3(.072,.078,.092);
+   vec3 helpTint=vec3(.96,.34,.01);
+   vec3 mainTint=vec3(.94,.02,.13);
+   float hMix=smoothstep(.05,.92,gHelp)*(1.-smoothstep(.1,.85,gMain));
+   float mMix=smoothstep(.05,.92,gMain);
+   alb=mix(alb,helpTint*.48,hMix);
+   alb=mix(alb,mainTint*.58,mMix);
+   glowCol=mainTint*mMix*.26+helpTint*hMix*.16;
+   emit=1.;spec=.36+.16*max(mMix,hMix);gloss=.56+.1*max(mMix,hMix);
+  } else if(hit.y<1.5){alb=vec3(.14,.15,.175);spec=.92;gloss=.84;}
+  else if(hit.y<2.5){alb=vec3(.026,.028,.033);spec=.34;gloss=.42;}
+  else if(hit.y<3.5){alb=vec3(.048,.052,.06);spec=.68;gloss=.62;}
+  else if(hit.y<4.5){alb=vec3(.036,.038,.045);spec=.78;gloss=.74;}
+  else if(hit.y<5.5){alb=vec3(.03,.032,.038);spec=.56;gloss=.64;}
+  else if(hit.y<6.5){alb=vec3(.014,.016,.02);spec=.12;gloss=.24;}
+  else {alb=vec3(.55,.58,.64);spec=.5;gloss=.72;}
   float ao=occlusion(p,n);
   float sh=shadow(p+n*.004,key,3.);
-  float wrap=hit.y<.5?.35:.1;
+  float wrap=hit.y<.5?.3:.1;
   float dk=clamp((dot(n,key)+wrap)/(1.+wrap),0.,1.);
   float df=clamp(dot(n,fill)*.5+.5,0.,1.);
-  float fr=pow(1.-clamp(dot(n,-rd),0.,1.),3.);
+  float fr=pow(1.-clamp(dot(n,-rd),0.,1.),2.7);
   vec3 hv=normalize(key-rd);
-  float sp=pow(clamp(dot(n,hv),0.,1.),mix(12.,90.,gloss))*spec*(.3+gloss);
-  vec3 c=alb*dk*mix(.25,1.,sh)*vec3(2.1,2.02,1.92);
-  c+=alb*df*df*vec3(.32,.36,.45)*ao;
-  c+=alb*(.5+.5*n.y)*vec3(.22,.23,.26)*ao;
-  c+=sp*sh*vec3(1.,.97,.92);
-  c+=fr*ao*mix(vec3(.12),vec3(.55,.6,.7),dark)*(.4+.6*clamp(dot(n,rim)*.5+.5,0.,1.))*(hit.y<.5?1.:.15);
-  c+=alb*emit;
+  float sp=pow(clamp(dot(n,hv),0.,1.),mix(14.,96.,gloss))*spec*(.34+gloss);
+  vec3 c=alb*dk*mix(.26,1.,sh)*vec3(2.25,2.2,2.16);
+  c+=alb*df*df*vec3(.36,.42,.56)*ao;
+  c+=alb*(.5+.5*n.y)*vec3(.24,.27,.34)*ao;
+  c+=sp*sh*vec3(.96,.98,1.);
+  vec3 rimTint=hit.y<.5?mix(vec3(.78,.86,1.),glowCol*2.2+.4,clamp(length(glowCol),0.,1.)):vec3(.65,.72,.85);
+  c+=fr*ao*mix(vec3(.16),rimTint,dark)*(.45+.55*clamp(dot(n,rim)*.5+.5,0.,1.))*(hit.y<.5?1.05:.28);
+  c+=glowCol*mix(.65,1.,ao);
   col=tone(c);
  } else if(tFloor<1e4){
   vec3 p=ro+rd*tFloor;
   float sh=shadow(p+vec3(0.,.002,0.),key,3.);
   float ao=occlusion(p,vec3(0.,1.,0.));
-  float pool=exp(-1.6*dot(p.xz-BS.xz,p.xz-BS.xz));
-  vec3 floorCol=mix(col,mix(vec3(.86,.86,.88),vec3(.15,.15,.165),dark),.85*pool);
-  floorCol*=mix(1.,.45,(1.-sh)*pool)*mix(.55,1.,ao);
+  float r2=dot(p.xz-BS.xz,p.xz-BS.xz);
+  float pool=exp(-1.55*r2);
+  float ring=exp(-pow((sqrt(r2)-.58)*22.,2.))*.06*dark;
+  vec3 floorCol=mix(col,mix(vec3(.86,.86,.88),vec3(.11,.12,.145),dark),.88*pool)+vec3(.45,.52,.65)*ring;
+  floorCol*=mix(1.,.4,(1.-sh)*pool)*mix(.5,1.,ao);
   float fade=smoothstep(4.5,1.,length(p-ro)-length(BS.xyz-ro)+1.8);
-  col=mix(col,floorCol,fade*.9);
+  col=mix(col,floorCol,fade*.92);
  }
  col+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;
  gl_FragColor=vec4(col,1.);
@@ -1022,6 +1059,7 @@ function createFigure(canvas,{quality=0,light=false}={}) {
    gl.uniform1f(at.LIGHT,lighting?1:0);
    gl.drawArrays(gl.TRIANGLES,0,3);
   },
+  dispose(){try{gl.getExtension('WEBGL_lose_context')?.loseContext()}catch{}},
   lost:()=>gl.isContextLost()
  };
 }
@@ -1032,16 +1070,33 @@ function muscleLegend(key) {
  return `<ul class="muscle-legend" aria-label="Muscles worked">${main.map(g=>chip(g,'main')).join('')}${help.map(g=>chip(g,'help')).join('')}</ul>`;
 }
 
+// Controlled hypertrophy rep curve: 1.3s concentric drive, 0.45s peak hold, 1.85s controlled eccentric, 0.4s stretch.
+const smoothStep=x=>x*x*(3-2*x);
+function repTempo(phase,isHold){
+ if(isHold)return {t:(1-Math.cos(phase*Math.PI*2))/2,label:'Hold steady · Breathe'};
+ if(phase<.32)return {t:smoothStep(phase/.32),label:'Drive · Exhale'};
+ if(phase<.44)return {t:1,label:'Peak hold'};
+ if(phase<.90)return {t:1-smoothStep((phase-.44)/.46),label:'Lower slowly · Inhale'};
+ return {t:0,label:'Stretch'};
+}
+
+// Keep at most 2 active WebGL contexts so iPhone Safari never hits its context limit when browsing lifts.
+const liveFigures=[];
+
 function figureViewer(key) {
  return `<div class="figure-viewer" data-figure="${key}">
   <div class="figure-stage">
    <img src="assets/figures/${key}.webp" width="960" height="480" alt="${lifts[key]?lifts[key].name:key}: start and end positions, with the worked muscles in colour" loading="lazy" decoding="async">
    <canvas hidden aria-label="Rotatable 3D figure. Drag to turn it."></canvas>
    <span class="figure-tag start">Start</span><span class="figure-tag end">End</span>
+   <span class="figure-phase" data-figure-phase hidden></span>
+   <span class="figure-hint" data-figure-hint hidden>Drag to rotate</span>
   </div>
   <div class="figure-controls">
    <button type="button" class="chip" data-figure-play aria-pressed="false">Play rep</button>
+   <button type="button" class="chip" data-figure-slow aria-pressed="false" aria-label="Half speed">0.5×</button>
    <button type="button" class="chip" data-figure-turn>Turn</button>
+   <button type="button" class="chip" data-figure-poster hidden>2-frame</button>
   </div>
   ${muscleLegend(key)}
  </div>`;
@@ -1055,59 +1110,95 @@ function connectFigure(viewer) {
  const canvas=viewer.querySelector('canvas');
  const poster=viewer.querySelector('img');
  const play=viewer.querySelector('[data-figure-play]');
+ const slowBtn=viewer.querySelector('[data-figure-slow]');
  const turn=viewer.querySelector('[data-figure-turn]');
+ const backBtn=viewer.querySelector('[data-figure-poster]');
+ const phaseTag=viewer.querySelector('[data-figure-phase]');
+ const hintTag=viewer.querySelector('[data-figure-hint]');
  const model=figureModels[key]();
  const muscles=liftMuscles[key]||[[],[]];
+ const isHold=key==='plank';
  // The stage stays dark in both themes so the live figure matches the poster images.
  const light=false;
- let figure=null,camera,yaw=model.view,position=0,frame=0,start=0,drag=null,started=false;
+ let figure=null,camera,yaw=model.view,position=0,frame=0,elapsed=0,lastTick=0,drag=null,started=false,slow=false;
  const size=()=>{
   const scale=Math.min(window.devicePixelRatio||1,1.75);
   const width=Math.max(160,Math.round(canvas.clientWidth*scale));
   canvas.width=width;
   canvas.height=Math.round(width*.5);
  };
+ const stop=()=>{
+  cancelAnimationFrame(frame);
+  frame=0;lastTick=0;
+  if(play){play.textContent='Play rep';play.setAttribute('aria-pressed','false')}
+ };
+ const release=()=>{
+  stop();
+  if(figure){figure.dispose();figure=null}
+  started=false;
+  canvas.hidden=true;poster.hidden=false;
+  viewer.classList.remove('live');
+  if(backBtn)backBtn.hidden=true;
+  if(phaseTag)phaseTag.hidden=true;
+  if(hintTag)hintTag.hidden=true;
+  const idx=liveFigures.indexOf(handle);
+  if(idx>=0)liveFigures.splice(idx,1);
+ };
+ const handle={viewer,release};
  const begin=()=>{
   if(started)return !!figure;
+  while(liveFigures.length>=2){
+   const oldest=liveFigures.find(item=>item!==handle);
+   if(oldest)oldest.release();else break;
+  }
   started=true;
   canvas.hidden=false;
   size();
   figure=createFigure(canvas,{quality:0,light});
-  if(!figure){canvas.hidden=true;return false}
+  if(!figure){canvas.hidden=true;started=false;return false}
+  liveFigures.push(handle);
   camera=figureCamera(model,model.view,model.elev||10,canvas.width/canvas.height,180);
   poster.hidden=true;
   viewer.classList.add('live');
+  if(backBtn)backBtn.hidden=false;
+  if(hintTag)hintTag.hidden=false;
   return true;
  };
  const draw=()=>{if(figure)figure.draw(model,position,yaw,muscles,camera)};
- const stop=()=>{
-  cancelAnimationFrame(frame);
-  frame=0;
-  play.textContent='Play rep';
-  play.setAttribute('aria-pressed','false');
- };
  const tick=time=>{
-  if(!viewer.isConnected){stop();return}
-  if(!start)start=time;
-  position=(1-Math.cos((time-start)/3600*Math.PI*2))/2;
+  if(!viewer.isConnected||viewer.closest('dialog:not([open])')){release();return}
+  if(!lastTick)lastTick=time;
+  const dt=Math.min(100,time-lastTick);
+  lastTick=time;
+  const period=slow?8000:4000;
+  elapsed=(elapsed+dt/period)%1;
+  const rep=repTempo(elapsed,isHold);
+  position=rep.t;
+  if(phaseTag){phaseTag.textContent=rep.label;phaseTag.hidden=false}
   draw();
   frame=requestAnimationFrame(tick);
  };
- play.addEventListener('click',()=>{
+ play?.addEventListener('click',()=>{
   if(frame){stop();return}
   if(!begin())return;
-  start=0;
+  lastTick=0;
   play.textContent='Pause';
   play.setAttribute('aria-pressed','true');
   frame=requestAnimationFrame(tick);
  });
- turn.addEventListener('click',()=>{
+ slowBtn?.addEventListener('click',()=>{
+  slow=!slow;
+  slowBtn.setAttribute('aria-pressed',String(slow));
+ });
+ turn?.addEventListener('click',()=>{
   if(!begin())return;
   yaw=yaw+90>180?yaw-270:yaw+90;
   draw();
  });
+ backBtn?.addEventListener('click',()=>release());
  canvas.addEventListener('pointerdown',event=>{
   drag={x:event.clientX,yaw};
+  if(hintTag)hintTag.hidden=true;
   canvas.setPointerCapture(event.pointerId);
  });
  canvas.addEventListener('pointermove',event=>{
@@ -1116,7 +1207,7 @@ function connectFigure(viewer) {
   if(!frame)draw();
  });
  canvas.addEventListener('lostpointercapture',()=>{drag=null});
- canvas.addEventListener('webglcontextlost',()=>{stop();figure=null;canvas.hidden=true;poster.hidden=false;viewer.classList.remove('live')});
+ canvas.addEventListener('webglcontextlost',()=>release());
 }
 
 function bindFigures(root) {
