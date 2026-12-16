@@ -549,7 +549,10 @@ function planCalories(ids,kcal){
 }
 // Page title with the profile button and an optional segmented control.
 const avatar=()=>'<button type="button" class="avatar-button" data-open-menu aria-label="Profile, supplements, Ask Claude and settings">'+svg('person')+'</button>';
-const head=(title,after='',action='')=>'<header class="page-head"><div class="title-row"><h1>'+title+'</h1><div class="title-actions">'+action+avatar()+'</div></div>'+after+'</header>';
+const chevRight='<span class="ui-row-chev" aria-hidden="true"><svg viewBox="0 0 12 20"><path d="M2.5 3.5 9 10l-6.5 6.5"/></svg></span>';
+const chevDown='<svg class="ui-caret" viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.75 6 6.25l4.5-4.5"/></svg>';
+const backNav=()=>Object.hasOwn(extras,route())?'<button type="button" class="ui-back-btn" data-nav-back><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M9.5 3.5 3 10l6.5 6.5"/></svg><span>Back</span></button>':'';
+const head=(title,after='',action='')=>'<header class="page-head">'+backNav()+'<div class="title-row"><h1>'+title+'</h1><div class="title-actions">'+action+avatar()+'</div></div>'+after+'</header>';
 function segments(group){
  const page=route();
  return '<nav class="segments" aria-label="'+tabs[group]+' views">'+sections[group].map(([key,label])=>'<a href="#'+key+'"'+(key===page?' aria-current="page"':'')+'>'+label+'</a>').join('')+'</nav>';
@@ -752,19 +755,19 @@ function plan(){
   return '<button type="button" class="ui-row" data-meal-detail="'+meal.id+'" data-meal-slot="'+slotKey+'"'+(menu.trim?' data-trim':'')+'>'+
    '<span class="ui-row-thumb">'+mealArt(meal.id,'thumb')+'</span>'+
    '<span class="ui-row-body"><span class="ui-row-kicker">'+meal.label+'</span><span class="ui-row-title">'+r.name+'</span><span class="ui-row-sub">'+(r.ready?'No cooking':r.time+' min')+' · '+protein+' g protein</span></span>'+
-   '<span class="ui-row-val">'+kcal+' kcal</span><span class="ui-row-chev" aria-hidden="true">›</span></button>';
+   '<span class="ui-row-val">'+kcal+' kcal</span>'+chevRight+'</button>';
  }).join('');
  return head('Meals',segments('plan'),moreButton('data-meal-options','Meal options'))+
  '<section id="weekly" data-swipe-day="plan">'+
  '<div class="ui-stepper"><button type="button" class="ui-stepper-nav" data-plan-step="-1" aria-label="Previous day">‹</button>'+
- '<button type="button" class="ui-stepper-mid" data-plan-picker><strong>'+(isToday?'Today · ':'')+dayNames[day]+' · Week '+(week+1)+' ▾</strong><small>'+currentMenus()[week].name+(menu.trim?' · Trimmed':'')+'</small></button>'+
+ '<button type="button" class="ui-stepper-mid" data-plan-picker><strong>'+(isToday?'Today · ':'')+dayNames[day]+' · Week '+(week+1)+chevDown+'</strong><small>'+currentMenus()[week].name+(menu.trim?' · Trimmed':'')+'</small></button>'+
  '<button type="button" class="ui-stepper-nav" data-plan-step="1" aria-label="Next day">›</button></div>'+
  (mealView==='cards'?mealCarousel(meals,menu.trim,start):'<div class="ui-list" role="region" aria-label="Meals for '+dayNames[day]+'">'+listRows+'</div>'+
   (nextMeal?'<div class="ui-primary-bar"><button type="button" class="button primary" data-cook="'+nextMeal.id+'"'+(menu.trim?' data-trim':'')+'>'+svg('cook')+(recipes[nextMeal.id].ready?'Assemble ':'Cook ')+nextMeal.label.toLowerCase()+'</button></div>':''))+
  '<div class="ui-list"><button type="button" class="ui-row" data-plan-nutrition>'+
  '<span class="ui-row-ic tone-nutrition" aria-hidden="true">'+svg('flame')+'</span>'+
  '<span class="ui-row-body"><span class="ui-row-title">'+kcalText(totalKcal)+' · '+totalPro+' g protein</span><span class="ui-row-sub">'+(menu.target?'Target '+kcalText(menu.target)+' · ':'')+(goal?'Goal '+goal+' g · ':'')+lowNote+'</span></span>'+
- '<span class="ui-row-chev" aria-hidden="true">›</span></button></div></section>';
+ chevRight+'</button></div></section>';
 }
 // Picker filters. A recipe can match several; chips with no matching recipes are left out.
 const gujaratiStyle=['khaman','bhurji','khichdikadhi','magpaneer','dalpaneer','tametapaneer'];
@@ -870,11 +873,11 @@ function myMenu(){
   return '<button type="button" class="ui-row" data-menu-day="'+d+'">'+
    '<span class="ui-row-body"><span class="ui-row-title">'+name+' '+date.getDate()+(key===today?' · Today':'')+'</span>'+
    '<span class="ui-row-sub">'+ids.map(short).join(' · ')+'</span></span>'+
-   '<span class="ui-row-val">'+kcal+' · '+protein+'g</span><span class="ui-row-chev" aria-hidden="true">›</span></button>';
+   '<span class="ui-row-val">'+kcal+' · '+protein+'g</span>'+chevRight+'</button>';
  }).join('');
  return head('Meals',segments('plan'),moreButton('data-menu-options','Week options',picks>0))+
   '<div class="ui-stepper"><button type="button" class="ui-stepper-nav" data-week-step="-1" aria-label="Previous week">‹</button>'+
-  '<button type="button" class="ui-stepper-mid" data-week-picker><strong>Week '+(week+1)+' · '+currentMenus()[week].name+' ▾</strong><small>'+dateRange(monday,offset(monday,6))+' ('+when+')</small></button>'+
+  '<button type="button" class="ui-stepper-mid" data-week-picker><strong>Week '+(week+1)+' of 4'+chevDown+'</strong><small>'+currentMenus()[week].name+' · '+dateRange(monday,offset(monday,6))+' ('+when+')</small></button>'+
   '<button type="button" class="ui-stepper-nav" data-week-step="1" aria-label="Next week">›</button></div>'+
   '<div class="ui-list" role="region" aria-label="Days in menu week '+(week+1)+'">'+rows+'</div>'+
   '<p class="ui-foot-note"><span>Average a day: <strong>'+kcalText(average(0))+'</strong> · <strong>'+average(1)+' g protein</strong></span><span>'+(picks?picks+' picks':'Menu default')+'</span></p>'+
@@ -932,7 +935,7 @@ function library(){
  const activeLabel=recipeFilter==='all'?'Filter':recipeFilter==='fav'?'★ Favorites':(pickFilters.find(([k])=>k===recipeFilter)?.[1]||'Filter');
  return head('Meals',segments('plan'),moreButton('data-quick-add','Quick add extra'))+
   '<div class="ui-search-bar"><input id="search" class="filter" type="search" aria-label="Find a recipe or ingredient" placeholder="Search 42 recipes">'+
-  '<button type="button" class="ui-filter-btn" data-recipe-filter-sheet aria-pressed="'+(recipeFilter!=='all')+'">'+activeLabel+' ▾</button></div>'+
+  '<button type="button" class="ui-filter-btn" data-recipe-filter-sheet aria-pressed="'+(recipeFilter!=='all')+'">'+activeLabel+chevDown+'</button></div>'+
   '<div id="recipe-results" aria-live="polite"></div>';
 }
 function results(){
@@ -952,7 +955,7 @@ function results(){
   box.innerHTML='<p class="ui-group-label">Collections</p><div class="ui-list">'+cats.map(([key,label,count,ic,tone])=>
    '<button type="button" class="ui-row" data-recipe-browse="'+key+'"><span class="ui-row-ic '+tone+'" aria-hidden="true">'+svg(ic)+'</span>'+
    '<span class="ui-row-body"><span class="ui-row-title">'+label+'</span></span>'+
-   '<span class="ui-row-val">'+count+'</span><span class="ui-row-chev" aria-hidden="true">›</span></button>').join('')+'</div>';
+   '<span class="ui-row-val">'+count+'</span>'+chevRight+'</button>').join('')+'</div>';
   return;
  }
  const found=Object.values(recipes).filter(r=>{
@@ -966,7 +969,7 @@ function results(){
   return '<button type="button" class="ui-row" data-recipe="'+r.id+'">'+
    '<span class="ui-row-thumb">'+mealArt(r.id,'thumb')+'</span>'+
    '<span class="ui-row-body"><span class="ui-row-title">'+(favRecipes[r.id]?'★ ':'')+r.name+'</span><span class="ui-row-sub">'+(r.ready?'No cooking':r.time+' min')+' · '+protein+' g protein</span></span>'+
-   '<span class="ui-row-val">'+kcal+' kcal</span><span class="ui-row-chev" aria-hidden="true">›</span></button>';
+   '<span class="ui-row-val">'+kcal+' kcal</span>'+chevRight+'</button>';
  }).join('')+'</div>':'<div class="ui-empty"><strong>No matching recipes</strong><p>'+(recipeFilter==='fav'?'Open any recipe and tap Save to build your favorites list.':'Try another ingredient or clear the filter.')+'</p><button type="button" class="button" data-recipe-reset>Back to collections</button></div>');
 }
 const aisles=[
@@ -1178,7 +1181,7 @@ function prep(){
  }).join('');
  const homeRow=home.length?'<details class="ui-aisle" id="pantry-home"'+openAttr('pantry-home')+'><summary>Already at home<small>'+home.length+' items</small></summary><div class="ui-aisle-body"><ul class="checklist">'+home.map(row).join('')+'</ul></div></details>':'';
  return head('Meals',segments('plan'),moreButton('data-prep-options','List options'))+
- '<div class="ui-bar-row">'+prepToggle()+'<button type="button" class="ui-range-btn" data-prep-range-sheet>'+rangeShort+' ▾</button></div>'+
+ '<div class="ui-bar-row">'+prepToggle()+'<button type="button" class="ui-range-btn" data-prep-range-sheet>'+rangeShort+chevDown+'</button></div>'+
  (prepView==='batch'?batchPrep():
  '<div class="ui-list grocery-card" role="region" aria-label="Shopping list by aisle">'+(aisleRows||'<div class="ui-empty"><strong>Everything is at home</strong><p>Open Already at home below to move items back to your list.</p></div>')+homeRow+'</div>'+
  '<p class="ui-foot-note"><span data-grocery-count>'+groceryCount(checkedBuy,toBuy.length)+'</span><span>Tap an aisle to check off items</span></p><p class="fine" id="list-status" role="status"></p>');
@@ -1729,17 +1732,16 @@ function gym(){
  const liftRows=keys.map((key,i)=>{
   const lift=lifts[key], logged=workingSets(workoutSets[dateId]?.[key]).length, orig=key===originals[i]?null:originals[i];
   return '<button type="button" class="ui-row" data-lift-sheet="'+key+'" data-workout-date="'+dateId+'">'+
-   '<span class="ui-row-thumb">'+posterThumb(key)+'</span>'+
+   '<span class="ui-row-thumb is-lift">'+posterThumb(key)+'</span>'+
    '<span class="ui-row-body"><span class="ui-row-title">'+lift.name+'</span><span class="ui-row-sub">'+liftTarget(key,dateId,sets[i])+(orig?' · Swapped from '+lifts[orig].name:'')+'</span></span>'+
    '<span class="set-dots" aria-label="'+logged+' of '+sets[i]+' sets logged">'+Array.from({length:Math.max(sets[i],logged)},(_,j)=>'<i'+(j<logged?' class="on"':'')+'></i>').join('')+'</span>'+
-   '<span class="ui-row-chev" aria-hidden="true">›</span></button>';
+   chevRight+'</button>';
  }).join('');
  return head('Gym','',moreButton('data-gym-options','Gym options',Boolean(expressLog[dateId]||reschedule[dateId]==='travel')))+
  '<div class="ui-day-strip workout-week" role="group" aria-label="Weekly workouts">'+weekPills+'</div>'+
  (dateId===today?readinessPill():'')+stopBanner+missedCard(dateId)+
- '<section class="ui-hero" data-swipe-day="gym" aria-labelledby="workout-title"><div class="ui-hero-top"><div><span class="kicker" data-program-week>'+dayDate.format(date)+' · '+phase+'</span><h2 id="workout-title">'+workout.name+'</h2>'+
- '<p class="ui-hero-meta">'+(plan.express?'About 25 min':workout.duration)+(keys.length?' · '+keys.length+' exercises · <span data-set-count>'+setsLogged(setCount(dateId))+'</span> of '+planned:'')+(gate&&gate.level==='ok'?'<span data-bp-check> · BP '+gate.reading+' mm Hg</span>':'')+'</p></div>'+
- (done?'<span class="pill">Done</span>':'')+'</div>'+
+ '<section class="ui-hero'+(keys.length?' is-lift':' is-walk')+'" data-swipe-day="gym" aria-labelledby="workout-title"><div class="ui-hero-top"><div><span class="kicker" data-program-week>'+dayDate.format(date)+' · '+phase+'</span><h2 id="workout-title">'+workout.name+'</h2>'+
+ '<p class="ui-hero-meta">'+(plan.express?'About 25 min':workout.duration)+(keys.length?' · '+keys.length+' exercises · <span data-set-count>'+setsLogged(setCount(dateId))+'</span> of '+planned:'')+(gate&&gate.level==='ok'?'<span data-bp-check> · BP '+gate.reading+'</span>':'')+'</p></div></div>'+
  '<div class="ui-hero-actions">'+(keys.length
   ?'<button type="button" class="button primary" data-focus-start="'+dateId+'">'+svg('play')+'Start workout</button><button type="button" class="button" data-finish-workout="'+dateId+'"'+(done?' disabled':'')+'>'+(done?'Workout done':'Mark workout done')+'</button>'
   :'<button type="button" class="button primary" data-add-minutes="30" data-date="'+dateId+'">Log 30 min walk</button><button type="button" class="button" data-finish-workout="'+dateId+'"'+(done?' disabled':'')+'>'+(done?'Workout done':'Mark workout done')+'</button>')+
@@ -2049,7 +2051,7 @@ function supplements(){
  '</div><p class="ui-group-label">Reference</p><div class="ui-list">'+
  '<button type="button" class="ui-row" data-supp-guides><span class="ui-row-ic tone-blue" aria-hidden="true">'+svg('supplements')+'</span>'+
  '<span class="ui-row-body"><span class="ui-row-title">Safety &amp; nutrient guides</span><span class="ui-row-sub">Medication cautions, creatine, B12, D3, iodine &amp; omega-3</span></span>'+
- '<span class="ui-row-chev" aria-hidden="true">›</span></button></div>';
+ chevRight+'</button></div>';
 }
 function calorieResult(entry){
  return entry.intake!==null&&entry.burn!==null&&validCalories(entry)?balanceText(entry.intake,entry.burn):'Enter both totals to compare.';
@@ -2167,14 +2169,14 @@ function tracker(){
  const offReason=daysOff[selectedDate];
  return head('Progress',segments('progress'),moreButton('data-tracker-options','Calendar options'))+
  '<div class="ui-stepper"><button type="button" class="ui-stepper-nav" data-cal-week="-7" aria-label="Previous week">‹</button>'+
- '<button type="button" class="ui-stepper-mid" data-cal-month-sheet><strong>'+fmt.format(date)+' · Month ▾</strong><small>'+dateRange(monday,offset(monday,6))+'</small></button>'+
+ '<button type="button" class="ui-stepper-mid" data-cal-month-sheet><strong>'+fmt.format(date)+' · Month'+chevDown+'</strong><small>'+dateRange(monday,offset(monday,6))+'</small></button>'+
  '<button type="button" class="ui-stepper-nav" data-cal-week="7" aria-label="Next week">›</button></div>'+
  '<div class="ui-day-strip" role="group" aria-label="Week of '+shortDate.format(monday)+'">'+weekPills+'</div>'+
  '<p class="ui-group-label">'+dayDate.format(date)+' · Week '+(w+1)+(offReason?' · '+dayOffLabels[offReason]:'')+'</p>'+
  '<div class="ui-list">'+
- '<button type="button" class="ui-row" data-day-sheet="meals"><span class="ui-row-ic tone-nutrition" aria-hidden="true">'+svg('plan')+'</span><span class="ui-row-body"><span class="ui-row-title">Meals &amp; workout</span><span class="ui-row-sub">'+workoutForDate(date).name+'</span></span><span class="ui-row-val">'+mealsDone+'/'+mealSlots.length+' · '+(workoutDone?'Done':'Open')+'</span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
- '<button type="button" class="ui-row" data-day-sheet="calories"><span class="ui-row-ic tone-activity" aria-hidden="true">'+svg('flame')+'</span><span class="ui-row-body"><span class="ui-row-title">Calories &amp; extras</span><span class="ui-row-sub">'+calText+'</span></span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
- '<button type="button" class="ui-row" data-day-sheet="checkin"><span class="ui-row-ic tone-heart" aria-hidden="true">'+svg('heart')+'</span><span class="ui-row-body"><span class="ui-row-title">Daily check-in</span><span class="ui-row-sub">'+checkinSummary(selectedDate)+'</span></span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
+ '<button type="button" class="ui-row" data-day-sheet="meals"><span class="ui-row-ic tone-nutrition" aria-hidden="true">'+svg('plan')+'</span><span class="ui-row-body"><span class="ui-row-title">Meals &amp; workout</span><span class="ui-row-sub">'+workoutForDate(date).name+'</span></span><span class="ui-row-val">'+mealsDone+'/'+mealSlots.length+' · '+(workoutDone?'Done':'Open')+'</span>'+chevRight+'</button>'+
+ '<button type="button" class="ui-row" data-day-sheet="calories"><span class="ui-row-ic tone-activity" aria-hidden="true">'+svg('flame')+'</span><span class="ui-row-body"><span class="ui-row-title">Calories &amp; extras</span><span class="ui-row-sub">'+calText+'</span></span>'+chevRight+'</button>'+
+ '<button type="button" class="ui-row" data-day-sheet="checkin"><span class="ui-row-ic tone-heart" aria-hidden="true">'+svg('heart')+'</span><span class="ui-row-body"><span class="ui-row-title">Daily check-in</span><span class="ui-row-sub">'+checkinSummary(selectedDate)+'</span></span>'+chevRight+'</button>'+
  '</div>';
 }
 const dayOffLabels={rest:'Rest day',sick:'Sick day',travel:'Travel',injury:'Injury recovery'};
@@ -2902,13 +2904,13 @@ function summary(){
   }).join('')+
   taskRow(workoutSlot,'Workout',workout.name,workout.duration,'data-open-workout="'+today+'"',entry[workoutSlot]==='done')+
   datedAddOns(today,previousPlan).map(id=>{const r=recipes[id];return taskRow(addOnSlots[id],'Add-on',r.name,r.nutrition[0]+' kcal · '+r.nutrition[1]+' g protein','data-recipe="'+id+'"',entry[addOnSlots[id]]==='done','',id)}).join('')+'</ul>'+
-  '<button type="button" class="plan-extra-row" data-today-sheet="extras"><span><strong>'+(extraItems.length?'Extras ('+extraItems.length+')':'+ Log extra')+'</strong><small>'+extraLabel+'</small></span><span class="ui-row-chev" aria-hidden="true">›</span></button></section></div>'+
+  '<button type="button" class="plan-extra-row" data-today-sheet="extras"><span><strong>'+(extraItems.length?'Extras ('+extraItems.length+')':'+ Log extra')+'</strong><small>'+extraLabel+'</small></span>'+chevRight+'</button></section></div>'+
   proteinTip(data[2])+
   '<p class="ui-group-label">For You</p><div class="ah-for-you">'+forYouHtml+'</div>'+
   '<p class="ui-group-label">Health &amp; Check-in</p><div class="ui-list">'+
-  '<button type="button" class="ui-row" data-today-sheet="checkin"><span class="ui-row-ic tone-heart" aria-hidden="true">'+svg('heart')+'</span><span class="ui-row-body"><span class="ui-row-title">Daily check-in</span><span class="ui-row-sub">'+checkinSummary(today)+'</span></span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
-  (wkMeta?'<button type="button" class="ui-row" data-today-sheet="weekly"><span class="ui-row-ic tone-activity" aria-hidden="true">'+svg('progress')+'</span><span class="ui-row-body"><span class="ui-row-title">Last week</span><span class="ui-row-sub">'+wkMeta.lifted+' of '+wkMeta.lifting+' workouts · '+wkMeta.minutes+' min</span></span><span class="ui-row-chev" aria-hidden="true">›</span></button>':'')+
-  '<button type="button" class="ui-row" data-today-sheet="watch"><span class="ui-row-ic tone-blue" aria-hidden="true">'+svg('watch')+'</span><span class="ui-row-body"><span class="ui-row-title">Apple Watch</span><span class="ui-row-sub">'+watchSummary+'</span></span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
+  '<button type="button" class="ui-row" data-today-sheet="checkin"><span class="ui-row-ic tone-heart" aria-hidden="true">'+svg('heart')+'</span><span class="ui-row-body"><span class="ui-row-title">Daily check-in</span><span class="ui-row-sub">'+checkinSummary(today)+'</span></span>'+chevRight+'</button>'+
+  (wkMeta?'<button type="button" class="ui-row" data-today-sheet="weekly"><span class="ui-row-ic tone-activity" aria-hidden="true">'+svg('progress')+'</span><span class="ui-row-body"><span class="ui-row-title">Last week</span><span class="ui-row-sub">'+wkMeta.lifted+' of '+wkMeta.lifting+' workouts · '+wkMeta.minutes+' min</span></span>'+chevRight+'</button>':'')+
+  '<button type="button" class="ui-row" data-today-sheet="watch"><span class="ui-row-ic tone-blue" aria-hidden="true">'+svg('watch')+'</span><span class="ui-row-body"><span class="ui-row-title">Apple Watch</span><span class="ui-row-sub">'+watchSummary+'</span></span>'+chevRight+'</button>'+
   (due?'<button type="button" class="ui-row" data-backup-reminder data-export><span class="ui-row-ic tone-warn" aria-hidden="true">'+svg('cloud')+'</span><span class="ui-row-body"><span class="ui-row-title">Back up your records</span><span class="ui-row-sub" id="backup-status" role="status">'+due.message+'</span></span><span class="ui-row-val accent">Save</span></button>':'')+
   '</div>'+
   '<p class="ah-disclaimer">Suggestions are not medical advice and may not be right for you, especially if you are experiencing symptoms or have a medical condition. Talk to your clinician before making changes.</p>';
@@ -3433,12 +3435,12 @@ function progress(){
   '<p class="fine lon-tip">'+lon.summary+'</p></div>'+
   '<svg class="lon-flower" width="88" height="88" viewBox="0 0 160 160" aria-hidden="true">'+petals+'<circle cx="80" cy="80" r="18" fill="var(--card)" stroke="rgba(255,255,255,.15)" stroke-width="1"/><text x="80" y="85" text-anchor="middle" class="lon-num">'+(lon.overall!==null?lon.overall:'—')+'</text></svg></div></button></section>'+
   '<div class="ui-list" role="region" aria-label="Progress categories">'+
-  '<button type="button" class="ui-row" data-progress-sheet="body"><span class="ui-row-ic tone-body" aria-hidden="true">'+svg('scale')+'</span><span class="ui-row-body"><span class="ui-row-title">Weight &amp; body</span><span class="ui-row-sub">'+wSub+'</span></span><span class="ui-row-val">'+wVal+'</span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
-  '<button type="button" class="ui-row" data-progress-sheet="bp"><span class="ui-row-ic tone-heart" aria-hidden="true">'+svg('heart')+'</span><span class="ui-row-body"><span class="ui-row-title">Blood pressure</span><span class="ui-row-sub">'+bpSub+'</span></span><span class="ui-row-val">'+bpVal+'</span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
-  '<button type="button" class="ui-row" data-progress-sheet="lifts"><span class="ui-row-ic tone-activity" aria-hidden="true">'+svg('gym')+'</span><span class="ui-row-body"><span class="ui-row-title">Strength &amp; lifts</span><span class="ui-row-sub">'+lifts[progressLift].name+'</span></span><span class="ui-row-val">'+liftVal+'</span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
-  '<button type="button" class="ui-row" data-progress-sheet="muscle"><span class="ui-row-ic tone-sleep" aria-hidden="true">'+svg('stack')+'</span><span class="ui-row-body"><span class="ui-row-title">3D Muscle atlas</span><span class="ui-row-sub">Weekly volume &amp; recovery</span></span><span class="ui-row-val">'+setsDone+' / '+setsPlan+' sets</span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
-  '<button type="button" class="ui-row" data-progress-sheet="streak"><span class="ui-row-ic tone-nutrition" aria-hidden="true">'+svg('streak')+'</span><span class="ui-row-body"><span class="ui-row-title">Consistency &amp; milestones</span><span class="ui-row-sub">12-week heatmap &amp; badges</span></span><span class="ui-row-val">'+streak()+'d streak</span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
-  '<button type="button" class="ui-row" data-progress-sheet="target"><span class="ui-row-ic tone-warn" aria-hidden="true">'+svg('flame')+'</span><span class="ui-row-body"><span class="ui-row-title">Calorie target</span><span class="ui-row-sub">'+goals[bodyGoal]+' · '+(progressDays/7)+' wk view</span></span><span class="ui-row-val">'+(cal?cal.target.toLocaleString()+' kcal':'Set up')+'</span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
+  '<button type="button" class="ui-row" data-progress-sheet="body"><span class="ui-row-ic tone-body" aria-hidden="true">'+svg('scale')+'</span><span class="ui-row-body"><span class="ui-row-title">Weight &amp; body</span><span class="ui-row-sub">'+wSub+'</span></span><span class="ui-row-val">'+wVal+'</span>'+chevRight+'</button>'+
+  '<button type="button" class="ui-row" data-progress-sheet="bp"><span class="ui-row-ic tone-heart" aria-hidden="true">'+svg('heart')+'</span><span class="ui-row-body"><span class="ui-row-title">Blood pressure</span><span class="ui-row-sub">'+bpSub+'</span></span><span class="ui-row-val">'+bpVal+'</span>'+chevRight+'</button>'+
+  '<button type="button" class="ui-row" data-progress-sheet="lifts"><span class="ui-row-ic tone-activity" aria-hidden="true">'+svg('gym')+'</span><span class="ui-row-body"><span class="ui-row-title">Strength &amp; lifts</span><span class="ui-row-sub">'+lifts[progressLift].name+'</span></span><span class="ui-row-val">'+liftVal+'</span>'+chevRight+'</button>'+
+  '<button type="button" class="ui-row" data-progress-sheet="muscle"><span class="ui-row-ic tone-sleep" aria-hidden="true">'+svg('stack')+'</span><span class="ui-row-body"><span class="ui-row-title">3D Muscle atlas</span><span class="ui-row-sub">Weekly volume &amp; recovery</span></span><span class="ui-row-val">'+setsDone+' / '+setsPlan+' sets</span>'+chevRight+'</button>'+
+  '<button type="button" class="ui-row" data-progress-sheet="streak"><span class="ui-row-ic tone-nutrition" aria-hidden="true">'+svg('streak')+'</span><span class="ui-row-body"><span class="ui-row-title">Consistency &amp; milestones</span><span class="ui-row-sub">12-week heatmap &amp; badges</span></span><span class="ui-row-val">'+streak()+'d streak</span>'+chevRight+'</button>'+
+  '<button type="button" class="ui-row" data-progress-sheet="target"><span class="ui-row-ic tone-warn" aria-hidden="true">'+svg('flame')+'</span><span class="ui-row-body"><span class="ui-row-title">Calorie target</span><span class="ui-row-sub">'+goals[bodyGoal]+' · '+(progressDays/7)+' wk view</span></span><span class="ui-row-val">'+(cal?cal.target.toLocaleString()+' kcal':'Set up')+'</span>'+chevRight+'</button>'+
   '</div>';
 }
 function showChartPoint(plot,index){
@@ -3723,7 +3725,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='48';
+const appVersion='49';
 function storageBytes(){
  try{
   const data=backupData().data;
@@ -4053,16 +4055,17 @@ function settings(){
  const kb=(storageBytes()/1024).toFixed(1);
  const profVal=[profile.weight!==null?kgText(profile.weight):null,profile.height?profile.height+' cm':null].filter(Boolean).join(' · ')||'Set up';
  const wk=programStart&&programWeek(dateFrom(today))>=1?' · Wk '+programWeek(dateFrom(today)):'';
+ const goalShort=bodyGoal==='lean'?'Lean out':'Maintain';
  return head('Settings')+
  '<p class="ui-group-label">You &amp; plan</p><div class="ui-list">'+
- '<button type="button" class="ui-row" data-settings-sheet="profile"><span class="ui-row-ic tone-body" aria-hidden="true">'+svg('person')+'</span><span class="ui-row-body"><span class="ui-row-title">Profile</span></span><span class="ui-row-val">'+profVal+'</span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
- '<button type="button" class="ui-row" data-settings-sheet="goal"><span class="ui-row-ic tone-nutrition" aria-hidden="true">'+svg('flame')+'</span><span class="ui-row-body"><span class="ui-row-title">Goal &amp; program</span></span><span class="ui-row-val">'+goals[bodyGoal]+wk+'</span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
- '<button type="button" class="ui-row" data-settings-sheet="gym"><span class="ui-row-ic tone-activity" aria-hidden="true">'+svg('gym')+'</span><span class="ui-row-body"><span class="ui-row-title">Gym &amp; units</span></span><span class="ui-row-val">'+loadUnit.toUpperCase()+'</span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
+ '<button type="button" class="ui-row" data-settings-sheet="profile"><span class="ui-row-ic tone-body" aria-hidden="true">'+svg('person')+'</span><span class="ui-row-body"><span class="ui-row-title">Profile</span></span><span class="ui-row-val">'+profVal+'</span>'+chevRight+'</button>'+
+ '<button type="button" class="ui-row" data-settings-sheet="goal"><span class="ui-row-ic tone-nutrition" aria-hidden="true">'+svg('flame')+'</span><span class="ui-row-body"><span class="ui-row-title">Goal &amp; program</span></span><span class="ui-row-val">'+goalShort+wk+'</span>'+chevRight+'</button>'+
+ '<button type="button" class="ui-row" data-settings-sheet="gym"><span class="ui-row-ic tone-activity" aria-hidden="true">'+svg('gym')+'</span><span class="ui-row-body"><span class="ui-row-title">Gym &amp; units</span></span><span class="ui-row-val">'+loadUnit.toUpperCase()+'</span>'+chevRight+'</button>'+
  '</div><p class="ui-group-label">Appearance &amp; data</p><div class="ui-list">'+
- '<button type="button" class="ui-row" data-settings-sheet="display"><span class="ui-row-ic tone-sleep" aria-hidden="true">'+svg('moon')+'</span><span class="ui-row-body"><span class="ui-row-title">Display, glass &amp; audio</span></span><span class="ui-row-val">'+themes[theme]+'</span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
- '<button type="button" class="ui-row" data-settings-sheet="labels"><span class="ui-row-ic tone-warn" aria-hidden="true">'+svg('watch')+'</span><span class="ui-row-body"><span class="ui-row-title">Food labels &amp; Watch sync</span></span><span class="ui-row-val">'+Object.keys(labelValues).length+' custom</span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
- '<button type="button" class="ui-row" data-settings-sheet="backup"><span class="ui-row-ic tone-blue" aria-hidden="true">'+svg('cloud')+'</span><span class="ui-row-body"><span class="ui-row-title">Backup &amp; CSV</span></span><span class="ui-row-val">'+kb+' KB</span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
- '<button type="button" class="ui-row" data-settings-sheet="about"><span class="ui-row-ic" aria-hidden="true">'+svg('settings')+'</span><span class="ui-row-body"><span class="ui-row-title">About &amp; install</span></span><span class="ui-row-val">v'+appVersion+'</span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
+ '<button type="button" class="ui-row" data-settings-sheet="display"><span class="ui-row-ic tone-sleep" aria-hidden="true">'+svg('moon')+'</span><span class="ui-row-body"><span class="ui-row-title">Display, glass &amp; audio</span></span><span class="ui-row-val">'+themes[theme]+'</span>'+chevRight+'</button>'+
+ '<button type="button" class="ui-row" data-settings-sheet="labels"><span class="ui-row-ic tone-warn" aria-hidden="true">'+svg('watch')+'</span><span class="ui-row-body"><span class="ui-row-title">Food labels &amp; Watch sync</span></span><span class="ui-row-val">'+Object.keys(labelValues).length+' custom</span>'+chevRight+'</button>'+
+ '<button type="button" class="ui-row" data-settings-sheet="backup"><span class="ui-row-ic tone-blue" aria-hidden="true">'+svg('cloud')+'</span><span class="ui-row-body"><span class="ui-row-title">Backup &amp; CSV</span></span><span class="ui-row-val">'+kb+' KB</span>'+chevRight+'</button>'+
+ '<button type="button" class="ui-row" data-settings-sheet="about"><span class="ui-row-ic" aria-hidden="true">'+svg('settings')+'</span><span class="ui-row-body"><span class="ui-row-title">About &amp; install</span></span><span class="ui-row-val">v'+appVersion+'</span>'+chevRight+'</button>'+
  '</div>';
 }
 function backupData(){
@@ -5248,6 +5251,7 @@ document.addEventListener('click',e=>{
  const ds=button.dataset;
  if(ds.closeDialog==='sheet'){closeSheet();return}
  if(ds.closeDialog==='recipe'){closeRecipe();return}
+ if('navBack'in ds){if(history.length>1)history.back();else location.hash='today';return}
  if(ds.recipe){if(sheet.open)closeSheet(true);openRecipe(ds.recipe,'trim'in ds,button);cookSlot=ds.todaySlot===undefined?null:Number(ds.todaySlot);return}
  if(ds.recipeBatch&&Object.hasOwn(recipes,ds.recipeBatch)){if(sheet.open)closeSheet(true);openRecipe(ds.recipeBatch,'trim'in ds,button,false,Number(ds.batchServings)||2);cookSlot=null;return}
  if(ds.cook){if(sheet.open)closeSheet(true);openRecipe(ds.cook,'trim'in ds,button,true);cookSlot=null;return}

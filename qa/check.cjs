@@ -648,7 +648,7 @@ assert.match(reload.run('trackerMonthSheet()'),/data-date="2028-02-29"/);
  assert.equal(m.run('route()'),'menu');
  assert.match(html(),/<a href="#menu" aria-current="page">My menu<\/a>/);
  assert.match(m.node('#tabbar').innerHTML,/href="#plan" aria-current="page"/);
- assert.match(html(),/Week 1 · Gujarati-style quick week/);
+ assert.match(html(),/Week 1 of 4[\s\S]*Gujarati-style quick week/);
  assert.match(html(),/Dec 14\s*–\s*20 \(this week\)|Dec 14–Dec 20 \(this week\)/);
  assert.equal((html().match(/data-menu-day="/g)||[]).length,7);
  const daySheets=[0,1,2,3,4,5,6].map(d=>m.run('menuDaySheet(0,'+d+')')).join('');
@@ -1488,7 +1488,7 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeBrowse:'all-browse'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v48<\/strong>/);
+assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v49<\/strong>/);
 
 // v45: Expert nutrition review upgrades — Eno sodium, paneer B12, masoor/chana yields, flax+berries dahibowl, Calcium UL & 38g fibre / 2000mg Na watchlist.
 {
@@ -1784,6 +1784,17 @@ assert.match(bp.node('#main').innerHTML,/grocery-card/);
  const qaCook=setup('#cook');
  assert.equal(qaCook.node('#recipe').open,true);
  assert.match(qaCook.node('#recipe-content').innerHTML,/cook-mode/);
+ // v49 Apple HIG micro-craft checks: no duplicate "mm Hg mm Hg", off-tab Back nav, 2:1 lift poster class, crisp SVG chevrons & non-truncating Settings labels.
+ const g49=setup('#gym');
+ g49.run("checkins={[today]:{systolic:118,diastolic:76}};gymDay=dayOf(dateFrom(today));render()");
+ assert.doesNotMatch(g49.node('#main').innerHTML,/mm Hg mm Hg/);
+ assert.match(g49.node('#main').innerHTML,/BP 118\/76 mm Hg/);
+ assert.match(g49.node('#main').innerHTML,/ui-row-thumb is-lift/);
+ assert.match(g49.node('#main').innerHTML,/ui-hero is-lift/);
+ const s49=setup('#settings');
+ assert.match(s49.node('#main').innerHTML,/data-nav-back/);
+ assert.match(s49.node('#main').innerHTML,/ui-row-chev" aria-hidden="true"><svg/);
+ assert.doesNotMatch(s49.node('#main').innerHTML,/Hold weight steady/);
 }
 
 // An installed app that resumes on a later day moves "today" forward.
