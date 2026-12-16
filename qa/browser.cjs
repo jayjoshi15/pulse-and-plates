@@ -783,6 +783,144 @@ async function screenshots(browser){
  }
 }
 
+// v50 HIG & interaction regression suite: real finger tracking, scroll fade shield, rapid reopen, Focus Mode rest bounds, form drafts, tab scroll restoration, Back closes dialogs, top-layer toast, Light tab tint & glass modes.
+async function v50AuditFlow(browser){
+ const page=await open(browser,{viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ page.setDefaultTimeout(7000);
+ await page.clock.setFixedTime(new Date(2026,11,7,9,0));
+ const errors=await load(page,'#today',sampleRecords());
+ await page.locator('.rings-card').waitFor();
+ // P1-4 & P1-5: Active tab tint in Dark and Light, and distinct Clear/Balanced/Tinted glass modes on .tabbar.
+ const tabInfo=()=>page.evaluate(()=>{
+  const a=document.querySelector('#tabbar a[aria-current]'), b=document.querySelector('#tabbar a:not([aria-current])'), bar=document.querySelector('#tabbar');
+  const cb=getComputedStyle(bar);
+  return {active:getComputedStyle(a).color,inactive:getComputedStyle(b).color,bg:cb.backgroundColor+'|'+cb.backgroundImage};
+ });
+ const darkTab=await tabInfo();
+ assert.notEqual(darkTab.active,darkTab.inactive,'Dark active tab must differ from inactive');
+ const glassBgs=new Set();
+ for(const mode of ['balanced','clear','tinted']){
+  await page.evaluate(m=>{if(m==='balanced')delete document.documentElement.dataset.glass;else document.documentElement.dataset.glass=m},mode);
+  glassBgs.add((await tabInfo()).bg);
+ }
+ assert.equal(glassBgs.size,3,'Clear, Balanced and Tinted glass modes must produce distinct .tabbar backgrounds');
+ await page.evaluate(()=>{delete document.documentElement.dataset.glass;document.documentElement.dataset.theme='light'});
+ const lightTab=await tabInfo();
+ assert.notEqual(lightTab.active,lightTab.inactive,'Light active tab must differ from inactive');
+ await page.evaluate(()=>{document.documentElement.dataset.theme='dark'});
+
+ // P0-1: Pull-to-dismiss moves the sheet 1:1 with the finger (not frozen by animation fill-mode); slow 70px drag snaps back.
+ await page.locator('[data-today-sheet="checkin"]').click();
+ await page.locator('#sheet[open]').waitFor();
+ await page.waitForTimeout(420);
+ const dragCheck=await page.evaluate(async()=>{
+  const dlg=document.querySelector('#sheet');
+  const top0=dlg.getBoundingClientRect().top;
+  const fire=(type,y)=>{
+   const t={clientX:195,clientY:y};
+   const ev=new Event(type,{bubbles:true,cancelable:true});
+   Object.defineProperty(ev,'touches',{value:type==='touchend'?[]:[t]});
+   Object.defineProperty(ev,'changedTouches',{value:[t]});
+   dlg.dispatchEvent(ev);
+  };
+  fire('touchstart',top0+20);
+  await new Promise(r=>setTimeout(r,260));
+  fire('touchmove',top0+90);
+  const topMid=dlg.getBoundingClientRect().top;
+  fire('touchend',top0+90);
+  await new Promise(r=>setTimeout(r,280));
+  return {delta:Math.round(topMid-top0),stillOpen:dlg.open,afterTop:Math.round(dlg.getBoundingClientRect().top),top0:Math.round(top0)};
+ });
+ assert.ok(dragCheck.delta>=60&&dragCheck.delta<=80,'Sheet should track 70px drag 1:1, got '+dragCheck.delta);
+ assert.equal(dragCheck.stillOpen,true,'70px slow drag should snap back on a tall sheet');
+
+ // P0-2: Sheet chrome fade is hidden at scroll 0 and fades in when scrolled.
+ const fade0=await page.evaluate(()=>getComputedStyle(document.querySelector('#sheet .sheet-chrome'),'::before').opacity);
+ assert.equal(fade0,'0','Sheet title fade must be hidden at scroll 0');
+ await page.locator('#sheet .measurement-fields summary').click();
+ await page.evaluate(()=>{const s=document.querySelector('#sheet');s.scrollTop=40;s.dispatchEvent(new Event('scroll'))});
+ await page.waitForTimeout(220);
+ const fade1=await page.evaluate(()=>getComputedStyle(document.querySelector('#sheet .sheet-chrome'),'::before').opacity);
+ assert.equal(fade1,'1','Sheet title fade must appear once scrolled');
+ await page.evaluate(()=>{const s=document.querySelector('#sheet');s.scrollTop=0;s.dispatchEvent(new Event('scroll'))});
+
+ // P0-5: Unsaved check-in edits persist in memory across sheet close and reopen.
+ await page.locator('#sheet #checkin').getByLabel('Weight (kg)').fill('71.1');
+ await page.locator('#sheet [data-close-dialog="sheet"]').click();
+ await page.locator('#sheet').waitFor({state:'hidden'});
+ await page.locator('[data-today-sheet="checkin"]').click();
+ await page.locator('#sheet[open]').waitFor();
+ assert.equal(await page.locator('#sheet #checkin').getByLabel('Weight (kg)').inputValue(),'71.1','Unsaved weight draft should survive sheet reopen');
+
+ // P0-3: Rapid close + reopen at 40, 120 and 200 ms must stay open (no stale animationend self-close).
+ for(const delay of [40,120,200]){
+  await page.evaluate(ms=>new Promise(resolve=>{
+   closeSheet();
+   setTimeout(()=>{document.querySelector('[data-today-sheet="checkin"]').click();resolve()},ms);
+  }),delay);
+  await page.waitForTimeout(550);
+  assert.equal(await page.evaluate(()=>document.querySelector('#sheet').open),true,'Sheet reopened after '+delay+'ms must stay open');
+ }
+ await page.locator('#sheet [data-close-dialog="sheet"]').click();
+ await page.locator('#sheet').waitFor({state:'hidden'});
+
+ // P1-2: Scroll position is preserved per tab and tapping active tab scrolls to top.
+ const scrolledY=await page.evaluate(()=>{window.scrollTo(0,260);return Math.round(window.scrollY)});
+ assert.ok(scrolledY>=150,'Today should be scrollable before switching tabs');
+ await page.locator('#tabbar').getByRole('link',{name:'Gym',exact:true}).click();
+ await page.getByRole('heading',{name:'Gym',exact:true}).waitFor();
+ await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
+ await page.locator('.rings-card').waitFor();
+ await page.waitForTimeout(80);
+ const restoredY=await page.evaluate(()=>Math.round(window.scrollY));
+ assert.ok(Math.abs(restoredY-scrolledY)<=24,'Today scroll should restore (~'+scrolledY+'), got '+restoredY);
+ await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
+ await page.waitForFunction(()=>Math.round(window.scrollY)===0);
+
+ // P1-1: Browser Back closes an open recipe dialog without leaving it stuck over the previous route.
+ await page.locator('#tabbar').getByRole('link',{name:'Meals',exact:true}).click();
+ await page.locator('[data-meal-detail]').first().click();
+ await page.locator('#sheet [data-recipe]').click();
+ await page.locator('#recipe[open]').waitFor();
+ await page.goBack();
+ await page.locator('#recipe').waitFor({state:'hidden'});
+
+ // P0-4, P1-1, P1-3, P1-6: Focus Mode keeps Save set + steppers visible during rest across phone sizes, keeps keyboard down on open, shows toasts in top layer, and closes on Back.
+ await page.locator('#tabbar').getByRole('link',{name:'Gym',exact:true}).click();
+ await page.locator('[data-gym="0"]').click();
+ await page.locator('[data-focus-start]').click();
+ await page.locator('#focus[open]').waitFor();
+ assert.notEqual(await page.evaluate(()=>document.activeElement?.name||''),'reps','Opening Focus Mode must not focus reps input');
+ await page.locator('#focus [data-focus-form] [name="load"]').fill('12');
+ await page.locator('#focus [data-focus-form] button[type="submit"]').click();
+ await page.waitForFunction(()=>document.querySelector('#focus')?.hasAttribute('data-rest-phase'));
+ for(const vp of [{width:390,height:844},{width:375,height:667},{width:320,height:693}]){
+  await page.setViewportSize(vp);
+  await page.waitForTimeout(60);
+  const vis=await page.evaluate(()=>{
+   const body=document.querySelector('#focus .focus-body').getBoundingClientRect();
+   const save=document.querySelector('#focus .gs-save-pill').getBoundingClientRect();
+   const reps=document.querySelector('#focus [name="reps"]').getBoundingClientRect();
+   return {bodyBottom:Math.round(body.bottom),saveBottom:Math.round(save.bottom),repsBottom:Math.round(reps.bottom),saveTop:Math.round(save.top),bodyTop:Math.round(body.top)};
+  });
+  assert.ok(vis.saveBottom<=vis.bodyBottom+2&&vis.saveTop>=vis.bodyTop-2,'Save set must sit inside .focus-body at '+vp.width+'x'+vp.height+': '+JSON.stringify(vis));
+  assert.ok(vis.repsBottom<=vis.bodyBottom+2,'Steppers must sit inside .focus-body at '+vp.width+'x'+vp.height+': '+JSON.stringify(vis));
+ }
+ await page.setViewportSize({width:390,height:844});
+ // P1-3: Toast rendered inside open Focus Mode dialog so it sits in the top layer above Focus Mode.
+ await page.evaluate(()=>toast('New PR — 14 kg × 10'));
+ const toastInFocus=await page.evaluate(()=>{
+  const t=document.querySelector('#toast'), f=document.querySelector('#focus');
+  return Boolean(t&&f&&f.contains(t));
+ });
+ assert.equal(toastInFocus,true,'Toast must mount inside open Focus Mode dialog');
+ // P1-1: Back closes Focus Mode cleanly.
+ await page.goBack();
+ await page.locator('#focus').waitFor({state:'hidden'});
+ assert.deepEqual(errors,[]);
+ await page.close();
+}
+
 async function main(){
  const server=await serve();
  site='http://127.0.0.1:'+server.address().port+'/';
@@ -855,6 +993,7 @@ async function main(){
   await menuFlow(browser);
   await todayFlow(browser);
   await askFlow(browser);
+  await v50AuditFlow(browser);
   await screenshots(browser);
   console.log('PASS: Chromium Today rings, week strip, task toggles, check-in, Health paste, chart readouts, heatmap, four-tab bar and profile menu, meal cards with photos, flip, breakfast and lunch pickers with filter chips, choosing from Today, the My menu week planner with same breakfast, repeat and reset, step-by-step cook mode with arrow keys and Mark as eaten, list view, add-ons, recipes, groceries with pantry, schedule, live 3D figures and posters, set logging in kg and lb, rest timer, calendar navigation, profile, label values, backup export, Ask Claude share and copy, and 320–1280 px layouts.');
  }finally{

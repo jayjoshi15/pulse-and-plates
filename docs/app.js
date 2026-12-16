@@ -1806,23 +1806,35 @@ function startFocusClock(){
  tick();
  focusClockIv=setInterval(tick,1000);
 }
+let focusPushed=false;
 function openFocus(dateId){
  prepareChime();
+ cancelDialogClose(focusDialog);
  const plan=focusPlan(dateId), first=nextOpen({date:dateId,...plan},0);
  focusSession={date:dateId,...plan,index:Math.max(0,first),started:Date.now(),summary:first<0,bests:[],flash:'',effort:null,kind:'',saved:Boolean(setCount(dateId))};
  renderFocus();
- if(!focusDialog.open)focusDialog.showModal();
+ if(!focusDialog.open){
+  focusDialog.showModal();
+  if(typeof history!=='undefined'&&typeof history.pushState==='function'){
+   try{history.pushState({ffFocus:true},'',location.href);focusPushed=true}catch{}
+  }
+ }
  startFocusClock();
  keepAwake(true);
- focusDialog.querySelector('[name="reps"]')?.focus();
+ const title=focusDialog.querySelector('#focus-title');
+ if(title){title.setAttribute('tabindex','-1');title.focus({preventScroll:true})}
 }
-function closeFocus(immediate=false){
+function closeFocus(immediate=false,fromPop=false){
  clearInterval(focusClockIv);focusClockIv=0;
  if(holdState)stopHold(false);
  stopBreath();
  focusSession=null;
  delete focusDialog.dataset.restPhase;
  animateClose(focusDialog,immediate);
+ if(!fromPop&&focusPushed){
+  focusPushed=false;
+  if(history.state?.ffFocus)try{history.back()}catch{}
+ }else if(fromPop)focusPushed=false;
  if(!cooking)keepAwake(false);
  if(route()==='gym')render(false);
 }
@@ -1891,9 +1903,9 @@ function focusView(){
  '<div class="gs-next-row"><span>Next: <strong>'+nextLabel+'</strong></span><div class="gs-dots" aria-hidden="true">'+session.keys.map((_,idx)=>'<i'+(idx===i?' class="on"':idx<i?' class="done"':'')+'></i>').join('')+'</div></div>'+
  '<button type="submit" class="save-circle gs-save-pill">'+svg('check')+'<span>Save set</span></button></form>'+
  '<p class="focus-flash" role="status">'+session.flash+'</p></div>'+focusRest()+
- '<footer class="focus-foot"><button type="button" class="gs-dock-btn" data-focus-step="-1"'+(i===0?' disabled':'')+' aria-label="Previous exercise">‹</button>'+
+ '<footer class="focus-foot"><button type="button" class="gs-dock-btn" data-focus-step="-1"'+(i===0?' disabled':'')+' aria-label="Previous exercise"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M9.5 3.5L3 10l6.5 6.5"/></svg></button>'+
  '<strong class="gs-stopwatch" data-focus-clock>'+clockText(elapsedSec)+'</strong>'+
- '<button type="button" class="gs-dock-btn gs-dock-next" data-focus-step="1" aria-label="'+(i===session.keys.length-1?'Finish workout':'Next exercise')+'">→</button></footer>';
+ '<button type="button" class="gs-dock-btn gs-dock-next" data-focus-step="1" aria-label="'+(i===session.keys.length-1?'Finish workout':'Next exercise')+'"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 4.5L16.5 10 11 15.5"/></svg></button></footer>';
 }
 // One tap on the final set of a lift: how many reps were left. Saved with that set; it steers the next load.
 function effortPicker(session){
@@ -2246,25 +2258,6 @@ function taskRow(slot,label,title,meta,open,done,change='',photo=''){
   '<button class="task-main'+(photo?' with-photo':'')+'" type="button" '+open+'>'+(photo?'<span class="meal-thumb task-thumb">'+mealArt(photo,'thumb')+'</span>':'')+'<span class="task-text"><small>'+label+'</small><strong>'+title+'</strong><span>'+meta+'</span></span></button>'+
   (change&&!done?'<button type="button" class="icon-button task-change" '+change+' aria-label="Choose a different '+label.toLowerCase()+'">'+svg('swap')+'</button>':'')+'</li>';
 }
-function tileSpark(values){
- const clean=values.filter(Number.isFinite);
- if(clean.length<2)return '';
- const min=Math.min(...clean), max=Math.max(...clean), span=Math.max(max-min,.01);
- const bars=values.slice(-7), w=5, gap=2;
- return '<svg class="tile-spark" viewBox="0 0 '+(bars.length*(w+gap)-gap)+' 22" aria-hidden="true">'+bars.map((v,i)=>{
-  if(!Number.isFinite(v))return '';
-  const h=Math.max(4,Math.round(((v-min)/span)*16+5));
-  return '<rect x="'+(i*(w+gap))+'" y="'+(22-h)+'" width="'+w+'" height="'+h+'"'+(i===bars.length-1?' class="last"':'')+'/>';
- }).join('')+'</svg>';
-}
-function tile(icon,tone,title,value,caption,action,status='',unit='',spark=''){
- const link=action[0]==='#';
- const display=value==='—'?'—':value+(unit?' <small>'+unit+'</small>':'');
- return (link?'<a class="tile tone-'+tone+'" href="'+action+'">':'<button type="button" class="tile tone-'+tone+'" '+action+'>')+
-  '<span class="tile-top"><span class="tile-icon">'+svg(icon)+'</span><span class="tile-title">'+title+'</span><span class="tile-chevron" aria-hidden="true"></span></span>'+
-  '<span class="tile-mid"><strong class="tile-value">'+display+'</strong>'+spark+'</span>'+
-  '<span class="tile-caption'+(status?' status-'+status:'')+'">'+caption+'</span>'+(link?'</a>':'</button>');
-}
 // Water: +250 ml, +500 ml, or −250 ml undo, with a configurable daily target and creatine chip.
 function hydrationPill(){
  const day=waterLog[today]||{}, ml=day.ml||0, goal=waterGoalMl||2500, share=Math.min(100,Math.round(ml/goal*100));
@@ -2284,15 +2277,6 @@ function saveWater(change){
  if(!saveChoice('ff-water',next,'Your browser could not save your water.'))return false;
  waterLog=next;
  return true;
-}
-// Sleep from the check-in or the Watch sync: last night's hours, with the 7-day average when there are three nights.
-function sleepTile(relative){
- const last=latest('sleep');
- const series=rangeKeys(7,today).map(key=>checkins[key]?.sleep??null);
- const nights=series.filter(Number.isFinite);
- const average=nights.length>=3?mean(nights):null;
- const caption=!last?'Log last night’s sleep':(average!==null?'7-day avg '+hoursText(average)+' · ':'')+(last.date===today?(last.entry.sleep>=7?'In the 7–9 h range':'Aim for 7–9 hours'):relative(last.date));
- return tile('moon','sleep','Sleep',last?numberText(last.entry.sleep,last.entry.sleep%1?1:0):'—',caption,'data-focus-checkin="sleep"',last&&last.date===today&&last.entry.sleep<6?'warn':'',last?'h':'',tileSpark(series));
 }
 // The three rings: calories eaten against the target, today's workout and protein eaten against the goal.
 function ringData(){
@@ -2388,12 +2372,6 @@ function backupDue(){
  const age=backupAt?daysBetween(backupAt,today):null;
  if(!first||first>dateKey(offset(dateFrom(today),-7))||(age!==null&&age<7))return null;
  return {age,message:age===null?'No backup saved yet · records live on this device':'Last backup '+age+' days ago · save a copy'};
-}
-function backupReminder(){
- const first=[log,checkins,workoutSets,calorieLog].flatMap(item=>Object.keys(item)).filter(validDate).sort()[0];
- const age=backupAt?daysBetween(backupAt,today):null;
- if(!first||first>dateKey(offset(dateFrom(today),-7))||(age!==null&&age<7))return '';
- return '<section class="card backup-card" data-backup-reminder><span class="tip-icon" aria-hidden="true">'+svg('cloud')+'</span><div><h2>Back up your records</h2><p>'+(age===null?'You haven’t saved a backup yet.':'Your last backup was '+age+' days ago.')+' Records live only on this device.</p><p id="backup-status" class="fine" role="status"></p></div><button type="button" class="button primary" data-export>Save backup</button></section>';
 }
 // Apple Watch sync. An iPhone Shortcut reads Health and opens this app's #sync link with any of
 // steps, ex (exercise minutes), kcal (active energy), rhr (resting heart rate), hrv (ms) and sleep (hours).
@@ -2508,7 +2486,7 @@ function handleQuickAction(){
   const now=dateFrom(today);
   gymMonday=mondayOf(now);gymDay=dayOf(now);
   render(true);
-  if(sessionPlan(today).keys.length)startFocus(today);
+  if(sessionPlan(today).keys.length)openFocus(today);
   return true;
  }
  render(true);
@@ -2524,9 +2502,13 @@ function handleQuickAction(){
 }
 function toast(text,opts){
  let note=document.querySelector('#toast');
+ const host=(typeof document.querySelector==='function'&&document.querySelector('dialog[open]'))||document.body;
  if(!note){
   if(typeof document.createElement!=='function')return;
-  note=document.createElement('div');note.id='toast';note.className='toast';note.setAttribute('role','status');note.setAttribute('aria-live','polite');document.body.append(note);
+  note=document.createElement('div');note.id='toast';note.className='toast';note.setAttribute('role','status');note.setAttribute('aria-live','polite');
+  host?.append?.(note);
+ }else if(host&&note.parentElement!==host){
+  host.append?.(note);
  }
  if(!opts||typeof document.createElement!=='function'){
   note.className='toast';
@@ -3266,7 +3248,13 @@ function unmountMuscleMap(){
 function mountMuscleMap(root=main){
  unmountMuscleMap();
  const canvas=root.querySelector('[data-atlas-canvas]');
- if(!canvas||typeof window.createMuscleMap3D!=='function')return;
+ if(!canvas)return;
+ if(typeof window.createMuscleMap3D!=='function'){
+  if(typeof window.ensureAthlete3D==='function'){
+   window.ensureAthlete3D().then(ready=>{if(ready&&canvas.isConnected)mountMuscleMap(root)});
+  }
+  return;
+ }
  const drawNow=()=>muscleMapInst?.draw(muscleHeatArray(muscleMapMode),muscleMapMode,muscleMapYaw);
  muscleMapInst=window.createMuscleMap3D(canvas,{onReady:drawNow});
  if(!muscleMapInst)return;
@@ -3520,8 +3508,37 @@ function sheetHtmlFor(meta){
  if(type==='menuDay')return menuDaySheet(w,d);
  return null;
 }
+const formDrafts=new Map();
+function draftKeyFor(form){
+ if(!form)return null;
+ if(form.dataset?.checkin)return 'checkin:'+form.dataset.checkin;
+ if(['profile-form','label-form','equipment-form'].includes(form.id))return form.id;
+ return null;
+}
+function saveFormDraft(form){
+ const key=draftKeyFor(form);
+ if(!key||typeof form.querySelectorAll!=='function')return;
+ const vals={};
+ for(const el of form.querySelectorAll('input[name],select[name],textarea[name]'))vals[el.name]=el.value;
+ formDrafts.set(key,vals);
+}
+function restoreFormDrafts(root){
+ if(!root||typeof root.querySelectorAll!=='function')return;
+ for(const form of root.querySelectorAll('form')){
+  const key=draftKeyFor(form);
+  if(!key||!formDrafts.has(key))continue;
+  const vals=formDrafts.get(key);
+  for(const [name,val] of Object.entries(vals)){
+   const input=form.querySelector('[name="'+name+'"]');
+   if(input&&input.value!==val)input.value=val;
+  }
+ }
+}
+function clearFormDraft(form){const key=draftKeyFor(form);if(key)formDrafts.delete(key)}
 function cancelDialogClose(dlg){
  if(!dlg)return;
+ dlg._closeAbort?.abort?.();
+ dlg._closeAbort=null;
  if(dlg._closeTimer){clearTimeout(dlg._closeTimer);dlg._closeTimer=0}
  dlg.classList?.remove?.('is-closing');
  dlg.style?.removeProperty?.('--sheet-drag-dim');
@@ -3530,7 +3547,9 @@ function cancelDialogClose(dlg){
 function animateClose(dlg,immediate=false){
  if(!dlg||!dlg.open)return;
  cancelDialogClose(dlg);
+ const keepToast=()=>{const t=document.querySelector('#toast');if(t&&t.parentElement===dlg&&document.body)document.body.append(t)};
  if(immediate||reduceMotion()||typeof dlg.addEventListener!=='function'||typeof window.getComputedStyle!=='function'){
+  keepToast();
   dlg.close();
   return;
  }
@@ -3538,12 +3557,19 @@ function animateClose(dlg,immediate=false){
  let done=false;
  const finish=()=>{
   if(done)return;done=true;
+  dlg._closeAbort?.abort?.();dlg._closeAbort=null;
   if(dlg._closeTimer){clearTimeout(dlg._closeTimer);dlg._closeTimer=0}
   dlg.classList?.remove?.('is-closing');
   if(dlg.style){dlg.style.transform='';dlg.style.transition='';dlg.style.removeProperty?.('--sheet-drag-dim')}
+  keepToast();
   if(dlg.open)dlg.close();
  };
- dlg.addEventListener('animationend',finish,{once:true});
+ if(typeof AbortController==='function'){
+  const ac=dlg._closeAbort=new AbortController();
+  dlg.addEventListener('animationend',e=>{if(e.target===dlg){ac.abort();finish()}},{signal:ac.signal});
+ }else{
+  dlg.addEventListener('animationend',e=>{if(e.target===dlg)finish()},{once:true});
+ }
  dlg._closeTimer=setTimeout(finish,240);
 }
 function closeRecipe(immediate=false){animateClose(dialog,immediate)}
@@ -3553,6 +3579,7 @@ function refreshOpenSheet(focus){
  if(html===null)return false;
  for(const fold of sheet.querySelectorAll('details[id]'))opened.set(fold.id,fold.open);
  document.querySelector('#sheet-content').innerHTML=html;
+ restoreFormDrafts(sheet);
  for(const plot of sheet.querySelectorAll('.chart-plot'))bindChart(plot);
  bindFigures(sheet);
  if(sheet.querySelector('[data-atlas-canvas]'))mountMuscleMap(sheet);
@@ -3566,12 +3593,14 @@ function openSheet(html,opener,meta=null){
  activeSheet=meta;
  const box=document.querySelector('#sheet-content');
  box.innerHTML=html;
+ restoreFormDrafts(sheet);
  if(swapping&&!reduceMotion()&&box.classList){
   box.classList.remove('sheet-swap');
   void box.offsetWidth;
   box.classList.add('sheet-swap');
  }
  sheet.scrollTop=0;
+ sheet.classList?.remove?.('is-scrolled');
  sheet.setAttribute('aria-labelledby','sheet-title');
  if(!sheet.open)sheet.showModal();
  document.body?.classList?.add('sheet-open');
@@ -3725,7 +3754,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='49';
+const appVersion='50';
 function storageBytes(){
  try{
   const data=backupData().data;
@@ -4149,8 +4178,10 @@ function bindTopbar(){
  topbarObserver.observe(h1);
 }
 const siblingOrder={plan:0,menu:1,recipes:2,prep:3,progress:0,tracker:1};
+const tabScroll=new Map();
 function render(scroll=false,focus){
  const page=route(), prevPage=lastPage, entering=page!==prevPage;
+ if(entering&&prevPage&&typeof window.scrollY==='number')tabScroll.set(prevPage,window.scrollY);
  if(entering){targetsShown=null;if(typeof releaseAllFigures==='function')releaseAllFigures()}
  lastPage=page;
  const parent=parentOf(page);
@@ -4207,7 +4238,7 @@ function render(scroll=false,focus){
   if(bar&&bar.scrollWidth>bar.clientWidth)bar.scrollLeft+=segment.getBoundingClientRect().left-bar.getBoundingClientRect().left-(bar.clientWidth-segment.offsetWidth)/2;
  }
  for(const plot of main.querySelectorAll('.chart-plot'))bindChart(plot);
- if(scroll)window.scrollTo(0,0);
+ if(scroll)window.scrollTo?.(0,entering?(tabScroll.get(page)||0):0);
  bindTopbar();
  bindScrollAway();
  bindAppleGestures();
@@ -4508,6 +4539,7 @@ function openRecipe(id,trim,trigger,cook=false,initialPortions=1){
  opener=trigger;
  recipeContent();
  dialog.scrollTop=0;
+ dialog.classList?.remove?.('is-scrolled');
  if(!dialog.open)dialog.showModal();
  if(cook)keepAwake(true);
 }
@@ -4729,12 +4761,14 @@ dialog.addEventListener('keydown',event=>{
  event.preventDefault();
  cookGo(event.key==='ArrowRight'?1:-1);
 });
+dialog.addEventListener('scroll',()=>dialog.classList?.toggle?.('is-scrolled',dialog.scrollTop>4),{passive:true});
 dialog.addEventListener('cancel',e=>{e.preventDefault();closeRecipe()});
 dialog.addEventListener('click',e=>{
  if(e.target!==dialog||cooking)return;
  const r=dialog.getBoundingClientRect();
  if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)closeRecipe();
 });
+sheet.addEventListener('scroll',()=>sheet.classList?.toggle?.('is-scrolled',sheet.scrollTop>4),{passive:true});
 sheet.addEventListener('cancel',e=>{e.preventDefault();closeSheet()});
 sheet.addEventListener('click',e=>{
  if(e.target!==sheet)return;
@@ -4743,6 +4777,7 @@ sheet.addEventListener('click',e=>{
 });
 sheet.addEventListener('close',()=>{
  cancelDialogClose(sheet);
+ sheet.classList?.remove?.('is-scrolled');
  activeSheet=null;
  document.body?.classList?.remove('sheet-open');
  dockRestTimer();
@@ -4772,11 +4807,12 @@ function bindSheetPull(dlg,canPull,onDismiss){
    dlg.style.removeProperty('--sheet-drag-dim');
   }
  };
+ const nowMs=()=>typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():Date.now();
  dlg.addEventListener('touchstart',e=>{
   if(!canPull()||dlg.scrollTop>0||e.touches.length!==1)return;
   if(e.target.closest('input[type="range"],canvas,[data-compare-stage]'))return;
   const t=e.touches[0];
-  drag={x0:t.clientX,y0:t.clientY,prevY:t.clientY,prevT:Date.now(),dy:0,vy:0,engaged:false,locked:false};
+  drag={x0:t.clientX,y0:t.clientY,prevY:t.clientY,prevT:nowMs(),dy:0,vy:0,engaged:false,locked:false};
  },{passive:true});
  dlg.addEventListener('touchmove',e=>{
   if(!drag||drag.locked||e.touches.length!==1)return;
@@ -4787,7 +4823,7 @@ function bindSheetPull(dlg,canPull,onDismiss){
    drag.engaged=true;
    dlg.style.transition='none';
   }
-  const now=Date.now(), dt=Math.max(1,now-drag.prevT);
+  const now=nowMs(), dt=Math.max(1,now-drag.prevT);
   drag.vy=(t.clientY-drag.prevY)/dt;
   drag.prevY=t.clientY;drag.prevT=now;
   drag.dy=Math.max(0,dy);
@@ -4800,7 +4836,8 @@ function bindSheetPull(dlg,canPull,onDismiss){
   if(!drag)return;
   const {engaged,dy,vy}=drag;
   if(!engaged){drag=null;return}
-  if(dy>80||(dy>28&&vy>0.55)){
+  const thresh=Math.max(80,Math.round((dlg.offsetHeight||320)*0.25));
+  if(dy>thresh||(dy>28&&vy>0.4)){
    drag=null;
    if(reduceMotion()){onDismiss(true);return}
    dlg.style.transition='transform .2s cubic-bezier(.4,0,1,1)';
@@ -4847,14 +4884,20 @@ function focusCheckin(field){
  input.focus?.({preventScroll:true});
 }
 document.addEventListener('toggle',e=>{if(e.target.tagName==='DETAILS'&&e.target.id)opened.set(e.target.id,e.target.open)},true);
+window.addEventListener('popstate',()=>{
+ if(focusDialog.open){closeFocus(true,true)}
+});
 window.addEventListener('hashchange',()=>{
  closeSheet(true);
+ closeRecipe(true);
+ if(focusDialog.open)closeFocus(true,true);
  if(handleSync()){render(true);return}
  if(handleQuickAction())return;
  render(true);
  if(pendingCheckin){focusCheckin(pendingCheckin);pendingCheckin=null}
 });
 document.addEventListener('input',e=>{
+ if(e.target.form)saveFormDraft(e.target.form);
  if(e.target.id==='search'){query=e.target.value;results()}
  if(e.target.id==='change-text')changeRequest=e.target.value;
  if(e.target.form?.id==='calorie-form'){
@@ -5129,6 +5172,7 @@ document.addEventListener('submit', e => {
   if(Object.keys(entry).length)next[date]=entry;
   else delete next[date];
   if(!save('ff-checkin',next)){status.textContent='This browser could not save your check-in.';return}
+  clearFormDraft(e.target);
   checkins=next;
   render(false,'[data-checkin="'+date+'"] button[type="submit"]');
   const st=document.querySelector('[data-checkin="'+date+'"] .checkin-status');
@@ -5172,7 +5216,7 @@ document.addEventListener('submit', e => {
   }
   // Kilogram and pound steps are kept apart, so switching units keeps both sets.
   const saved=save(inLb()?'ff-equipment-lb':'ff-equipment',next);
-  if(saved){if(inLb())equipmentLb=next;else equipment=next}
+  if(saved){clearFormDraft(e.target);if(inLb())equipmentLb=next;else equipment=next}
   render(false,'#equipment-form button[type="submit"]');
   document.querySelector('#equipment-status').textContent=saved?'Equipment steps saved. Load suggestions use them now.':'This browser could not save your equipment steps.';
   return;
@@ -5190,7 +5234,7 @@ document.addEventListener('submit', e => {
    if(Object.keys(entry).length)next[key]=entry;
   }
   const saved=save('ff-labels',next);
-  if(saved){labelValues=next;applyLabelValues(labelValues)}
+  if(saved){clearFormDraft(e.target);labelValues=next;applyLabelValues(labelValues)}
   document.querySelector('#label-status').textContent=saved?'Label values saved. Meal totals now use them.':'This browser could not save your label values.';
   return;
  }
@@ -5201,6 +5245,7 @@ document.addEventListener('submit', e => {
  const nextProfile = {weight:rawWeight!==null?(inLb()?Math.round(fromUnit(rawWeight)*100)/100:rawWeight):null,height:metric(values.get('height'))};
  const status = document.querySelector('#profile-status');
  if (save('ff-profile', nextProfile)) {
+  clearFormDraft(e.target);
   profile = nextProfile;
   updateProfile();
   status.textContent = 'Profile saved on this device.';
@@ -5240,6 +5285,7 @@ document.addEventListener('click',e=>{
   const target=navLink.getAttribute('href')?.slice(1);
   if(target&&target===route()){
    e.preventDefault();
+   tabScroll.set(target,0);
    window.scrollTo?.({top:0,behavior:reduceMotion()?'auto':'smooth'});
    return;
   }
@@ -5968,7 +6014,7 @@ function refreshToday(now=dateKey(new Date())){
  return true;
 }
 // Follow the iPhone's Text Size setting. Safari reports it through the system body font, 17 px at the default size.
-// Text grows with it up to 25% larger, which the layout was checked at; the default size keeps 16 px text.
+// Text grows up to 200% (32 px) following Apple HIG Accessibility; the default size keeps 16 px text.
 function followTextSize(){
  if(!globalThis.CSS?.supports?.('font','-apple-system-body'))return;
  const probe=document.createElement('span');
@@ -5976,7 +6022,7 @@ function followTextSize(){
  document.body.append(probe);
  const system=parseFloat(getComputedStyle(probe).fontSize);
  probe.remove();
- const size=Number.isFinite(system)?Math.min(Math.max(system/17*16,16),20):16;
+ const size=Number.isFinite(system)?Math.min(Math.max(system/17*16,16),32):16;
  document.documentElement.style.fontSize=size>16?size.toFixed(1)+'px':'';
 }
 followTextSize();

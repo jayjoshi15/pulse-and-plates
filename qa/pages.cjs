@@ -8,13 +8,16 @@ const { chromium } = require(process.env.PULSE_PLATES_PLAYWRIGHT || 'playwright-
 
 const docs = path.resolve(__dirname, '../docs');
 const base = '/pulse-and-plates/';
-const types = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.webmanifest':'application/manifest+json','.json':'application/json','.md':'text/markdown'};
+const types = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.webmanifest':'application/manifest+json','.json':'application/json','.md':'text/markdown','.glb':'model/gltf-binary'};
 
+let stallNav = false;
+const stalledResponses = [];
 function serve() {
  const server = http.createServer((request, response) => {
   const url = new URL(request.url, 'http://localhost');
   if (!url.pathname.startsWith(base)) { response.writeHead(404).end(); return; }
   const relative = decodeURIComponent(url.pathname.slice(base.length)) || 'index.html';
+  if (stallNav && relative === 'index.html') { stalledResponses.push(response); return; }
   const file = path.resolve(docs, relative);
   if (!file.startsWith(docs + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { response.writeHead(404).end(); return; }
   response.writeHead(200, {'content-type': types[path.extname(file)] || 'application/octet-stream'});
@@ -50,13 +53,15 @@ async function main() {
   assert.equal(await page.locator('#tabbar a').count(), 4);
   assert.equal(await page.locator('#tabbar a[aria-current]').innerText(), 'Today');
 
-  // Service worker: registered under the project path, controls the page after a reload, and caches this version.
-  const version = fs.readFileSync(path.join(docs, 'sw.js'), 'utf8').match(/const version = '(\w+)'/)[1];
+  // Service worker: registered under the project path, controls the page after a reload, and caches core + media versions.
+  const swSrc = fs.readFileSync(path.join(docs, 'sw.js'), 'utf8');
+  const version = swSrc.match(/const version = '(\w+)'/)[1];
+  const mediaVersion = swSrc.match(/const mediaVersion = '(\w+)'/)[1];
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   assert.equal(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)), true);
-  const caches = await page.evaluate(() => caches.keys());
-  assert.deepEqual(caches, ['pulse-and-plates:' + root + ':' + version]);
+  const caches = (await page.evaluate(() => caches.keys())).sort();
+  assert.deepEqual(caches, ['pulse-and-plates:' + root + ':' + version, 'pulse-and-plates:' + root + ':media:' + mediaVersion].sort());
 
   // Every view fits a 390 px screen.
   for (const view of ['today', 'plan', 'recipes', 'prep', 'gym', 'progress', 'supplements', 'tracker', 'ask', 'settings', 'more']) {
@@ -323,6 +328,42 @@ async function main() {
   assert.equal(await page.locator('#sheet').getByLabel('Right upper arm (cm)', {exact:true}).inputValue(), '31.5');
   await page.keyboard.press('Escape');
   await page.locator('#sheet').waitFor({state: 'hidden'});
+
+  // P1-8 & P1-10: Today must not fetch Three.js on cold launch; Play rep lazy-loads it and works offline; stalled network falls back to cached shell within 3s.
+  {
+   const seen3d = [];
+   const onReq = req => { if (/three\.module|athlete3d|athlete\.glb/i.test(req.url())) seen3d.push(req.url()); };
+   page.on('request', onReq);
+   await page.goto(root + '#today');
+   await page.locator('.rings-card').waitFor();
+   assert.equal(seen3d.length, 0, 'Today must not eagerly load Three.js or athlete3d: ' + seen3d.join(', '));
+   page.off('request', onReq);
+
+   // Play rep lazy-loads athlete3d.js on first demand.
+   await page.goto(root + '#gym');
+   await page.locator('[data-gym="0"]').click();
+   await page.locator('[data-lift-sheet="press"]').click();
+   await page.locator('#sheet .how-to>summary').click();
+   await page.locator('#sheet [data-figure-play]').click();
+   await page.waitForFunction(() => typeof window.createAthlete3D === 'function');
+   await page.keyboard.press('Escape');
+   await page.locator('#sheet').waitFor({state: 'hidden'});
+
+   // Stalled network on navigation falls back to cached shell inside ~2.5s (assert <= 4.5s).
+   const stallPage = await context.newPage();
+   stallNav = true;
+   try {
+    const t0 = Date.now();
+    await stallPage.goto(root, {waitUntil: 'domcontentloaded', timeout: 8000});
+    await stallPage.locator('h1').waitFor({timeout: 5000});
+    const elapsed = Date.now() - t0;
+    assert.ok(elapsed >= 2000 && elapsed < 4500, 'Cached shell should appear after ~2.5s timeout on stalled network, took ' + elapsed + 'ms');
+   } finally {
+    stallNav = false;
+    while (stalledResponses.length) { try { stalledResponses.pop().destroy(); } catch {} }
+    await stallPage.close();
+   }
+  }
 
   // A Tuesday start uses the phone's date for the workout and the calendar log.
   const starter = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'en-US',timezoneId:'UTC'});

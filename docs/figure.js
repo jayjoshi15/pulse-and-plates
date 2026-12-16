@@ -1448,6 +1448,18 @@ function figureViewer(key) {
  </div>`;
 }
 
+let athlete3dPromise=null;
+function ensureAthlete3D(){
+ if(typeof window==='undefined')return Promise.resolve(false);
+ if(typeof window.createAthlete3D==='function')return Promise.resolve(true);
+ if(!athlete3dPromise){
+  const ver=typeof appVersion==='string'?appVersion:'50';
+  athlete3dPromise=import('./athlete3d.js?v='+ver).then(()=>typeof window.createAthlete3D==='function').catch(()=>{athlete3dPromise=null;return false});
+ }
+ return athlete3dPromise;
+}
+if(typeof window!=='undefined')window.ensureAthlete3D=ensureAthlete3D;
+
 // Swaps the two-frame poster for a live figure the person can play, orbit in 3D, and inspect. Falls back to the poster without WebGL.
 function connectFigure(viewer) {
  if(viewer.dataset.ready)return;
@@ -1519,6 +1531,17 @@ function connectFigure(viewer) {
   size();
   figure=usingMesh?window.createAthlete3D(canvas,{quality:0,onReady:()=>draw()}):createFigure(canvas,{quality:0,light});
   if(!figure){canvas.hidden=true;started=false;usingMesh=false;return false}
+  // Lazy-load Three.js rigged athlete on first 3D interaction (keeps Today launch free of Three.js).
+  if(!usingMesh&&typeof ensureAthlete3D==='function'){
+   ensureAthlete3D().then(ready=>{
+    if(!ready||!started||usingMesh||!viewer.isConnected)return;
+    const prev=figure;
+    usingMesh=true;
+    size();
+    const meshFig=window.createAthlete3D(canvas,{quality:0,onReady:()=>draw()});
+    if(meshFig){prev?.dispose?.();figure=meshFig;draw()}else{usingMesh=false}
+   });
+  }
   liveFigures.push(handle);
   camera=figureCamera(model,model.view,model.elev||10,canvas.width/canvas.height,180);
   poster.hidden=true;

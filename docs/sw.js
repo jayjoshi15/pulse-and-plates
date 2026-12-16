@@ -1,15 +1,23 @@
 // Bump version together with the ?v= query strings in index.html whenever an asset changes.
-const version = '49';
+// Static media (meal photos, figure posters, 3D model & vendor bundles) live in a separate persistent
+// cache so code-only updates activate in ~240 KB instead of re-downloading ~8.4 MB every release.
+const version = '50';
+const mediaVersion = '1';
 const cachePrefix = 'pulse-and-plates:' + self.registration.scope + ':';
 const cacheName = cachePrefix + version;
+const mediaCacheName = cachePrefix + 'media:' + mediaVersion;
 const root = self.registration.scope;
 const toUrls = list => list.map(file => new URL(file, root).href);
 
-// Core shell, scripts, styles, 32 exercise posters and 42 small square thumbnails (~1.1 MB total)
-// precache atomically during install so updates finish quickly even on cellular connections.
+// App shell (~240 KB): cached atomically on install so updates finish quickly even on weak gym signal.
 const coreAssets = toUrls([
-  './', './index.html', ...['styles.css', 'data.js', 'training.js', 'figure.js', 'athlete3d.js', 'app.js'].map(file => './' + file + '?v=' + version),
+  './', './index.html',
+  ...['styles.css', 'data.js', 'training.js', 'figure.js', 'athlete3d.js', 'app.js'].map(file => './' + file + '?v=' + version),
   './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png',
+]);
+
+// Persistent media & 3D bundles (~8.4 MB): warmed in chunks in the background and reused across shell upgrades.
+const mediaAssets = toUrls([
   './assets/figures/birdDog.webp',
   './assets/figures/cable.webp',
   './assets/figures/cableCurl.webp',
@@ -84,10 +92,6 @@ const coreAssets = toUrls([
   './assets/meals/thumbs/tawa.webp',
   './assets/meals/thumbs/tikka.webp',
   './assets/meals/thumbs/toorchilla.webp',
-]);
-
-// Full 800 x 800 meal photos and the 3D rigged human athlete bundle warm in resilient chunks so install stays fast.
-const mealFullAssets = toUrls([
   './assets/athlete.glb',
   './vendor/three.module.min.js',
   './vendor/GLTFLoader.js',
@@ -137,12 +141,15 @@ const mealFullAssets = toUrls([
   './assets/meals/toorchilla.webp',
 ]);
 
-const assets = new Set([...coreAssets, ...mealFullAssets]);
+const coreSet = new Set(coreAssets);
+const assets = new Set([...coreAssets, ...mediaAssets]);
 
 async function warmBatch(cache, urls) {
   for (let i = 0; i < urls.length; i += 6) {
     await Promise.allSettled(urls.slice(i, i + 6).map(async url => {
       if (await cache.match(url)) return;
+      const existing = await caches.match(url);
+      if (existing) { await cache.put(url, existing.clone()); return; }
       const response = await fetch(new Request(url, { cache: 'reload' }));
       if (response.ok) await cache.put(url, response);
     }));
@@ -153,25 +160,39 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
     await cache.addAll(coreAssets.map(url => new Request(url, { cache: 'reload' })));
-    await warmBatch(cache, mealFullAssets);
     await self.skipWaiting();
+    const mc = await caches.open(mediaCacheName);
+    await warmBatch(mc, mediaAssets);
   })());
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter(name => name.startsWith(cachePrefix) && name !== cacheName).map(name => caches.delete(name)));
+    await Promise.all(
+      names.filter(name => name.startsWith(cachePrefix) && name !== cacheName && name !== mediaCacheName)
+        .map(name => caches.delete(name))
+    );
     await self.clients.claim();
   })());
 });
+
+function fetchWithTimeout(request, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    fetch(request).then(
+      res => { clearTimeout(timer); resolve(res); },
+      err => { clearTimeout(timer); reject(err); }
+    );
+  });
+}
 
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || !request.url.startsWith(root)) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(async () => {
+    event.respondWith(fetchWithTimeout(request, 2500).catch(async () => {
       const cache = await caches.open(cacheName);
       return (await cache.match(root)) || Response.error();
     }));
@@ -179,8 +200,9 @@ self.addEventListener('fetch', event => {
   }
 
   if (assets.has(request.url)) {
+    const targetCache = coreSet.has(request.url) ? cacheName : mediaCacheName;
     event.respondWith((async () => {
-      const cache = await caches.open(cacheName);
+      const cache = await caches.open(targetCache);
       const hit = await cache.match(request);
       if (hit) return hit;
       const response = await fetch(request);

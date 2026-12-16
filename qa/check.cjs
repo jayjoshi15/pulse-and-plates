@@ -1290,8 +1290,9 @@ for(const file of fs.readdirSync(path.join(docs,'assets/meals/thumbs')))assert.o
 const version=vm.runInContext('version',worker);
 const html=fs.readFileSync(path.join(docs,'index.html'),'utf8');
 const queries=[...html.matchAll(/\?v=(\w+)/g)].map(match=>match[1]);
-assert.equal(queries.length,6);
+assert.equal(queries.length,5);
 assert.ok(queries.every(query=>query===version),'index.html ?v= must match the service worker version');
+assert.doesNotMatch(html,/athlete3d\.js/,'index.html must not eagerly load athlete3d.js');
 for(const file of ['data','training','figure','athlete3d','app'])assert.ok(cached.includes(scope+file+'.js?v='+version));
 assert.ok(cached.includes(scope+'assets/athlete.glb'));
 assert.ok(cached.includes(scope+'styles.css?v='+version));
@@ -1488,7 +1489,7 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeBrowse:'all-browse'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v49<\/strong>/);
+assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v50<\/strong>/);
 
 // v45: Expert nutrition review upgrades — Eno sodium, paneer B12, masoor/chana yields, flax+berries dahibowl, Calcium UL & 38g fibre / 2000mg Na watchlist.
 {
@@ -1795,6 +1796,23 @@ assert.match(bp.node('#main').innerHTML,/grocery-card/);
  assert.match(s49.node('#main').innerHTML,/data-nav-back/);
  assert.match(s49.node('#main').innerHTML,/ui-row-chev" aria-hidden="true"><svg/);
  assert.doesNotMatch(s49.node('#main').innerHTML,/Hold weight steady/);
+ // v50 Section 6 static & interaction guards (CSS custom properties, >=11px type floor, dialog fill-mode, lazy 3D, split SW caches, #start-workout deep link).
+ const cssText=fs.readFileSync(path.join(docs,'styles.css'),'utf8');
+ const cssDefs=new Set([...cssText.matchAll(/(?:^|[{;\s])(--[a-z0-9-]+)\s*:/gi)].map(m=>m[1]));
+ const inlineVars=new Set(['--sheet-drag-dim','--tab-i','--pc','--p']);
+ const undefinedVars=[...new Set([...cssText.matchAll(/var\(\s*(--[a-z0-9-]+)(?:\s*,|\s*\))/gi)].map(m=>m[1]).filter(v=>!cssDefs.has(v)&&!inlineVars.has(v)))];
+ assert.deepEqual(undefinedVars,[],'Undefined CSS custom properties: '+undefinedVars.join(', '));
+ const tinyFonts=[];
+ for(const m of cssText.matchAll(/font-size\s*:\s*([0-9]*\.?[0-9]+)(rem|px)/gi)){
+  const px=m[2].toLowerCase()==='rem'?parseFloat(m[1])*16:parseFloat(m[1]);
+  if(px<11)tinyFonts.push(m[0]);
+ }
+ assert.deepEqual(tinyFonts,[],'Font sizes below 11px (.6875rem): '+tinyFonts.join(', '));
+ const badDialogFill=[...cssText.matchAll(/dialog(?:\.[a-z]+)?\[open\][^}]*animation:[^;}]*(both|forwards)/gi)].map(m=>m[0]);
+ assert.deepEqual(badDialogFill,[],'dialog[open] must use backwards fill so inline drag transforms work');
+ assert.ok(vm.runInContext('Array.isArray(coreAssets)&&Array.isArray(mediaAssets)&&typeof mediaCacheName==="string"',worker),'sw.js must split core and media caches');
+ const qaWorkout=setup('#start-workout');
+ assert.equal(qaWorkout.node('#focus').open,true);
 }
 
 // An installed app that resumes on a later day moves "today" forward.

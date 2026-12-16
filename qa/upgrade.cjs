@@ -19,11 +19,15 @@ const types = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.w
 const previous = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-plates-previous-'));
 execFileSync('sh', ['-c', 'git -C "$1" archive "$2" docs | tar -x -C "$3"', 'archive', repo, base, previous]);
 let docs = path.join(previous, 'docs');
+let trackUpgrade = false;
+const upgradePhotoFetches = [];
 
 const server = http.createServer((request, response) => {
  const url = new URL(request.url, 'http://localhost');
  if (!url.pathname.startsWith(prefix)) { response.writeHead(404).end(); return; }
- const file = path.resolve(docs, decodeURIComponent(url.pathname.slice(prefix.length)) || 'index.html');
+ const rel = decodeURIComponent(url.pathname.slice(prefix.length)) || 'index.html';
+ if (trackUpgrade && /^assets\/(meals|figures)\/.*\.webp$/.test(rel)) upgradePhotoFetches.push(rel);
+ const file = path.resolve(docs, rel);
  if (!file.startsWith(docs + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { response.writeHead(404).end(); return; }
  response.writeHead(200, {'content-type': types[path.extname(file)] || 'application/octet-stream'});
  fs.createReadStream(file).pipe(response);
@@ -66,22 +70,27 @@ async function main() {
   const records = () => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)])));
   const before = await records();
 
-  // Deploy the working tree at the same address. The new worker installs, takes over and clears the old cache.
+  // Deploy the working tree at the same address. The new worker installs, takes over, reuses cached media without re-downloading unchanged photos, and clears the old shell cache.
   docs = current;
-  const version = fs.readFileSync(path.join(current, 'sw.js'), 'utf8').match(/const version = '(\w+)'/)[1];
+  trackUpgrade = true;
+  const swSrc = fs.readFileSync(path.join(current, 'sw.js'), 'utf8');
+  const version = swSrc.match(/const version = '(\w+)'/)[1];
+  const mediaVersion = swSrc.match(/const mediaVersion = '(\w+)'/)?.[1];
+  const expectedCaches = ['pulse-and-plates:' + root + ':' + version, ...(mediaVersion ? ['pulse-and-plates:' + root + ':media:' + mediaVersion] : [])].sort();
   await page.reload();
   const upgraded = name => name.endsWith(':' + version);
   for (let tries = 0; tries < 40; tries++) {
-   const names = await page.evaluate(() => caches.keys());
-   if (names.length === 1 && upgraded(names[0])) break;
+   const names = (await page.evaluate(() => caches.keys())).sort();
+   if (names.length === expectedCaches.length && names.every((n, i) => n === expectedCaches[i])) break;
    await new Promise(resolve => setTimeout(resolve, 250));
   }
   await page.reload();
   assert.deepEqual(await records(), before);
-  const newCaches = await page.evaluate(() => caches.keys());
-  assert.equal(newCaches.length, 1);
-  assert.ok(upgraded(newCaches[0]), newCaches[0]);
+  const newCaches = (await page.evaluate(() => caches.keys())).sort();
+  assert.deepEqual(newCaches, expectedCaches);
   assert.ok(!oldCaches.some(upgraded), 'The base build must use an older cache version');
+  assert.deepEqual(upgradePhotoFetches, [], 'Upgrade must reuse unchanged cached photos instead of re-downloading: ' + upgradePhotoFetches.join(', '));
+  trackUpgrade = false;
 
   await page.goto(root + '#settings');
   assert.equal(await page.locator('#profile-summary').innerText(), '70 kg · 172 cm');
