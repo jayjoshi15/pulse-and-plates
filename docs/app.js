@@ -2003,7 +2003,10 @@ function focusSummary(){
 }
 function renderFocus(){
  if(!focusSession)return;
+ // A message shown inside Focus Mode (a new best, a timer) must outlive the redraw that follows it.
+ const note=document.querySelector('#toast'), keepNote=Boolean(note&&note.parentElement&&note.parentElement===focusDialog);
  focusDialog.innerHTML=focusView();
+ if(keepNote)focusDialog.append(note);
  focusDialog.setAttribute('aria-labelledby','focus-title');
  bindFigures(focusDialog);
  if(restEnd>Date.now())updateRest();
@@ -3512,15 +3515,18 @@ const formDrafts=new Map();
 function draftKeyFor(form){
  if(!form)return null;
  if(form.dataset?.checkin)return 'checkin:'+form.dataset.checkin;
- if(['profile-form','label-form','equipment-form'].includes(form.id))return form.id;
+ // Weights in these forms are in the chosen unit, so a kg draft must never be restored into a lb form.
+ if(['profile-form','equipment-form'].includes(form.id))return form.id+':'+loadUnit;
+ if(form.id==='label-form')return form.id;
  return null;
 }
+// Keep only the fields the person changed. A full copy would put old values back over anything logged meanwhile.
 function saveFormDraft(form){
  const key=draftKeyFor(form);
  if(!key||typeof form.querySelectorAll!=='function')return;
  const vals={};
- for(const el of form.querySelectorAll('input[name],select[name],textarea[name]'))vals[el.name]=el.value;
- formDrafts.set(key,vals);
+ for(const el of form.querySelectorAll('input[name],select[name],textarea[name]'))if(el.value!==(el.defaultValue??el.value))vals[el.name]=el.value;
+ if(Object.keys(vals).length)formDrafts.set(key,vals);else formDrafts.delete(key);
 }
 function restoreFormDrafts(root){
  if(!root||typeof root.querySelectorAll!=='function')return;
@@ -3534,7 +3540,13 @@ function restoreFormDrafts(root){
   }
  }
 }
-function clearFormDraft(form){const key=draftKeyFor(form);if(key)formDrafts.delete(key)}
+function clearFormDraft(form){
+ const key=draftKeyFor(form);
+ if(!key)return;
+ formDrafts.delete(key);
+ // What was just saved is the new starting point for spotting later edits.
+ for(const el of form.querySelectorAll?.('input[name],textarea[name]')||[])el.defaultValue=el.value;
+}
 function cancelDialogClose(dlg){
  if(!dlg)return;
  dlg._closeAbort?.abort?.();
@@ -3754,7 +3766,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='50';
+const appVersion='51';
 function storageBytes(){
  try{
   const data=backupData().data;
@@ -4885,7 +4897,15 @@ function focusCheckin(field){
 }
 document.addEventListener('toggle',e=>{if(e.target.tagName==='DETAILS'&&e.target.id)opened.set(e.target.id,e.target.open)},true);
 window.addEventListener('popstate',()=>{
- if(focusDialog.open){closeFocus(true,true)}
+ // Ignore the history step closeFocus() takes itself, so its closing animation can finish.
+ if(!focusDialog.open||!focusSession)return;
+ // Back closes the top sheet first and leaves the workout running.
+ if(sheet.open){
+  closeSheet(true);
+  try{history.pushState({ffFocus:true},'',location.href);focusPushed=true}catch{}
+  return;
+ }
+ closeFocus(true,true);
 });
 window.addEventListener('hashchange',()=>{
  closeSheet(true);
@@ -4897,7 +4917,6 @@ window.addEventListener('hashchange',()=>{
  if(pendingCheckin){focusCheckin(pendingCheckin);pendingCheckin=null}
 });
 document.addEventListener('input',e=>{
- if(e.target.form)saveFormDraft(e.target.form);
  if(e.target.id==='search'){query=e.target.value;results()}
  if(e.target.id==='change-text')changeRequest=e.target.value;
  if(e.target.form?.id==='calorie-form'){
@@ -4916,6 +4935,8 @@ document.addEventListener('input',e=>{
    disp.textContent=numberText(Number(val),step<1?1:0)+' '+track.dataset.unit;
   }
  }
+ // After the dial above has copied its value into the number field.
+ if(e.target.form)saveFormDraft(e.target.form);
  if(e.target.form?.dataset?.toolsForm!==undefined){
   const fd=new FormData(e.target.form);
   const w=Number(fd.get('w'))||0, r=Math.max(1,Math.min(30,Number(fd.get('r'))||1)), bar=Number(fd.get('bar'))||0;
@@ -5965,6 +5986,7 @@ document.addEventListener('click',e=>{
    document.querySelector('#label-status').textContent='This browser could not reset your label values.';
    return;
   }
+  formDrafts.delete('label-form');
   labelValues={};applyLabelValues(labelValues);
   render(false,'[data-reset-labels]');
   document.querySelector('#label-status').textContent='Generic values restored.';

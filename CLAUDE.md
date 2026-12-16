@@ -18,7 +18,7 @@ Buildless: plain HTML, CSS and JavaScript. No framework, bundler or package.json
 
 ## Rules (breaking these breaks installed apps or loses data)
 
-1. **Cache version:** any change under `docs/` bumps the number in all three places together: `const version` in `docs/sw.js`, every `?v=N` in `docs/index.html`, and `appVersion` in `docs/app.js`. Update the matching assertion in `qa/check.cjs`. New files that must work offline go in the `sw.js` asset lists.
+1. **Cache version:** any change under `docs/` bumps the number in all three places together: `const version` in `docs/sw.js`, every `?v=N` in `docs/index.html`, and `appVersion` in `docs/app.js`. Update the matching assertion in `qa/check.cjs`. New files that must work offline go in the `sw.js` asset lists. Photos, posters, the 3D model and `docs/vendor/` sit in a separate cache: when you change one of those files without renaming it, also bump `mediaVersion` in `docs/sw.js`, or installed phones keep the old copy.
 2. **Saved records:** user data lives in `localStorage` under `ff-*` keys, validated by `recordChecks` in `docs/app.js`. Never rename or drop a key or change its shape incompatibly. New keys need a validator in `recordChecks`, which also puts them in backup/restore.
 3. **Accessibility:** text contrast at least 4.5:1 on the real card backgrounds in both Dark and Light; tap targets at least 44 × 44 px; respect Reduce Motion and Reduce Transparency; no sideways scroll at 320 px.
 4. **Privacy:** the repo is public. Keep README, screenshots, sample data and commit messages generic. Never commit the owner's personal health details (weight, blood pressure, medication, diet specifics).

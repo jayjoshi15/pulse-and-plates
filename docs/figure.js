@@ -1453,7 +1453,7 @@ function ensureAthlete3D(){
  if(typeof window==='undefined')return Promise.resolve(false);
  if(typeof window.createAthlete3D==='function')return Promise.resolve(true);
  if(!athlete3dPromise){
-  const ver=typeof appVersion==='string'?appVersion:'50';
+  const ver=typeof appVersion==='string'?appVersion:'51';
   athlete3dPromise=import('./athlete3d.js?v='+ver).then(()=>typeof window.createAthlete3D==='function').catch(()=>{athlete3dPromise=null;return false});
  }
  return athlete3dPromise;
@@ -1465,7 +1465,7 @@ function connectFigure(viewer) {
  if(viewer.dataset.ready)return;
  viewer.dataset.ready='1';
  const key=viewer.dataset.figure;
- const canvas=viewer.querySelector('canvas');
+ let canvas=viewer.querySelector('canvas');
  const poster=viewer.querySelector('img');
  const play=viewer.querySelector('[data-figure-play]');
  const slowBtn=viewer.querySelector('[data-figure-slow]');
@@ -1493,18 +1493,32 @@ function connectFigure(viewer) {
   cancelAnimationFrame(frame);
   frame=0;lastTick=0;
  };
+ const showPlaying=on=>{
+  if(!play)return;
+  play.setAttribute('aria-pressed',String(on));
+  // Focus Mode has a round icon button; the how-to player has a worded one.
+  if(play.classList.contains('gs-play-btn')){
+   play.innerHTML='<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="'+(on?'M9 5.5v13M15 5.5v13':'M8 5.5v13l10.5-6.5Z')+'"/></svg></span>';
+   play.setAttribute('aria-label',on?'Pause 3D rep animation':'Play 3D rep animation');
+  }else play.textContent=on?'Pause':'Play rep';
+ };
  const stop=()=>{
   playing=false;
-  if(play){play.textContent='Play rep';play.setAttribute('aria-pressed','false')}
+  showPlaying(false);
   if(!orbit)stopLoop();
  };
  const release=()=>{
   playing=false;orbit=false;
   stopLoop();
   if(io){io.disconnect();io=null}
-  if(play){play.textContent='Play rep';play.setAttribute('aria-pressed','false')}
+  showPlaying(false);
   if(orbitBtn)orbitBtn.setAttribute('aria-pressed','false');
-  if(figure){figure.dispose();figure=null}
+  if(figure){
+   figure.dispose();figure=null;
+   // A canvas keeps its first WebGL context for life, and dispose() gives that context up, so the next play needs a new one.
+   const fresh=canvas.cloneNode(false);
+   canvas.replaceWith(fresh);canvas=fresh;bindCanvas();
+  }
   started=false;usingMesh=false;inView=true;
   yaw=model.view;elev=model.elev||10;
   canvas.hidden=true;poster.hidden=false;
@@ -1531,17 +1545,6 @@ function connectFigure(viewer) {
   size();
   figure=usingMesh?window.createAthlete3D(canvas,{quality:0,onReady:()=>draw()}):createFigure(canvas,{quality:0,light});
   if(!figure){canvas.hidden=true;started=false;usingMesh=false;return false}
-  // Lazy-load Three.js rigged athlete on first 3D interaction (keeps Today launch free of Three.js).
-  if(!usingMesh&&typeof ensureAthlete3D==='function'){
-   ensureAthlete3D().then(ready=>{
-    if(!ready||!started||usingMesh||!viewer.isConnected)return;
-    const prev=figure;
-    usingMesh=true;
-    size();
-    const meshFig=window.createAthlete3D(canvas,{quality:0,onReady:()=>draw()});
-    if(meshFig){prev?.dispose?.();figure=meshFig;draw()}else{usingMesh=false}
-   });
-  }
   liveFigures.push(handle);
   camera=figureCamera(model,model.view,model.elev||10,canvas.width/canvas.height,180);
   poster.hidden=true;
@@ -1556,6 +1559,18 @@ function connectFigure(viewer) {
    io.observe(viewer);
   }
   return true;
+ };
+ // Three.js loads on the first 3D tap, which keeps it out of launch. Wait for it before touching the canvas: the simple
+ // figure would otherwise claim the canvas first and the real athlete could never take over.
+ let loading=false;
+ const whenReady=action=>{
+  if(started||typeof ensureAthlete3D!=='function'||typeof window.createAthlete3D==='function'){if(begin())action();return}
+  if(loading)return;
+  loading=true;viewer.setAttribute('aria-busy','true');
+  ensureAthlete3D().then(()=>{
+   loading=false;viewer.removeAttribute('aria-busy');
+   if(viewer.isConnected&&begin())action();
+  });
  };
  const tick=time=>{
   if(!viewer.isConnected||viewer.closest('dialog:not([open])')||viewer.closest('details:not([open])')){release();return}
@@ -1591,29 +1606,33 @@ function connectFigure(viewer) {
  }
  play?.addEventListener('click',()=>{
   if(playing){stop();return}
-  if(!begin())return;
-  playing=true;
-  play.textContent='Pause';
-  play.setAttribute('aria-pressed','true');
-  ensureLoop();
+  whenReady(()=>{
+   playing=true;
+   showPlaying(true);
+   ensureLoop();
+  });
  });
  slowBtn?.addEventListener('click',()=>{
   slow=!slow;
   slowBtn.setAttribute('aria-pressed',String(slow));
  });
  orbitBtn?.addEventListener('click',()=>{
-  if(!begin())return;
-  orbit=!orbit;
-  orbitBtn.setAttribute('aria-pressed',String(orbit));
-  if(orbit)ensureLoop();
-  else if(!playing)stopLoop();
+  whenReady(()=>{
+   orbit=!orbit;
+   orbitBtn.setAttribute('aria-pressed',String(orbit));
+   if(orbit)ensureLoop();
+   else if(!playing)stopLoop();
+  });
  });
  turn?.addEventListener('click',()=>{
-  if(!begin())return;
-  yaw=yaw+90>180?yaw-270:yaw+90;
-  draw();
+  whenReady(()=>{
+   yaw=yaw+90>180?yaw-270:yaw+90;
+   draw();
+  });
  });
  backBtn?.addEventListener('click',()=>release());
+ function bindCanvas(){
+ const surface=canvas;
  canvas.addEventListener('pointerdown',event=>{
   drag={x:event.clientX,y:event.clientY,yaw,elev};
   if(hintTag)hintTag.hidden=true;
@@ -1626,7 +1645,10 @@ function connectFigure(viewer) {
   if(!frame)draw();
  });
  canvas.addEventListener('lostpointercapture',()=>{drag=null});
- canvas.addEventListener('webglcontextlost',()=>release());
+ // dispose() also fires this, by which time a fresh canvas is already in place.
+ canvas.addEventListener('webglcontextlost',()=>{if(surface===canvas)release()});
+ }
+ bindCanvas();
 }
 
 function bindFigures(root) {
