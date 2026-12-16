@@ -591,19 +591,24 @@ async function todayFlow(browser){
  await page.keyboard.press('Escape');
  await page.locator('#sheet').waitFor({state:'hidden'});
  assert.match(await page.locator('[data-today-sheet="checkin"]').innerText(),/70\.2 kg · 118\/76 mm Hg · 30 min active/);
- assert.match(await page.locator('.ah-pill[data-domain-sheet="heart"]').innerText(),/118\/76/);
- // Domain detail sheets smoothly hand off to Daily check-in focused on the requested field.
- await page.locator('.ah-pill[data-domain-sheet="vitals"]').click();
- assert.match(await page.locator('#sheet').innerText(),/70\.2 kg/);
- await page.locator('#sheet [data-sheet-checkin="weight"]').click();
+ assert.match(await page.locator('.ah-pill[data-today-view="heart"]').innerText(),/118\/76/);
+ // The pills switch Today's page in place, and each page hands off to the check-in on the field it needs.
+ await page.locator('.ah-pill[data-today-view="vitals"]').click();
+ assert.match(await page.locator('main .hp').innerText(),/70\.2 kg/);
+ assert.equal(await page.evaluate(()=>document.activeElement.dataset.todayView),'vitals');
+ await page.locator('main [data-sheet-checkin="weight"]').click();
  assert.equal(await page.evaluate(()=>document.activeElement.name),'weight');
  await page.keyboard.press('Escape');
  await page.locator('#sheet').waitFor({state:'hidden'});
- await page.locator('.ah-pill[data-domain-sheet="heart"]').click();
- await page.locator('#sheet [data-sheet-checkin="systolic"]').click();
+ await page.locator('.ah-pill[data-today-view="heart"]').click();
+ assert.equal(await page.locator('main .bp-chart').count(),1);
+ await page.locator('main [data-sheet-checkin="systolic"]').click();
  assert.equal(await page.evaluate(()=>document.activeElement.name),'systolic');
  await page.keyboard.press('Escape');
  await page.locator('#sheet').waitFor({state:'hidden'});
+ // Tapping the current tab returns to the overview.
+ await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
+ await page.locator('.rings-card').waitFor();
  // Pasted Health text fills the Fitness/Heart pills and Apple Watch row.
  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{readText:async()=>'Steps: 9,412\nExercise minutes: 34\nResting heart rate: 61'}}));
  await page.locator('[data-today-sheet="watch"]').click();
@@ -611,7 +616,7 @@ async function todayFlow(browser){
  await page.waitForFunction(()=>/9,412/.test(document.querySelector('main').textContent));
  await page.keyboard.press('Escape');
  await page.locator('#sheet').waitFor({state:'hidden'});
- assert.match(await page.locator('.ah-pill[data-jump-card="ah-fitness"]').innerText(),/9,412 Steps/);
+ assert.match(await page.locator('.ah-pill[data-today-view="fitness"]').innerText(),/9,412 Steps/);
  assert.match(await page.locator('[data-today-sheet="watch"]').innerText(),/9,412 steps · 61 bpm/);
  // Charts live inside Progress detail sheets and answer both pointer and keyboard, with a table view.
  await page.locator('#tabbar').getByRole('link',{name:'Progress',exact:true}).click();
@@ -894,7 +899,7 @@ async function v50AuditFlow(browser){
  await page.locator('#focus [data-focus-form] [name="load"]').fill('12');
  await page.locator('#focus [data-focus-form] button[type="submit"]').click();
  await page.waitForFunction(()=>document.querySelector('#focus')?.hasAttribute('data-rest-phase'));
- for(const vp of [{width:390,height:844},{width:375,height:667},{width:320,height:693}]){
+ for(const vp of [{width:390,height:844},{width:375,height:667},{width:320,height:693},{width:320,height:568},{width:844,height:390}]){
   await page.setViewportSize(vp);
   await page.waitForTimeout(60);
   const vis=await page.evaluate(()=>{
@@ -914,9 +919,96 @@ async function v50AuditFlow(browser){
   return Boolean(t&&f&&f.contains(t));
  });
  assert.equal(toastInFocus,true,'Toast must mount inside open Focus Mode dialog');
- // P1-1: Back closes Focus Mode cleanly.
+ // Back closes the workout queue first and keeps the workout open, then closes Focus Mode.
+ await page.locator('[data-focus-queue]').click();
+ await page.locator('#sheet[open]').waitFor();
+ await page.goBack();
+ await page.locator('#sheet').waitFor({state:'hidden'});
+ assert.equal(await page.evaluate(()=>document.querySelector('#focus').open),true,'Back must not close the workout under the queue');
  await page.goBack();
  await page.locator('#focus').waitFor({state:'hidden'});
+ assert.deepEqual(errors,[]);
+ await page.close();
+}
+
+// v51: drafts never overwrite newer records or change units, a real new best is announced, and the first Play rep uses the 3D athlete.
+async function v51Flow(browser){
+ const page=await open(browser,{viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ page.setDefaultTimeout(9000);
+ const logs=[];
+ page.on('console',message=>{if(message.type()==='error')logs.push(message.text())});
+ const errors=await load(page,'#today',{...sampleRecords(),'ff-profile':'{"weight":70,"height":170}','ff-workout-sets':'{"2026-12-02":{"press":[{"reps":8,"kg":10}]}}'});
+ const close=async()=>{await page.locator('#sheet .close').click();await page.locator('#sheet').waitFor({state:'hidden'})};
+ // Draft the weight, log a walk elsewhere, come back and save: both must survive.
+ await page.locator('[data-today-sheet="checkin"]').click();
+ await page.locator('#sheet [name="weight"]').fill('68.4');
+ await close();
+ const minutes=await page.evaluate(()=>{addMinutes(today,30);return checkins[today].minutes});
+ await page.locator('[data-today-sheet="checkin"]').click();
+ assert.equal(await page.locator('#sheet [name="weight"]').inputValue(),'68.4');
+ assert.equal(await page.locator('#sheet [name="minutes"]').inputValue(),String(minutes));
+ await page.locator('#sheet').getByRole('button',{name:'Save check-in'}).click();
+ assert.deepEqual(await page.evaluate(()=>[checkins[today].weight,checkins[today].minutes]),[68.4,minutes]);
+ await close();
+ // A kilogram draft must not come back as pounds.
+ await page.evaluate(()=>{location.hash='settings'});
+ await page.locator('[data-settings-sheet="profile"]').click();
+ await page.locator('#sheet #height').fill('171');
+ await close();
+ await page.locator('[data-settings-sheet="gym"]').click();
+ await page.locator('#unit-select').selectOption('lb');
+ await close();
+ await page.locator('[data-settings-sheet="profile"]').click();
+ assert.equal(await page.locator('#sheet #weight').inputValue(),'154.3');
+ await page.locator('#sheet').getByRole('button',{name:'Save profile'}).click();
+ assert.ok(Math.abs(await page.evaluate(()=>profile.weight)-70)<.1);
+ await close();
+ // Use generic values clears typed values too.
+ await page.locator('[data-settings-sheet="labels"]').click();
+ await page.locator('#sheet [name="paneer-1"]').fill('999');
+ await page.locator('#sheet').getByRole('button',{name:'Use generic values'}).click();
+ assert.equal(await page.locator('#sheet [name="paneer-1"]').inputValue(),'');
+ await close();
+ await page.evaluate(()=>{location.hash='gym'});
+ await page.locator('[data-gym="2"]').click();
+ await page.evaluate(()=>{gymDay=0;gymMonday=mondayOf(dateFrom(today));render()});
+ // First Play rep in this launch: the real athlete, no WebGL errors, and it plays again after going back to the poster.
+ await page.locator('[data-lift-sheet="press"]').click();
+ await page.locator('#sheet .how-to>summary').click();
+ const canvas=page.locator('#sheet .figure-viewer canvas');
+ for(let round=0;round<2;round++){
+  await page.locator('#sheet [data-figure-play]').click();
+  await canvas.waitFor({state:'visible'});
+  assert.equal(await page.evaluate(()=>Boolean(document.querySelector('#sheet .figure-viewer canvas').getContext('webgl2'))),true,'Play rep must use the 3D athlete');
+  await page.locator('#sheet [data-figure-poster]').click();
+  await canvas.waitFor({state:'hidden'});
+ }
+ await close();
+ // A new best saved in Focus Mode is shown above it, not wiped by the redraw.
+ await page.locator('[data-focus-start]').click();
+ await page.locator('#focus [name="load"]').fill('60');
+ await page.locator('#focus [name="reps"]').fill('10');
+ await page.locator('#focus').getByRole('button',{name:'Save set'}).click();
+ await page.locator('#focus #toast').waitFor({state:'visible'});
+ assert.match(await page.locator('#focus #toast').innerText(),/New PR/);
+ // Large text: the ring legend never sits under the rings, and nothing runs off the side.
+ await page.locator('#focus [data-focus-close]').first().click();
+ await page.locator('#focus').waitFor({state:'hidden'});
+ await page.waitForFunction(()=>!history.state?.ffFocus);
+ await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
+ await page.locator('.rings-card').waitFor();
+ for(const width of [375,390,320])for(const size of [24,32]){
+  await page.setViewportSize({width,height:844});
+  const clash=await page.evaluate(size=>{
+   document.documentElement.style.fontSize=size+'px';
+   const ring=document.querySelector('.rings').getBoundingClientRect();
+   const under=[...document.querySelectorAll('.ring-legend strong')].some(el=>{const range=document.createRange();range.selectNodeContents(el);const r=range.getBoundingClientRect();return r.right>ring.left+1&&r.left<ring.right&&r.bottom>ring.top&&r.top<ring.bottom});
+   const card=document.querySelector('.rings-card').getBoundingClientRect();
+   return {under,wide:card.right>innerWidth};
+  },size);
+  assert.deepEqual(clash,{under:false,wide:false},width+' px at '+size+' px text');
+ }
+ assert.deepEqual(logs.filter(text=>/WebGL/.test(text)),[]);
  assert.deepEqual(errors,[]);
  await page.close();
 }
@@ -994,6 +1086,7 @@ async function main(){
   await todayFlow(browser);
   await askFlow(browser);
   await v50AuditFlow(browser);
+  await v51Flow(browser);
   await screenshots(browser);
   console.log('PASS: Chromium Today rings, week strip, task toggles, check-in, Health paste, chart readouts, heatmap, four-tab bar and profile menu, meal cards with photos, flip, breakfast and lunch pickers with filter chips, choosing from Today, the My menu week planner with same breakfast, repeat and reset, step-by-step cook mode with arrow keys and Mark as eaten, list view, add-ons, recipes, groceries with pantry, schedule, live 3D figures and posters, set logging in kg and lb, rest timer, calendar navigation, profile, label values, backup export, Ask Claude share and copy, and 320–1280 px layouts.');
  }finally{

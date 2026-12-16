@@ -103,7 +103,7 @@ main{margin-left:248px;max-width:1120px;padding:max(28px,env(safe-area-inset-top
 .ui-back-btn{display:inline-flex;align-items:center;gap:4px;justify-self:start;min-height:44px;margin:-8px 0 -6px -8px;padding:0 10px 0 6px;border:0;border-radius:10px;background:transparent;color:var(--accent);font-size:1.02rem;font-weight:500;cursor:pointer}
 .ui-back-btn svg{width:11px;height:18px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 @media (min-width:760px){.ui-back-btn{display:none}}
-.title-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.title-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .page-head h1,.title-row h1{margin:0}
 .title-actions{display:flex;align-items:center;gap:8px;flex:none}
 .page-head>.button{justify-self:start}
@@ -223,7 +223,7 @@ input[type=checkbox]:checked{border-color:var(--accent);background:var(--accent)
 .start-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px}
 .start-row p{margin:0}
 #program-status:empty{display:none}
-.today-bento{display:grid;gap:14px;margin:14px 0}
+.today-bento{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:14px 0}
 .bento-stack{display:grid;gap:14px;align-content:start;min-width:0}
 .today-bento .card{margin:0}
 .rings-card{display:flex;align-items:center;gap:20px}
@@ -754,14 +754,6 @@ body:has(.rest-timer:not([hidden])) main{padding-bottom:140px}
 
 /* v2: toast, readiness, Watch nudge, effort, session options, water, watchlist, muscles and batch prep. */
 .toast{position:fixed;z-index:60;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:min(calc(100% - 32px),520px);padding:12px 18px;border-radius:18px;background:var(--glass);color:var(--ink);font-weight:600;font-size:.92rem;line-height:1.4;-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);box-shadow:inset 0 0 0 .5px var(--glass-line),var(--glass-shadow);animation:pop .35s var(--ease)}
-.readiness{display:flex;align-items:flex-start;gap:12px;margin:0 0 14px;padding:10px 14px;border-radius:18px;background:var(--card);box-shadow:var(--shadow);font-size:.9rem;line-height:1.4}
-.readiness-label{display:inline-flex;align-items:center;gap:6px;flex:none;padding:4px 11px;border-radius:999px;background:var(--fill);font-weight:750;font-size:.84rem}
-.readiness-label i{width:8px;height:8px;border-radius:50%;background:currentColor}
-.readiness-push .readiness-label{background:var(--good-soft);color:var(--good)}
-.readiness-steady .readiness-label{background:var(--warn-soft);color:var(--warn)}
-.readiness-recover .readiness-label{background:var(--bad-soft);color:var(--bad)}
-.readiness-text{min-width:0}
-.readiness-text small{display:block;margin-top:2px;color:var(--muted);font-size:.8rem}
 .watch-nudge{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:8px 12px;border-radius:14px;background:var(--fill-2);color:var(--muted);font-size:.84rem;line-height:1.35}
 .watch-nudge strong{color:var(--ink)}
 .watch-nudge .nav-icon,.watch-nudge svg{flex:none;width:18px;height:18px;color:var(--accent)}
@@ -1297,14 +1289,15 @@ dialog.focus[data-rest-phase=done]{box-shadow:inset 0 0 0 3px rgba(168,255,4,.85
 .ah-editorial .ah-lead{font-size:var(--t-body);line-height:1.4;color:rgba(255,255,255,.78);max-width:44ch;margin:0 0 4px}
 :root[data-theme=light] .ah-editorial .ah-lead{color:rgba(0,0,0,.68)}
 .ah-editorial .today-sub{font-size:var(--t-sub);line-height:1.35;color:var(--muted);max-width:44ch;margin:0}
-.ah-pill.is-active{border-color:color-mix(in srgb,var(--accent) 52%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 0 0 1px color-mix(in srgb,var(--accent) 26%,transparent),0 10px 26px rgba(0,0,0,.44)}
-:root[data-theme=light] .ah-pill.is-active{border-color:rgba(0,85,184,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 0 0 1px rgba(0,85,184,.2),0 8px 22px rgba(0,0,0,.08)}
+.ah-pill[aria-pressed=false]{background:var(--fill-2);box-shadow:none}
+.ah-pill[aria-pressed=true]{background:var(--raised-2)}
+:root[data-theme=light] .ah-pill[aria-pressed=false]{background:rgba(255,255,255,.42);box-shadow:none}
+:root[data-theme=light] .ah-pill[aria-pressed=true]{background:#fff}
 
 /* Contextual iOS 27.3 "For You" Insight Card + Ambient Aura */
 .ah-for-you{margin:0 0 var(--sp-3)}
 .ah-for-you .ah-card{margin:0}
 .ah-card{position:relative;display:flex;flex-direction:column;gap:0;padding:16px 18px;border-radius:var(--r-card);background:rgba(24,24,27,.88);border:.5px solid rgba(255,255,255,.1);box-shadow:inset 0 .5px 0 rgba(255,255,255,.1),0 10px 30px rgba(0,0,0,.35);overflow:hidden;isolation:isolate;transition:transform .2s var(--ease),filter .2s}
-.ah-card.in-sheet{margin:10px 0 14px}
 .ah-card::before{content:"";position:absolute;inset:-40% -20% auto;height:210px;border-radius:50%;filter:blur(48px);opacity:.24;pointer-events:none;z-index:-1}
 .ah-fitness::before{background:radial-gradient(circle at 80% 35%,#ff2d55,transparent 70%)}
 .ah-heart::before{background:radial-gradient(circle at 80% 35%,#ff375f,transparent 70%)}
@@ -1312,13 +1305,13 @@ dialog.focus[data-rest-phase=done]{box-shadow:inset 0 0 0 3px rgba(168,255,4,.85
 .ah-vitals::before{background:radial-gradient(circle at 50% 45%,#30b0ff,transparent 72%)}
 :root[data-theme=light] .ah-card{background:rgba(255,255,255,.95);border-color:rgba(0,0,0,.07);box-shadow:0 2px 10px rgba(0,0,0,.04),0 10px 28px rgba(0,0,0,.05)}
 :root[data-theme=light] .ah-card::before{opacity:.12}
+/* The legend keeps its natural width, so the rings drop below it when text is large instead of covering it. */
+.rings-card.ah-card :is(.ah-top-left,.ring-legend,.ring-legend li>div){min-width:min-content}
 .rings-card.ah-card{display:flex;flex-direction:column;align-items:stretch;gap:0}
 .ah-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding-bottom:12px}
 .ah-top-compact{padding-bottom:8px}
 .ah-top-left{flex:1;min-width:0;display:grid;gap:3px}
 .ah-cat-link{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:8px 0;margin:-8px 0 -4px;border:0;background:transparent;color:var(--muted);font-size:var(--t-sub);font-weight:650;text-decoration:none;cursor:pointer;justify-self:start}
-.ah-cat-link span{font-size:1.05rem;opacity:.6;line-height:1}
-.ah-cat-static{display:block;color:var(--muted);font-size:var(--t-sub);font-weight:650}
 .ah-hero-val{font-family:var(--rounded);font-size:var(--t-title);font-weight:800;letter-spacing:-.02em;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums}
 .ah-hero-val small{font-size:var(--t-sub);font-weight:700;color:var(--muted)}
 .ah-heart-read{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
@@ -1327,7 +1320,7 @@ dialog.focus[data-rest-phase=done]{box-shadow:inset 0 0 0 3px rgba(168,255,4,.85
 .ah-sub-val{font-family:var(--rounded);font-size:var(--t-body);font-weight:750;color:var(--ink);font-variant-numeric:tabular-nums}
 .rings-card.ah-card .ring-legend{gap:8px;margin-top:4px}
 .rings-card.ah-card .ring-legend li{display:flex;align-items:center;gap:9px}
-.rings-card.ah-card .ring-legend li > div{display:grid;gap:0;min-width:0}
+.rings-card.ah-card .ring-legend li > div{display:grid;gap:0}
 .rings-card.ah-card .ring-legend span{font-size:var(--t-cap);font-weight:700;text-transform:uppercase;letter-spacing:.04em;line-height:1.1}
 .rings-card.ah-card .ring-legend strong{font-size:var(--t-body);font-weight:750;letter-spacing:-.015em;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.2}
 .ah-dot{flex:none;width:11px;height:11px;border-radius:999px}
@@ -1405,28 +1398,33 @@ dialog.focus[data-rest-phase=done]{box-shadow:inset 0 0 0 3px rgba(168,255,4,.85
 .gs-hud-mid i{font-style:normal;opacity:.35;margin:0 2px}
 .gs-hud-right{display:inline-flex;align-items:center;gap:8px}
 .gs-hud-right .ah-mini-rings{width:30px;height:30px}
-.gs-body{padding:0 2px 8px}
-dialog.focus[data-rest-phase] :is(.gs-hero,.gs-scrubber,.gs-next-row){display:none}
-@media (max-height:740px){
- .gs-hero .focus-figure,.gs-hero canvas{height:112px;max-height:112px}
- .focus-body .watch-nudge{display:none}
-}
-@media (max-height:460px) and (orientation:landscape){
- .gs-hero,.gs-scrubber,.focus-body .watch-nudge{display:none}
-}
-.focus-stage.gs-hero{position:relative;margin:4px -16px 10px;border-radius:0;background:#000;overflow:hidden}
-@media (min-width:660px){.focus-stage.gs-hero{margin:4px 0 10px;border-radius:22px}}
-.focus-stage.gs-hero::after{content:"";position:absolute;inset:auto 0 0;height:46px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.92));pointer-events:none;z-index:1}
-.gs-hero .focus-figure{max-height:192px;border-radius:0}
-.gs-hero canvas{height:192px}
 .focus-play-chip.gs-play-btn{right:14px;bottom:10px;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(28,28,34,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.26),0 4px 14px rgba(0,0,0,.45)}
 .focus-play-chip.gs-play-btn::before{content:"";position:absolute;inset:-2px}
 .focus-play-chip.gs-play-btn .nav-icon,.focus-play-chip.gs-play-btn svg{width:18px;height:18px}
 .focus-play-chip.gs-play-btn[aria-pressed=true]{background:#b8ff1a;color:#050800}
-.gs-scrubber{margin:0 0 12px}
-.gs-track{height:7px;border-radius:999px;background:rgba(255,255,255,.16);overflow:visible;position:relative}
-.gs-track i{position:relative;display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#9ef01a,#d8ff4d);transition:width .35s var(--ease)}
-.gs-track b{position:absolute;right:-3px;top:50%;width:11px;height:11px;margin-top:-5.5px;border-radius:50%;background:#fff;box-shadow:0 0 10px rgba(216,255,77,.85)}
+/* The figure fills what the controls leave, up behind the top bar, so Save set fits without scrolling. */
+#focus:has(.gs-body){padding-top:0}
+#focus .gs-hud{position:absolute;z-index:5;top:max(10px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));width:auto;margin:0 auto}
+.focus-body.gs-body{display:flex;flex-direction:column;padding:0 2px 8px;overflow-x:clip}
+.gs-body>*{flex:none}
+.focus-stage.gs-hero{position:relative;flex:1 1 46vh;width:calc(100% + 36px);max-height:52vh;min-height:150px;margin:0 -18px 14px;border-radius:0;background:#000;overflow:hidden}
+.focus-stage.gs-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.62),transparent 26%,transparent 80%,#000);pointer-events:none;z-index:1}
+/* The poster holds two square poses side by side. At double width the first one fills the stage; a wide, short stage shows both. */
+.gs-hero .focus-figure,.gs-hero canvas.focus-figure{position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto;border-radius:0}
+.gs-hero{container-type:size}
+.gs-hero img.focus-figure{width:200%;max-width:none;object-fit:cover;object-position:0 50%}
+@container (min-aspect-ratio:3/2){.gs-hero img.focus-figure{width:100%;object-position:50% 50%}}
+.gs-hero .figure-phase{left:18px;top:calc(max(10px,env(safe-area-inset-top)) + 54px);z-index:2}
+@media (min-width:660px){.focus-stage.gs-hero{width:100%;margin-inline:0;border-radius:0 0 22px 22px}}
+.focus-play-chip.gs-play-btn{right:18px;bottom:14px;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(28,28,34,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.26),0 4px 14px rgba(0,0,0,.45)}
+.focus-play-chip.gs-play-btn .nav-icon,.focus-play-chip.gs-play-btn svg{width:18px;height:18px}
+.focus-play-chip.gs-play-btn[aria-pressed=true]{background:#b8ff1a;color:#050800}
+/* One mark per planned set, grouped by exercise. */
+.gs-scrubber{display:flex;gap:7px;margin:0 0 12px}
+.gs-group{flex:1;display:flex;gap:3px}
+.gs-group i{flex:1;height:6px;border-radius:999px;background:rgba(255,255,255,.2)}
+.gs-group i.done{background:#9ef01a}
+.gs-group i.now{background:#fff}
 .gs-title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 12px}
 .gs-kicker{margin:0 0 2px;font-size:.75rem;font-weight:650;color:var(--muted);letter-spacing:.01em}
 .gs-title-row .focus-title{margin:0;font-size:clamp(1.45rem,5.5vw,1.85rem);line-height:1.12}
@@ -1465,15 +1463,13 @@ dialog.focus[data-rest-phase] :is(.gs-hero,.gs-scrubber,.gs-next-row){display:no
 .gs-queue-list{display:grid;gap:8px;margin-top:12px}
 
 /* 2. iOS 27.3 0-10 Readiness Score Badge */
-.readiness{align-items:center;gap:12px;padding:11px 14px;border-radius:22px}
-.readiness-score{flex:none;width:46px;height:46px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--fill-2);font-family:var(--rounded);line-height:1;font-variant-numeric:tabular-nums}
-.readiness-score strong{font-size:1.2rem;font-weight:800}
-.readiness-score small{font-size:.6875rem;font-weight:750;opacity:1}
-.readiness-push .readiness-score{background:var(--good-soft);color:var(--good);box-shadow:inset 0 0 0 1.5px rgba(50,215,75,.35)}
-.readiness-steady .readiness-score{background:var(--warn-soft);color:var(--warn);box-shadow:inset 0 0 0 1.5px rgba(255,214,10,.35)}
-.readiness-recover .readiness-score{background:var(--bad-soft);color:var(--bad);box-shadow:inset 0 0 0 1.5px rgba(255,69,58,.35)}
-.readiness-body{flex:1;min-width:0;display:grid;gap:3px}
-.readiness-body .readiness-label{justify-self:start;padding:2px 9px;font-size:.78rem}
+.readiness{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0 0 var(--sp-3);padding:8px 14px;border:0;border-radius:18px;background:var(--card);box-shadow:var(--shadow);color:var(--ink);text-align:left}
+.readiness-score{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--fill-2);font-family:var(--rounded);font-size:1.2rem;font-variant-numeric:tabular-nums}
+.readiness-push .readiness-score{background:var(--good-soft);color:var(--good)}
+.readiness-steady .readiness-score{background:color-mix(in srgb,var(--series-b) 16%,transparent);color:var(--series-b)}
+.readiness-recover .readiness-score{background:var(--bad-soft);color:var(--bad)}
+.readiness-text{flex:1;min-width:0;display:grid;gap:1px}
+.readiness-text small{color:var(--muted);font-size:.82rem;line-height:1.35}
 
 /* 3. iOS 27.3 6-Petal Longevity Flower Card */
 .ah-longevity{margin-bottom:14px}
@@ -1609,3 +1605,87 @@ dialog.focus[data-rest-phase] :is(.gs-hero,.gs-scrubber,.gs-next-row){display:no
  .ui-day-strip{padding:4px;gap:2px}
  .ui-stepper{padding:3px;gap:4px}
 }
+
+/* Today pages: one large graphic, what it means, one sentence, then the numbers, straight on the background. */
+.hp{max-width:640px;margin:0 auto}
+.hp-art{display:grid;justify-items:center;margin:10px 0 22px}
+.hp .rings,.hp .ah-sleep-ring,.hp .hp-pulse{width:min(64vw,270px);height:auto;aspect-ratio:1}
+.hp .gauge{width:min(82vw,340px)}
+.hp-title{margin:0 0 6px;font-size:1.75rem;line-height:1.14;letter-spacing:-.022em}
+.hp-lead{margin:0 0 20px;color:var(--muted);font-size:1.0625rem;line-height:1.42;max-width:44ch}
+.hp-sub{margin:24px 0 10px;font-size:1.25rem}
+.hp-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr));gap:18px 16px;margin:0 0 22px}
+.hp-stats dt{color:var(--muted);font-size:.875rem;font-weight:600}
+.hp-stats dd{margin:2px 0 0;font-size:1.25rem;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums}
+.hp-stats small{display:block;margin-top:2px;color:var(--muted);font-size:.82rem;font-weight:500}
+.hp-stats .tone-calories-ring dt{color:var(--ring-calories-text)}
+.hp-stats .tone-workout-ring dt{color:var(--ring-workout-text)}
+.hp-stats .tone-protein-ring dt{color:var(--ring-protein-text)}
+.hp-actions{margin:18px 0 6px}
+.hp .ah-sleep-ring>circle:first-child{stroke:var(--fill)}
+.hp-pulse{position:relative;display:grid;place-items:center}
+.hp-pulse .ah-heart-art{width:100%;height:100%}
+.hp-pulse>span{position:absolute;inset:0 0 6%;display:grid;place-content:center;justify-items:center;color:#fff}
+.hp-pulse strong{font-size:min(10.5vw,44px);font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.hp-pulse small{margin-top:6px;font-size:min(4vw,16px);font-weight:700}
+.gauge{--lv:var(--muted);display:block;overflow:visible}
+.gauge-push{--lv:var(--good)}.gauge-steady{--lv:var(--series-b)}.gauge-recover{--lv:var(--bad)}
+.gauge path{fill:none;stroke-width:20;stroke-linecap:round}
+.gauge-track{stroke:var(--fill)}
+.gauge-fill{stroke:var(--lv)}
+.gauge-dot{fill:var(--bg);stroke:var(--lv);stroke-width:0}
+.gauge text{fill:var(--ink);font:700 58px var(--rounded);font-variant-numeric:tabular-nums}
+.gauge.mini{width:34px;height:20px}
+.gauge.mini path{stroke-width:24}
+.gauge.mini text{font-size:74px}
+/* Sleep bars on a 4 to 10 hour scale; the band is the 7 to 9 hour target. */
+.hp-sleep-chart{position:relative;height:150px}
+.hp-sleep-chart .ah-sleep-bars{position:relative;height:100%;gap:0;padding:0 24px 0 0}
+.hp-sleep-chart .ah-sleep-col{justify-content:center}
+.hp-sleep-chart .ah-sleep-col i{width:calc(100% - 8px)}
+.hp-band{position:absolute;left:0;right:0;bottom:50%;height:33.4%;border-block:1px dashed var(--muted);background:var(--fill-2)}
+.hp-band small{position:absolute;right:0;color:var(--muted);font-size:.75rem;line-height:1}
+.hp-band small:first-child{top:4px}.hp-band small:last-child{bottom:4px}
+.hp-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:6px 24px 0 0;color:var(--muted);font-size:.75rem;font-weight:600;text-align:center}
+.hp-vitals .hp-art{justify-items:stretch}
+.hp-vitals .ah-vitals-band{grid-template-rows:14px 110px 14px;gap:6px}
+.hp-vitals .ah-v-dot{width:22px;height:22px;margin:-11px 0 0 -11px;border-width:5px}
+.hp-v-icons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));justify-items:center;margin-top:10px;color:var(--muted)}
+.hp .ui-list{margin:0 0 var(--sp-3)}
+.ui-row-sub.status-good{color:var(--good)}.ui-row-sub.status-bad{color:var(--bad)}
+
+/* Focus Mode on short screens: drop the figure, then the extras, before anything pushes Save set out of view. */
+@media (max-height:860px){dialog.focus[data-rest-phase] .gs-next-row{display:none}}
+@media (max-height:780px){
+ dialog.focus[data-rest-phase] .gs-hero{display:none}
+ dialog.focus[data-rest-phase] .gs-body{padding-top:calc(max(10px,env(safe-area-inset-top)) + 46px)}
+ .gs-body:has(.effort-pick) .gs-hero,.gs-body:has(.effort-pick) .gs-next-row{display:none}
+ .gs-body:has(.effort-pick){padding-top:calc(max(10px,env(safe-area-inset-top)) + 46px)}
+}
+@media (max-height:700px){dialog.focus[data-rest-phase] :is(.rest-ticks,.gs-scrubber){display:none}}
+@media (max-height:620px){
+ .gs-hero,.gs-next-row,.gs-scrubber{display:none}
+ .focus-body.gs-body{padding-top:calc(max(10px,env(safe-area-inset-top)) + 46px)}
+ .rest-dock-head{display:none}
+ .rest-dock-body{padding:6px 14px}
+ .rest-center .focus-rest-time{font-size:1.4rem}
+ dialog.focus[data-rest-phase] .gs-more-fold{display:none}
+ .effort-pick legend{margin-bottom:2px}
+ .gs-title-row{margin-bottom:8px}
+}
+/* Phone on its side: reps, weight and Save set share one row, and rest is a single line above the clock. */
+@media (max-height:460px) and (orientation:landscape){
+ .gs-kicker,.gs-inline-q{display:none}
+ .focus-form.gs-form{grid-template-columns:1fr 1fr 1fr}
+ .focus-form.gs-form .stepper{order:-2}
+ .save-circle.gs-save-pill{grid-column:auto;order:-1;min-height:0;margin:0;border-radius:26px}
+ .focus-rest{margin-top:2px}
+ .rest-center span,.effort-pick legend,.effort-row small{display:none}
+ .effort-row button{min-height:44px}
+ .gs-title-row{margin-bottom:4px}
+ .gs-eq{margin:0}
+ #focus .focus-foot{margin-top:4px;padding:2px}
+}
+/* Tab labels stop growing at 13 px, like the system tab bar, so four of them always fit. */
+@media (max-width:759px){.tabbar a{font-size:clamp(11px,.6875rem,13px)}}
+.ah-sleep-ring.is-empty circle{opacity:.3}

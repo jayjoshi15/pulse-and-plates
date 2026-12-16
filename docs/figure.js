@@ -1486,7 +1486,9 @@ function connectFigure(viewer) {
   const maxW=usingMesh?960:560;
   const scale=usingMesh?Math.min(dpr,1.6):Math.min(dpr,1);
   const width=Math.min(maxW,Math.max(160,Math.round(canvas.clientWidth*scale)));
-  const height=Math.round(width*.5);
+  // The how-to player is 2:1; in Focus Mode the canvas fills a stage whose shape depends on the phone.
+  const shape=viewer.classList.contains('gs-hero')&&canvas.clientWidth?canvas.clientHeight/canvas.clientWidth:.5;
+  const height=Math.round(width*Math.min(1.3,Math.max(.4,shape)));
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
  };
  const stopLoop=()=>{

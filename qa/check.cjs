@@ -1155,8 +1155,10 @@ assert.equal(opened.run('route()'),'today');
 assert.deepEqual(JSON.parse(storage.get('ff-health')),{'2026-12-09':{steps:9412,restingHR:58,hrv:46,activeKcal:520}});
 assert.deepEqual(JSON.parse(storage.get('ff-checkin')),{'2026-12-09':{minutes:34,sleep:7.4}});
 assert.equal(opened.node('#toast').textContent,'Synced from Apple Watch: 9,412 steps · 34 exercise minutes · 520 active kcal · resting 58 bpm · HRV 46 ms · 7.4 h sleep.');
-assert.match(opened.run("domainDetailSheet('sleep')"),/7\.4 h/);
-assert.match(opened.node('#main').innerHTML,/data-domain-sheet="sleep"[\s\S]*Great/);
+assert.match(opened.node('#main').innerHTML,/data-today-view="sleep" aria-pressed="false"[\s\S]*Great/);
+opened.click({todayView:'sleep'});
+assert.match(opened.node('#main').innerHTML,/hp-sleep[\s\S]*7\.4 h/);
+opened.click({todayView:'overview'});
 // A morning run with lower running totals keeps the higher same-day numbers; pasted text replaces them.
 opened.run("location.hash='#sync?steps=300&ex=2&kcal=40';handleSync()");
 assert.deepEqual(JSON.parse(storage.get('ff-health'))['2026-12-09'],{steps:9412,restingHR:58,hrv:46,activeKcal:520});
@@ -1173,15 +1175,25 @@ opened.run("checkins[today]={sleep:7.6};healthLog[today]={restingHR:57,hrv:52}")
 assert.equal(opened.run('readiness().level'),'push');
 opened.run("checkins[today]={sleep:6.4};healthLog[today]={restingHR:66,hrv:50}");
 assert.equal(opened.run('readiness().level'),'steady');
-assert.match(opened.run('readinessPill()'),/data-readiness="steady"[\s\S]*Resting HR 66 \(\+8\)/);
+assert.match(opened.run('readinessLine()'),/data-readiness="steady" data-today-view="readiness"/);
+assert.match(opened.run("readiness().reasons.join()"),/Resting HR 66 \(\+8\)/);
+assert.match(opened.run('readinessPage()'),/Resting heart rate<\/span><span class="ui-row-sub status-bad">Lowered your score/);
 opened.run("checkins[today]={sleep:5.5};healthLog[today]={restingHR:66,hrv:38}");
 assert.equal(opened.run('readiness().level'),'recover');
-assert.match(opened.run('readinessPill()'),/HRV 38 ms \(−24%\)/);
+assert.match(opened.run("readiness().reasons.join()"),/HRV 38 ms \(−24%\)/);
 opened.run("checkins[today]={sleep:8,systolic:165,diastolic:95};healthLog[today]={}");
 assert.equal(opened.run('readiness().level'),'recover');
 assert.match(opened.run('readiness().text'),/above the lifting limit: skip lifting/);
 opened.run("render()");
-assert.match(opened.node('#main').innerHTML,/<\/header><p class="readiness readiness-recover" data-readiness="recover">/);
+// Above the lifting limit, the overview warns and the Readiness and Heart pages both say to skip lifting.
+assert.match(opened.node('#main').innerHTML,/HIGH BLOOD PRESSURE NOTICE[\s\S]*Skip lifting today/);
+assert.match(opened.run('readinessPage()'),/gauge-recover[\s\S]*above the lifting limit: skip lifting/);
+opened.click({todayView:'heart'});
+assert.match(opened.node('#main').innerHTML,/Blood Pressure Is High[\s\S]*Skip lifting today and contact your clinician/);
+opened.run("checkins[today]={systolic:185,diastolic:95};render()");
+assert.match(opened.node('#main').innerHTML,/Severe Blood Pressure Reading[\s\S]*Skip exercise today\.[\s\S]*Call emergency services now/);
+opened.run("checkins[today]={sleep:8,systolic:165,diastolic:95}");
+opened.click({todayView:'overview'});
 opened.run("location.hash='#gym';render()");
 assert.match(opened.node('#main').innerHTML,/data-readiness="recover"/);
 storage.delete('ff-health');storage.delete('ff-checkin');
@@ -1191,7 +1203,8 @@ for(const [value,valid] of [['{"2026-12-07":{"sleep":7.5}}',true],['{"2026-12-07
 assert.equal(opened.run("checkins={[today]:{weight:75,sleep:6.8}};checkinSummary(today)"),'75.0 kg · 6.8 h sleep');
 opened.run("location.hash='#today';checkins={};render()");
 assert.match(opened.run("todaySheet('checkin')"),/<input name="sleep" type="number" inputmode="decimal" min="0" max="24" step="0\.1" value="">/);
-assert.match(opened.run("domainDetailSheet('sleep')"),/Log last night’s sleep/);
+opened.click({todayView:'sleep'});
+assert.match(opened.node('#main').innerHTML,/No Sleep Logged Yet[\s\S]*Log last night’s sleep/);
 // Today: three rings, the week strip, the weekly check-in and a backup reminder when records exist without a recent backup.
 const rings=setup('#today');
 rings.run("checkins={};log={};calorieLog={};workoutSets={};backupAt=null;savedRings=programStart;programStart=null;render()");
@@ -1516,7 +1529,8 @@ assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v51<
  const r=JSON.parse(v44.run('JSON.stringify(readiness("2026-12-15"))'));
  assert.ok(Number.isInteger(r.score)&&r.score>=8&&r.score<=10,JSON.stringify(r));
  assert.equal(r.label,'Go for it');
- assert.match(v44.node('#main').innerHTML,/class="readiness-score"[\s\S]*\/10/);
+ assert.match(v44.node('#main').innerHTML,/data-today-view="readiness"[\s\S]*Go for it/);
+ assert.ok(r.factors.length===3&&r.factors.every(f=>[-1,0,1].includes(f.effect)),JSON.stringify(r.factors));
  assert.match(v44.node('#main').innerHTML,/class="ah-for-you"/);
  const lon=JSON.parse(v44.run('JSON.stringify(longevityData())'));
  assert.equal(lon.pillars.length,6);
@@ -1545,10 +1559,10 @@ assert.doesNotMatch(st.node('#main').innerHTML,/Wikimedia Commons/);
  const html=v43.node('#main').innerHTML;
  assert.match(html,/Take It Easy/);
  assert.match(html,/2 Outliers/);
- assert.match(html,/data-domain-sheet="sleep"/);
- assert.match(v43.run("domainDetailSheet('sleep')"),/Sleep details/);
- assert.match(v43.run("domainDetailSheet('heart')"),/Heart &amp; blood pressure/);
- assert.match(v43.run("domainDetailSheet('vitals')"),/Daily vitals/);
+ for(const [view,rx] of [['sleep',/A Short Night/],['heart',/Blood Pressure Is High/],['vitals',/2 Vitals Are Outside the Usual Range/]]){
+  v43.click({todayView:view});
+  assert.match(v43.node('#main').innerHTML,rx,view);
+ }
  v43.run("dismissedAlert='';checkins={};healthLog={}");
 }
 // v42: Apple Health iOS 26.4 Liquid Glass pills, clinical yellow alert card, 3-zone Fitness/Heart/Sleep/Vitals cards & Vitals typical band.
@@ -1559,8 +1573,11 @@ assert.doesNotMatch(st.node('#main').innerHTML,/Wikimedia Commons/);
  assert.match(h,/class="ah-pill-rail"/);
  assert.match(h,/HIGH BLOOD PRESSURE NOTICE/);
  assert.match(h,/id="ah-heart"[\s\S]*ah-heart-art/);
- assert.match(ah.run("domainDetailSheet('sleep')"),/ah-sleep-ring[\s\S]*ah-sleep-bars/);
- assert.match(ah.run("domainDetailSheet('vitals')"),/ah-vitals-band[\s\S]*ah-v-typical/);
+ ah.click({todayView:'sleep'});
+ assert.match(ah.node('#main').innerHTML,/ah-sleep-ring[\s\S]*ah-sleep-bars/);
+ ah.click({todayView:'vitals'});
+ assert.match(ah.node('#main').innerHTML,/ah-vitals-band[\s\S]*ah-v-typical/);
+ ah.click({todayView:'overview'});
  assert.match(h,/ah-disclaimer/);
  ah.click({dismissAlert:'bp:2026-12-15'});
  assert.doesNotMatch(ah.node('#main').innerHTML,/HIGH BLOOD PRESSURE NOTICE/);
@@ -1767,13 +1784,21 @@ assert.match(bp.node('#main').innerHTML,/grocery-card/);
  }
  v48.click({todayOptions:''});
  assert.match(v48.node('#sheet-content').innerHTML,/Today options/);
- // Top pill rail opens domain sheets with embedded Apple Health visuals.
- for(const dom of ['sleep','heart','vitals']){
-  v48.click({domainSheet:dom});
-  assert.equal(v48.node('#sheet').open,true,dom);
-  assert.match(v48.node('#sheet-content').innerHTML,/class="card ah-card ah-/,dom);
- }
  v48.click({closeDialog:'sheet'});
+ // The pills switch Today's page in place: one selected pill, one page title, no sheet.
+ for(const view of ['fitness','readiness','sleep','heart','vitals']){
+  v48.click({todayView:view});
+  const shown=v48.node('#main').innerHTML;
+  assert.equal(v48.node('#sheet').open,false,view);
+  assert.match(shown,new RegExp('data-today-view="'+view+'" aria-pressed="true"'));
+  assert.equal((shown.match(/aria-pressed="true"/g)||[]).length,1,view);
+  assert.equal((shown.match(/<h1/g)||[]).length,1,view);
+  assert.match(shown,new RegExp('class="hp hp-'+view));
+ }
+ v48.click({todayView:'nonsense'});
+ assert.equal(v48.run('todayView'),'vitals');
+ v48.click({todayView:'overview'});
+ assert.match(v48.node('#main').innerHTML,/class="task-list"/);
  assert.equal(v48.node('#sheet').open,false);
  // Quick-action deep links (#checkin, #quick-add, #cook).
  const qaCheckin=setup('#checkin');

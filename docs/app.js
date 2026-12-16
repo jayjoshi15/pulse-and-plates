@@ -1739,7 +1739,7 @@ function gym(){
  }).join('');
  return head('Gym','',moreButton('data-gym-options','Gym options',Boolean(expressLog[dateId]||reschedule[dateId]==='travel')))+
  '<div class="ui-day-strip workout-week" role="group" aria-label="Weekly workouts">'+weekPills+'</div>'+
- (dateId===today?readinessPill():'')+stopBanner+missedCard(dateId)+
+ (dateId===today?readinessLine():'')+stopBanner+missedCard(dateId)+
  '<section class="ui-hero'+(keys.length?' is-lift':' is-walk')+'" data-swipe-day="gym" aria-labelledby="workout-title"><div class="ui-hero-top"><div><span class="kicker" data-program-week>'+dayDate.format(date)+' · '+phase+'</span><h2 id="workout-title">'+workout.name+'</h2>'+
  '<p class="ui-hero-meta">'+(plan.express?'About 25 min':workout.duration)+(keys.length?' · '+keys.length+' exercises · <span data-set-count>'+setsLogged(setCount(dateId))+'</span> of '+planned:'')+(gate&&gate.level==='ok'?'<span data-bp-check> · BP '+gate.reading+'</span>':'')+'</p></div></div>'+
  '<div class="ui-hero-actions">'+(keys.length
@@ -1876,7 +1876,8 @@ function focusView(){
  const reps=previous?.reps??repRange(key)?.[0]??8, load=loadValue(advice?.kg??previous?.kg);
  const pin=liftNotes[key];
  const totalDone=setCount(date), totalPlanned=session.sets.reduce((s,n)=>s+n,0);
- const pct=Math.min(100,Math.round((i+(logged.length/Math.max(1,target)))/session.keys.length*100));
+ // One mark per planned set, grouped by exercise.
+ const marks=session.keys.map((k,at)=>{const done=loggedSets(date,k).length;return '<span class="gs-group'+(at===i?' on':'')+'">'+Array.from({length:session.sets[at]},(_,n)=>'<i'+(n<done?' class="done"':at===i&&n===done?' class="now"':'')+'></i>').join('')+'</span>'}).join('');
  const elapsedSec=Math.max(0,Math.floor((Date.now()-session.started)/1000));
  const nextLabel=logged.length+1<target?'Recovery · '+lift.rest:i<session.keys.length-1?lifts[session.keys[i+1]].name:'Session summary';
  const eqLabel=equipmentNames[equipmentOf(key)]||'Strength';
@@ -1885,9 +1886,11 @@ function focusView(){
   '<button type="button" class="icon-button gs-close" data-focus-close aria-label="Close Focus Mode">'+svg('close')+'</button>'+
   '<div class="gs-hud-mid"><strong>'+totalDone+'</strong><span>SETS</span><i>·</i><strong>'+totalPlanned+'</strong><span>GOAL</span></div>'+
   '<div class="gs-hud-right">'+appleMiniActivitySvg(rData)+'<button type="button" class="icon-button gs-queue-btn" data-focus-queue aria-label="Workout queue and options">'+svg('menu')+'</button></div></header>'+
- '<div class="focus-body gs-body">'+(session.saved?'':'<p class="watch-nudge" data-watch-nudge>'+svg('watch')+'<span>Start <strong>Traditional Strength Training</strong> on your Apple Watch for live HR &amp; rings.</span></p>')+
+ '<div class="focus-body gs-body">'+
  '<div class="focus-stage gs-hero figure-viewer" data-figure="'+key+'"><img class="focus-figure" src="assets/figures/'+key+'.webp" width="960" height="480" alt="'+lift.name+': start and end positions, worked muscles in colour" decoding="async"><canvas class="focus-figure" hidden aria-label="Live 3D exercise animation"></canvas><span class="figure-phase" data-figure-phase hidden></span><button type="button" class="focus-play-chip gs-play-btn" data-figure-play aria-pressed="false" aria-label="Play 3D rep animation">'+svg('play')+'</button></div>'+
- '<div class="gs-scrubber" aria-label="Workout progress"><div class="gs-track"><i style="width:'+Math.max(6,pct)+'%"><b></b></i></div></div>'+
+ '<div class="gs-scrubber" role="img" aria-label="'+totalDone+' of '+totalPlanned+' sets done">'+marks+'</div>'+
+ // The Watch reminder is for a first workout only; after that it is one more thing above the figure.
+ (session.saved||Object.keys(workoutSets).length?'':'<p class="watch-nudge" data-watch-nudge>'+svg('watch')+'<span>Start <strong>Traditional Strength Training</strong> on your Apple Watch for live HR &amp; rings.</span></p>')+
  '<div class="gs-title-row"><div><p class="gs-kicker">Exercise '+(i+1)+' of '+session.keys.length+' · Set '+Math.min(target,logged.length+1)+' of '+target+(mate!==null?' · Superset '+(mate>i?'A1':'A2')+' · then '+lifts[session.keys[mate]].name:'')+'</p>'+
  '<h2 class="focus-title" id="focus-title">'+lift.name+'</h2><p class="gs-eq">'+eqLabel+' · '+liftTarget(key,date,target)+'</p></div>'+
  '<button type="button" class="icon-button gs-inline-q" data-lift-history="'+key+'" data-workout-date="'+date+'" aria-label="History and setup notes">'+svg('history')+'</button></div>'+
@@ -2560,16 +2563,20 @@ function readiness(date=today){
  const health=healthLog[date]||{}, entry=checkins[date]||{};
  const sleep=entry.sleep, rhr=health.restingHR, hrv=health.hrv, systolic=entry.systolic, diastolic=entry.diastolic;
  if(![sleep,rhr,hrv,systolic].some(Number.isFinite))return null;
- const reasons=[];
+ const reasons=[], factors=[];
+ // Each factor records how far it moved the score, so the Readiness page can explain it.
+ const factor=(key,icon,label,value,before)=>factors.push({key,icon,label,value,effect:Math.sign(score-before)});
  let flags=0, score=7, level;
  if(Number.isFinite(sleep)){
+  const before=score;
   reasons.push('Sleep '+hoursText(sleep));
   if(sleep>=7.5)score+=2;else if(sleep>=7)score+=1;else if(sleep<5){score-=4;flags+=2}else if(sleep<6){score-=3;flags++}else if(sleep<6.5)score-=1;
+  factor('sleep','moon','Sleep',hoursText(sleep),before);
  }
  const rhrBase=healthBaseline('restingHR',date), hrvBase=healthBaseline('hrv',date);
- if(Number.isFinite(rhr)){const up=rhrBase===null?0:Math.round(rhr-rhrBase);reasons.push('Resting HR '+rhr+(up>=3?' (+'+up+')':''));if(up>=7){flags++;score-=2}else if(up<=-2)score+=1}
- if(Number.isFinite(hrv)){const share=hrvBase===null?1:hrv/hrvBase;reasons.push('HRV '+hrv+' ms'+(share<=.9?' (−'+Math.round((1-share)*100)+'%)':''));if(share<=.8){flags++;score-=2}else if(share>=1.08)score+=1}
- if(Number.isFinite(systolic)){reasons.push('BP '+systolic+'/'+diastolic);if(systolic>=140||diastolic>=90){flags++;score-=3}else if(systolic<120&&diastolic<80)score+=1}
+ if(Number.isFinite(rhr)){const before=score, up=rhrBase===null?0:Math.round(rhr-rhrBase);reasons.push('Resting HR '+rhr+(up>=3?' (+'+up+')':''));if(up>=7){flags++;score-=2}else if(up<=-2)score+=1;factor('rhr','heart','Resting heart rate',rhr+' BPM',before)}
+ if(Number.isFinite(hrv)){const before=score, share=hrvBase===null?1:hrv/hrvBase;reasons.push('HRV '+hrv+' ms'+(share<=.9?' (−'+Math.round((1-share)*100)+'%)':''));if(share<=.8){flags++;score-=2}else if(share>=1.08)score+=1;factor('hrv','progress','Heart rate variability',hrv+' ms',before)}
+ if(Number.isFinite(systolic)){const before=score;reasons.push('BP '+systolic+'/'+diastolic);if(systolic>=140||diastolic>=90){flags++;score-=3}else if(systolic<120&&diastolic<80)score+=1;factor('bp','heart','Blood pressure',systolic+'/'+diastolic+' mm Hg',before)}
  const overLift=Number.isFinite(systolic)&&(systolic>160||diastolic>100);
  if(overLift)score=Math.min(score,1);
  score=Math.max(0,Math.min(10,Math.round(score)));
@@ -2581,12 +2588,14 @@ function readiness(date=today){
   :level==='recover'?'Go lighter: a walk or one set less per lift, 3–4 reps in reserve and an early night.'
   :level==='push'?'Well recovered. Do your planned sets and add reps where they come easily.'
   :'Train as planned and stop each set with 2–3 reps in reserve.';
- return {level,score,label:title,text,reasons};
+ return {level,score,label:title,text,reasons,factors};
 }
-function readinessPill(date=today){
+// One line on Gym; the score, gauge and reasons live on Today's Readiness page.
+function readinessLine(date=today){
  const state=readiness(date);
  if(!state)return '';
- return '<p class="readiness readiness-'+state.level+'" data-readiness="'+state.level+'"><span class="readiness-score" aria-label="Readiness score '+state.score+' out of 10"><strong>'+state.score+'</strong><small>/10</small></span><span class="readiness-body"><span class="readiness-label"><i aria-hidden="true"></i>'+state.label+'</span><span class="readiness-text">'+state.text+'<small>'+state.reasons.join(' · ')+'</small></span></span></p>';
+ return '<button type="button" class="readiness readiness-'+state.level+'" data-readiness="'+state.level+'" data-today-view="readiness"><span class="readiness-score"><strong>'+state.score+'</strong><span class="visually-hidden"> out of 10 readiness</span></span>'+
+  '<span class="readiness-text"><strong>'+state.label+'</strong><small>'+state.text+'</small></span>'+chevRight+'</button>';
 }
 async function pasteHealth(){
  try{
@@ -2622,7 +2631,7 @@ function sleepScoreData(){
 function appleSleepRingSvg(score,mini=false){
  const sz=mini?32:88, sw=mini?4.2:9.5, r=mini?12:34, c=mini?16:44;
  const num=score===null?'—':String(score);
- return '<svg class="ah-sleep-ring'+(mini?' mini':'')+'" width="'+sz+'" height="'+sz+'" viewBox="0 0 '+(c*2)+' '+(c*2)+'" aria-hidden="true">'+
+ return '<svg class="ah-sleep-ring'+(mini?' mini':'')+(score===null?' is-empty':'')+'" width="'+sz+'" height="'+sz+'" viewBox="0 0 '+(c*2)+' '+(c*2)+'" aria-hidden="true">'+
   '<circle cx="'+c+'" cy="'+c+'" r="'+r+'" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="'+sw+'"/>'+
   '<circle cx="'+c+'" cy="'+c+'" r="'+r+'" fill="none" stroke="#ff6f4e" stroke-width="'+sw+'" stroke-linecap="round" pathLength="100" stroke-dasharray="22 78" transform="rotate(-82 '+c+' '+c+')"/>'+
   '<circle cx="'+c+'" cy="'+c+'" r="'+r+'" fill="none" stroke="#5368f5" stroke-width="'+sw+'" stroke-linecap="round" pathLength="100" stroke-dasharray="38 62" transform="rotate(8 '+c+' '+c+')"/>'+
@@ -2646,9 +2655,9 @@ function appleVitalsIconSvg(){
 }
 let ahSvgSeq=0;
 function appleHeartGraphic(size=78){
- const gid='ah-heart-g-'+(++ahSvgSeq);
+ const gid='ah-heart-g-'+(++ahSvgSeq), stops=size>=200?['#f0395c','#d5123f','#ad0033']:['#ff7a90','#ff375f','#d70040']; // The large heart carries white text, so it is darker.
  return '<svg class="ah-heart-art" width="'+size+'" height="'+size+'" viewBox="0 0 80 80" aria-hidden="true">'+
-  '<defs><radialGradient id="'+gid+'" cx="42%" cy="32%" r="68%"><stop offset="0%" stop-color="#ff7a90"/><stop offset="48%" stop-color="#ff375f"/><stop offset="100%" stop-color="#d70040"/></radialGradient></defs>'+
+  '<defs><radialGradient id="'+gid+'" cx="42%" cy="32%" r="68%"><stop offset="0%" stop-color="'+stops[0]+'"/><stop offset="48%" stop-color="'+stops[1]+'"/><stop offset="100%" stop-color="'+stops[2]+'"/></radialGradient></defs>'+
   '<path fill="url(#'+gid+')" d="M40 69C38.5 69 11 52.4 11 29.8 11 19 19.3 11 29 11c5.7 0 9.4 3.1 11 5.8C41.6 14.1 45.3 11 51 11c9.7 0 18 8 18 18.8C69 52.4 41.5 69 40 69Z"/></svg>';
 }
 function vitalsData(bp,heart,trend,sleepInfo,steps){
@@ -2661,7 +2670,7 @@ function vitalsData(bp,heart,trend,sleepInfo,steps){
   {key:'hr',label:useBp?'Blood Pressure':'Resting HR',icon:'heart',val:useBp?sys+'/'+dia:hrVal!==null?String(hrVal):'—',unit:useBp?'mmHg':hrVal!==null?'BPM':'Heart',
    status:useBp?(bpHigh?'high':'low'):hrVal!==null?(hrVal>95?'high':hrVal<45?'low':'typical'):sys!==null?'typical':'empty',
    y:useBp?(bpHigh?14:86):hrVal!==null?(hrVal>95?14:hrVal<45?86:48):sys!==null?50:50,
-   detail:useBp?sys+'/'+dia+' mmHg · '+(bpHigh?'Elevated (guardrail < 160/100)':'Low'):hrVal!==null?hrVal+' BPM · Typical 50–85':'Not logged yet',
+   detail:useBp?sys+'/'+dia+' mmHg · '+(bpHigh?bpCategory(sys,dia)[1]:'Low'):hrVal!==null?hrVal+' BPM · Typical 50–85':'Not logged yet',
    action:'data-focus-checkin="systolic"'},
   {key:'weight',label:'Weight',icon:'scale',val:wVal!==null?numberText(unitOf(wVal),1):'—',unit:loadUnit,
    status:wVal!==null?(Number.isFinite(trend?.change)&&Math.abs(trend.change)>1.2?'high':'typical'):'empty',
@@ -2692,16 +2701,117 @@ function vitalsData(bp,heart,trend,sleepInfo,steps){
   :outliers.map(o=>o.label).join(' and ')+' sat outside your usual range today.';
  return {items,loggedCount:logged.length,outliers,label,insight};
 }
+// Today's pages. The pills at the top switch between them in place; the choice lasts until the app is reopened.
+const todayViews=['overview','fitness','readiness','sleep','heart','vitals'];
+let todayView='overview';
+function showTodayView(view){
+ if(!todayViews.includes(view))return;
+ const from=todayViews.indexOf(todayView), to=todayViews.indexOf(view);
+ todayView=view;
+ closeSheet(true);
+ if(route()!=='today'){tabScroll.delete('today');location.hash='today';return}
+ render(false,'[data-today-view="'+view+'"]');
+ window.scrollTo?.(0,0);
+ if(from!==to&&!reduceMotion())main.setAttribute?.('data-transition',to>from?'slide-next':'slide-prev');
+}
 function applePillRail(sleepInfo,vitalsInfo,data,steps,bp,heart){
  const fitVal=steps?steps.value.toLocaleString()+' Steps':data[2].value+'g Protein';
  const heartVal=bp?bp.entry.systolic+'/'+bp.entry.diastolic:heart?heart.value+' BPM':'Log BP';
- return '<div class="ah-pill-rail" role="region" aria-label="Quick health summary">'+
-  '<button type="button" class="ah-pill ah-pill-home" data-open-menu aria-label="Profile, supplements, Ask Claude and settings"><span class="ah-home-heart" aria-hidden="true">'+appleHeartGraphic(18)+'<i></i><i></i></span></button>'+
-  '<button type="button" class="ah-pill" data-jump-card="ah-fitness">'+appleMiniActivitySvg(data)+'<span><small>Fitness</small><strong>'+fitVal+'</strong></span></button>'+
-  '<button type="button" class="ah-pill" data-domain-sheet="sleep">'+appleSleepRingSvg(sleepInfo.score,true)+'<span><small>Sleep</small><strong>'+sleepInfo.grade+'</strong></span></button>'+
-  '<button type="button" class="ah-pill" data-domain-sheet="heart"><span class="ah-pill-icon" aria-hidden="true">'+appleHeartGraphic(24)+'</span><span><small>Heart</small><strong>'+heartVal+'</strong></span></button>'+
-  '<button type="button" class="ah-pill" data-domain-sheet="vitals">'+appleVitalsIconSvg()+'<span><small>Vitals</small><strong>'+vitalsInfo.label+'</strong></span></button>'+
+ const ready=readiness(today);
+ const pill=(view,icon,label,value)=>'<button type="button" class="ah-pill" data-today-view="'+view+'" aria-pressed="'+(todayView===view)+'">'+icon+'<span><small>'+label+'</small><strong>'+value+'</strong></span></button>';
+ return '<div class="ah-pill-rail" role="group" aria-label="Today pages">'+
+  '<button type="button" class="ah-pill ah-pill-home" data-today-view="overview" aria-pressed="'+(todayView==='overview')+'" aria-label="Overview"><span class="ah-home-heart" aria-hidden="true">'+appleHeartGraphic(18)+'<i></i><i></i></span></button>'+
+  pill('fitness',appleMiniActivitySvg(data),'Fitness',fitVal)+
+  pill('readiness',readinessGauge(ready,true),'Readiness',ready?ready.label:'Log')+
+  pill('sleep',appleSleepRingSvg(sleepInfo.score,true),'Sleep',sleepInfo.grade)+
+  pill('heart','<span class="ah-pill-icon" aria-hidden="true">'+appleHeartGraphic(24)+'</span>','Heart',heartVal)+
+  pill('vitals',appleVitalsIconSvg(),'Vitals',vitalsInfo.label)+
   '</div>';
+}
+// A half-circle gauge from 0 to 10 with a marker at the score.
+function readinessGauge(state,mini=false){
+ const score=state?state.score:0, angle=Math.PI*(1-score/10), x=100+80*Math.cos(angle), y=96-80*Math.sin(angle);
+ const arc='M20 96A80 80 0 0 1 180 96';
+ return '<svg class="gauge gauge-'+(state?state.level:'none')+(mini?' mini':'')+'" viewBox="'+(mini?'6 2 188 108':'4 0 192 112')+'" aria-hidden="true">'+
+  '<path class="gauge-track" d="'+arc+'"/>'+(state&&score>0?'<path class="gauge-fill" d="'+arc+'" pathLength="10" stroke-dasharray="'+score+' 10"/>':'')+
+  (state&&!mini?'<circle class="gauge-dot" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="8"/>':'')+
+  '<text x="100" y="98" text-anchor="middle">'+(state?score:'—')+'</text></svg>';
+}
+// Shared layout for a Today page: one large graphic, what it means, one sentence, then the numbers.
+function heroPage(kind,{art,title,lead,stats=[],body='',actions=''}){
+ return '<section class="hp hp-'+kind+' ah-'+kind+'" aria-labelledby="hp-title"><div class="hp-art">'+art+'</div>'+
+  '<h1 class="hp-title" id="hp-title">'+title+'</h1><p class="hp-lead">'+lead+'</p>'+
+  (stats.length?'<dl class="hp-stats">'+stats.map(([label,value,note,tone])=>'<div'+(tone?' class="tone-'+tone+'"':'')+'><dt>'+label+'</dt><dd>'+value+(note?'<small>'+note+'</small>':'')+'</dd></div>').join('')+'</dl>':'')+
+  body+(actions?'<div class="actions hp-actions">'+actions+'</div>':'')+'</section>';
+}
+const logButton=(field,label)=>'<button type="button" class="button primary" data-sheet-checkin="'+field+'">'+label+'</button>';
+function fitnessPage(data,steps){
+ const [food,move,protein]=data, left=Math.max(0,Math.round(protein.goal-protein.value)), moved=move.goal>0&&move.value>=move.goal;
+ const title=food.value===0&&move.value===0?'Let’s Get Started':moved&&left===0?'All Done for Today':moved?(move.label==='Workout'?'Workout Done':'You’ve Moved Enough Today'):left===0?'Protein Goal Reached':'Your Rings Are Moving';
+ const lead=left===0?'You’ve reached your protein goal'+(moved?' and finished today’s activity.':'. '+(move.label==='Workout'?'Today’s workout is next.':'A walk will close your Move ring.'))
+  :food.value===0?'Tick off a meal or log a set to start today’s rings.':left+' g of protein left today. Your next planned meal will help close the gap.';
+ const average=rangeKeys(14,today).map(key=>healthLog[key]?.steps).filter(Number.isFinite), workout=workoutForDate(dateFrom(today));
+ return heroPage('fitness',{art:rings(data),title,lead,
+  stats:[['Calories',food.text,'','calories-ring'],[move.label,move.text,'','workout-ring'],['Protein',protein.text,'','protein-ring'],
+   steps?['Steps',steps.value.toLocaleString(),average.length?'Average '+Math.round(mean(average)).toLocaleString():'']:['Active this week',weekMinutes(mondayOf(dateFrom(today)))+' min','Goal 150 min']],
+  body:'<div class="ui-list"><a class="ui-row" href="#gym"><span class="ui-row-ic tone-activity" aria-hidden="true">'+svg('gym')+'</span><span class="ui-row-body"><span class="ui-row-title">'+workout.name+'</span><span class="ui-row-sub">'+workout.duration+'</span></span>'+chevRight+'</a>'+
+   '<a class="ui-row" href="#plan"><span class="ui-row-ic tone-nutrition" aria-hidden="true">'+svg('plan')+'</span><span class="ui-row-body"><span class="ui-row-title">Today’s meals</span><span class="ui-row-sub">'+food.text+'</span></span>'+chevRight+'</a></div>'});
+}
+function readinessPage(){
+ const state=readiness(today);
+ if(!state)return heroPage('readiness',{art:readinessGauge(null),title:'No Readiness Score Yet',lead:'Log last night’s sleep or a resting blood pressure reading, or sync your Apple Watch, to see today’s score.',actions:logButton('sleep','Log today’s check-in')});
+ const word={'1':'Raised your score','0':'Didn’t change your score','-1':'Lowered your score'}, tone={'1':'good','0':'','-1':'bad'};
+ return heroPage('readiness',{art:readinessGauge(state)+'<span class="visually-hidden">Readiness score '+state.score+' out of 10</span>',title:state.label,lead:state.text,
+  body:'<h2 class="hp-sub">What shaped your score</h2><div class="ui-list">'+state.factors.map(f=>'<div class="ui-row"><span class="ui-row-ic" aria-hidden="true">'+svg(f.icon)+'</span><span class="ui-row-body"><span class="ui-row-title">'+f.label+'</span><span class="ui-row-sub'+(tone[f.effect]?' status-'+tone[f.effect]:'')+'">'+word[f.effect]+'</span></span><span class="ui-row-val">'+f.value+'</span></div>').join('')+'</div>'+
+   '<p class="fine">Compared with your own last 14 days where there are at least three readings. The score only guides effort; the blood pressure limits always come first.</p>',
+  actions:logButton('sleep','Update check-in')});
+}
+function sleepPage(info,relative){
+ const {last,hrs,score,series,avg}=info, nights=series.map(([,v])=>v).filter(Number.isFinite);
+ if(!last)return heroPage('sleep',{art:appleSleepRingSvg(null),title:'No Sleep Logged Yet',lead:'Log last night’s sleep in your daily check-in to see your Sleep Score.',actions:logButton('sleep','Log today’s sleep')});
+ const before=checkins[dateKey(offset(dateFrom(last.date),-1))]?.sleep, change=Number.isFinite(before)?Math.round((hrs-before)*60):null;
+ const amount=Math.abs(change)>=60?hoursText(Math.round(Math.abs(change)/6)/10):Math.abs(change)+' min';
+ const title=hrs<6?'A Short Night':hrs<7?'A Little Short on Sleep':score>=80?'A Good Night’s Sleep':'Enough Sleep, Uneven Week';
+ // The scale runs from 4 to 10 hours so one night looks different from the next. The band marks 7 to 9 hours.
+ const bars=series.map(([key,value])=>{
+  const known=Number.isFinite(value), height=known?Math.max(6,Math.min(100,(value-4)/6*100)):0;
+  const label=dayDate.format(dateFrom(key))+' · '+(known?hoursText(value):'Not logged');
+  return '<button type="button" class="ah-sleep-col" data-sleep-bar="'+escapeHtml(label)+'" aria-label="'+escapeHtml(label)+'"><i'+(known?' style="height:'+height.toFixed(0)+'%"':' class="empty"')+'></i></button>';
+ }).join('');
+ return heroPage('sleep',{art:appleSleepRingSvg(score)+'<span class="visually-hidden">Sleep Score '+score+' out of 100</span>',title,
+  lead:'You slept '+hoursText(hrs)+(last.date===today?' last night':' · logged '+relative(last.date))+(change===null?'.':change===0?', the same as the night before.':', '+amount+(change>0?' more':' less')+' than the night before.'),
+  stats:[['Duration',hoursText(hrs),'Aim for 7–9 h'],['7-day average',avg!==null?hoursText(avg):'—',nights.filter(v=>v>=7).length+' of '+nights.length+(nights.length===1?' night':' nights')+' at 7 h or more']],
+  body:'<h2 class="hp-sub">Last 7 nights</h2><p class="ah-scrub-tip fine" data-sleep-tip hidden></p><div class="hp-sleep-chart"><span class="hp-band" aria-hidden="true"><small>9 h</small><small>7 h</small></span><div class="ah-sleep-bars">'+bars+'</div></div>'+
+   '<div class="hp-days" aria-hidden="true">'+series.map(([key])=>'<span>'+days[dayOf(dateFrom(key))].slice(0,1)+'</span>').join('')+'</div>',
+  actions:logButton('sleep','Log today’s sleep')});
+}
+function heartPage(bp,category,heart,relative){
+ const readingsBp=rangeKeys(28,today).map(key=>checkins[key]).filter(entry=>Number.isFinite(entry?.systolic));
+ const pulses=rangeKeys(28,today).map(key=>healthLog[key]?.restingHR).filter(Number.isFinite), hrv=latestHealth('hrv');
+ const value=bp?bp.entry.systolic+'/'+bp.entry.diastolic:heart?String(heart.value):'—', unit=bp?'mm Hg':heart?'BPM':'';
+ const art='<div class="hp-pulse">'+appleHeartGraphic(220)+'<span><strong>'+value+'</strong><small>'+unit+'</small></span></div>';
+ const actions=logButton('systolic','Log blood pressure');
+ if(!bp&&!heart)return heroPage('heart',{art,title:'No Heart Data Yet',lead:'Log a resting blood pressure reading, or sync resting heart rate from your Apple Watch.',actions});
+ let title='Resting Heart Rate', lead=heart?'Your latest resting heart rate, '+relative(heart.date)+', was '+heart.value+' BPM.':'';
+ if(bp){
+  const {systolic,diastolic}=bp.entry, gate=trainingGate(bp.date), fit=fitTrend(readings('systolic',28));
+  title=systolic>180||diastolic>120?'Severe Blood Pressure Reading':systolic>=140||diastolic>=90?'Blood Pressure Is High':!fit?'Blood Pressure Logged':fit.flat?'Blood Pressure Is Steady':fit.slopePerWeek>0?'Blood Pressure Is Edging Up':'Blood Pressure Is Edging Down';
+  lead=gate&&gate.level!=='ok'?gate.text:'Your latest reading, '+relative(bp.date)+', was '+category[1].toLowerCase()+'. Lifting stops above 160/100.';
+ }
+ const span=(key,list)=>{const all=list.map(entry=>entry[key]);return Math.min(...all)+'–'+Math.max(...all)};
+ return heroPage('heart',{art,title,lead,
+  stats:[['Resting heart rate',heart?heart.value+' BPM':'—',pulses.length?'28-day average '+Math.round(mean(pulses)):'Sync from Apple Watch'],
+   ['Variability',hrv?hrv.value+' ms':'—',hrv?capital(relative(hrv.date)):'Sync from Apple Watch'],
+   ...(readingsBp.length>1?[['Top number, 28 days',span('systolic',readingsBp),'Normal is under 120'],['Bottom number, 28 days',span('diastolic',readingsBp),'Normal is under 80']]:[])],
+  body:bp?bpChart(28):'',actions});
+}
+function vitalsPage(info){
+ const out=info.outliers.length;
+ const dots=info.items.map(it=>'<button type="button" class="ah-v-dot-col" data-vital-dot="'+escapeHtml(it.label+': '+it.detail)+'" aria-label="'+escapeHtml(it.label+': '+it.detail)+'"><span class="ah-v-dot is-'+it.status+'" style="top:'+it.y+'%"></span></button>').join('');
+ const art='<p class="ah-scrub-tip fine" data-vital-tip hidden></p><div class="ah-vitals-band"><div class="ah-v-rail"></div><div class="ah-v-typical"></div><div class="ah-v-rail"></div><div class="ah-v-dots">'+dots+'</div></div><div class="hp-v-icons" aria-hidden="true">'+info.items.map(it=>svg(it.icon)).join('')+'</div>';
+ return heroPage('vitals',{art,title:!info.loggedCount?'Ready to Track':out?out+(out===1?' Vital Is':' Vitals Are')+' Outside the Usual Range':'Your Vitals Look Typical',lead:info.insight,
+  body:'<div class="ui-list">'+info.items.map(it=>'<button type="button" class="ui-row" '+it.action+'><span class="ui-row-ic" aria-hidden="true">'+svg(it.icon)+'</span><span class="ui-row-body"><span class="ui-row-title">'+it.label+'</span><span class="ui-row-sub">'+it.detail+'</span></span>'+chevRight+'</button>').join('')+'</div>',
+  actions:logButton('weight','Open daily check-in')});
 }
 function appleAlertBanner(bp,heart,sleepInfo,relative){
  let alert=null;
@@ -2742,9 +2852,9 @@ function appleEditorialHero(part,sub,streakDays,trend,data,steps,bp){
  }
  return '<header class="today-head ah-editorial"><div><p class="eyebrow">'+dayDate.format(dateFrom(today))+'</p><h1>'+title+'</h1>'+
   (lead?'<p class="ah-lead">'+lead+'</p>':'')+'<p class="today-sub">'+sub+'</p></div>'+
-  '<div class="title-actions">'+moreButton('data-today-options','Today options')+'</div></header>';
+  '<div class="title-actions">'+moreButton('data-today-options','Today options')+avatar()+'</div></header>';
 }
-function appleSleepCard(sleepInfo,relative,inSheet=false){
+function appleSleepCard(sleepInfo,relative){
  const {last,hrs,score,grade,series,avg}=sleepInfo;
  const firstLbl=shortDate.format(dateFrom(series[0][0])), lastLbl=shortDate.format(dateFrom(series[series.length-1][0]));
  const bars=series.map(([k,v])=>{
@@ -2756,8 +2866,8 @@ function appleSleepCard(sleepInfo,relative,inSheet=false){
  const takeaway=!last?'Log last night’s sleep in your daily check-in to unlock your Sleep Score.'
   :score>=80?'Your Sleep Score '+relative(last.date)+' was '+score+' from '+hoursText(hrs)+' of solid recovery.'
   :'Your Sleep Score '+relative(last.date)+' was '+score+(hrs<7?' due to getting under 7 hours of sleep.':' from '+hoursText(hrs)+' of rest.');
- return '<section class="card ah-card ah-sleep'+(inSheet?' in-sheet':'')+'"'+(inSheet?'':' id="ah-sleep" aria-labelledby="ah-sleep-title"')+'>'+
-  '<div class="ah-top"><div class="ah-top-left">'+(inSheet?'<span class="ah-cat-static">Sleep</span>':'<button type="button" class="ah-cat-link" data-domain-sheet="sleep" id="ah-sleep-title">Sleep <span aria-hidden="true">›</span></button>')+
+ return '<section class="card ah-card ah-sleep" id="ah-sleep" aria-labelledby="ah-sleep-title">'+
+  '<div class="ah-top"><div class="ah-top-left">'+'<button type="button" class="ah-cat-link" data-today-view="sleep" id="ah-sleep-title">Sleep '+chevRight+'</button>'+
   '<strong class="ah-hero-val">'+(score!==null?grade+' Score':'No Score')+'</strong>'+
   '<span class="ah-meta-label">Duration</span><strong class="ah-sub-val">'+(hrs!==null?hoursText(hrs):'—')+'</strong></div>'+
   appleSleepRingSvg(score,false)+'</div>'+
@@ -2765,18 +2875,18 @@ function appleSleepCard(sleepInfo,relative,inSheet=false){
   '<div class="ah-sleep-axis"><span>'+firstLbl+'</span><span>'+(avg!==null?'7-day avg '+hoursText(avg):'7-night window')+'</span><span>'+lastLbl+'</span></div></div>'+
   '<p class="ah-foot">'+takeaway+'</p></section>';
 }
-function appleVitalsCard(vitalsInfo,inSheet=false){
+function appleVitalsCard(vitalsInfo){
  const dots=vitalsInfo.items.map(it=>'<button type="button" class="ah-v-dot-col" data-vital-dot="'+escapeHtml(it.label+': '+it.detail)+'" aria-label="'+escapeHtml(it.label+': '+it.detail)+'"><span class="ah-v-dot is-'+it.status+'" style="top:'+it.y+'%"></span></button>').join('');
  const cols=vitalsInfo.items.map(it=>'<button type="button" class="ah-v-col" '+it.action+'>'+
   '<span class="ah-v-ic" aria-hidden="true">'+svg(it.icon)+'</span><strong>'+it.val+'</strong><small>'+it.unit+'</small></button>').join('');
- return '<section class="card ah-card ah-vitals'+(inSheet?' in-sheet':'')+'"'+(inSheet?'':' id="ah-vitals" aria-labelledby="ah-vitals-title"')+'>'+
-  '<div class="ah-top ah-top-compact"><div class="ah-top-left">'+(inSheet?'<span class="ah-cat-static">Vitals</span>':'<button type="button" class="ah-cat-link" data-domain-sheet="vitals" id="ah-vitals-title">Vitals <span aria-hidden="true">›</span></button>')+
+ return '<section class="card ah-card ah-vitals" id="ah-vitals" aria-labelledby="ah-vitals-title">'+
+  '<div class="ah-top ah-top-compact"><div class="ah-top-left">'+'<button type="button" class="ah-cat-link" data-today-view="vitals" id="ah-vitals-title">Vitals '+chevRight+'</button>'+
   '<strong class="ah-hero-val">'+vitalsInfo.label+'</strong></div></div>'+
   '<div class="ah-mid ah-vitals-mid"><p class="ah-scrub-tip fine" data-vital-tip hidden></p><div class="ah-vitals-band"><div class="ah-v-rail"></div><div class="ah-v-typical"></div><div class="ah-v-rail"></div><div class="ah-v-dots">'+dots+'</div></div>'+
   '<div class="ah-v-grid">'+cols+'</div></div>'+
   '<p class="ah-foot">'+vitalsInfo.insight+'</p></section>';
 }
-function appleHeartCard(bp,category,heart,relative,inSheet=false){
+function appleHeartCard(bp,category,heart,relative){
  const bps=rangeKeys(28,today).map(k=>checkins[k]).filter(e=>Number.isFinite(e?.systolic));
  const sysVals=bps.map(e=>e.systolic), diaVals=bps.map(e=>e.diastolic);
  const rangeTxt=sysVals.length>=2?Math.min(...sysVals)+'–'+Math.max(...sysVals)+' / '+Math.min(...diaVals)+'–'+Math.max(...diaVals):'Log 2+ readings';
@@ -2787,8 +2897,8 @@ function appleHeartCard(bp,category,heart,relative,inSheet=false){
  const foot=!bp&&!heart?'Log a resting blood pressure reading or paste Apple Watch heart rate to track trends.'
   :bp&&category?'Latest resting reading is '+category[1].toLowerCase()+'. Exhale during effort and stay below 160/100 before lifting.'
   :'Resting heart rate is '+heart.value+' BPM ('+when+').';
- return '<section class="card ah-card ah-heart'+(inSheet?' in-sheet':'')+'"'+(inSheet?'':' id="ah-heart" aria-labelledby="ah-heart-title"')+'>'+
-  '<div class="ah-top"><div class="ah-top-left">'+(inSheet?'<span class="ah-cat-static">Heart</span>':'<button type="button" class="ah-cat-link" data-domain-sheet="heart" id="ah-heart-title">Heart <span aria-hidden="true">›</span></button>')+
+ return '<section class="card ah-card ah-heart" id="ah-heart" aria-labelledby="ah-heart-title">'+
+  '<div class="ah-top"><div class="ah-top-left">'+'<button type="button" class="ah-cat-link" data-today-view="heart" id="ah-heart-title">Heart '+chevRight+'</button>'+
   '<div class="ah-heart-read"><strong class="ah-hero-val">'+primary+'</strong><span class="ah-when">'+when+'</span></div>'+
   '<span class="ah-meta-label">28-Day Range</span><strong class="ah-sub-val">'+rangeTxt+'</strong></div>'+
   appleHeartGraphic(74)+'</div>'+
@@ -2802,29 +2912,6 @@ function forYouKind(bp,hour=new Date().getHours()){
  if(hour<11)return 'sleep';
  return 'vitals';
 }
-function domainDetailSheet(kind){
- const date=dateFrom(today), yesterday=dateKey(offset(date,-1));
- const relative=key=>key===today?'today':key===yesterday?'yesterday':shortDate.format(dateFrom(key));
- const trend=weightTrend(), bp=latest('systolic'), heart=latestHealth('restingHR'), steps=latestHealth('steps'), sleepInfo=sleepScoreData();
- const category=bp&&bpCategory(bp.entry.systolic,bp.entry.diastolic);
- if(kind==='sleep'){
-  const rows=sleepInfo.series.slice().reverse().map(([k,v])=>'<li><span>'+dayDate.format(dateFrom(k))+'</span><strong>'+(Number.isFinite(v)?hoursText(v):'—')+'</strong></li>').join('');
-  return '<h2 id="sheet-title">Sleep details</h2>'+appleSleepCard(sleepInfo,relative,true)+
-   '<ul class="app-meta-list">'+rows+'</ul>'+
-   '<div class="actions"><button type="button" class="button primary" data-sheet-checkin="sleep">Log today’s sleep</button></div>';
- }
- if(kind==='heart'){
-  const bps=rangeKeys(28,today).filter(k=>Number.isFinite(checkins[k]?.systolic)).reverse().slice(0,7);
-  const rows=bps.length?bps.map(k=>'<li><span>'+shortDate.format(dateFrom(k))+'</span><strong>'+checkins[k].systolic+'/'+checkins[k].diastolic+' mmHg</strong></li>').join(''):'<li><span>Blood pressure</span><strong>No readings yet</strong></li>';
-  return '<h2 id="sheet-title">Heart &amp; blood pressure</h2>'+appleHeartCard(bp,category,heart,relative,true)+
-   '<ul class="app-meta-list">'+rows+(heart?'<li><span>Latest resting HR</span><strong>'+heart.value+' BPM</strong></li>':'')+'</ul>'+
-   '<div class="actions"><button type="button" class="button primary" data-sheet-checkin="systolic">Log blood pressure</button><a class="button" href="#progress" data-close-sheet-link>Full BP chart</a></div>';
- }
- const v=vitalsData(bp,heart,trend,sleepInfo,steps);
- return '<h2 id="sheet-title">Daily vitals</h2>'+appleVitalsCard(v,true)+
-  '<ul class="app-meta-list">'+v.items.map(it=>'<li><span>'+it.label+'</span><strong>'+it.detail+'</strong></li>').join('')+'</ul>'+
-  '<div class="actions"><button type="button" class="button primary" data-sheet-checkin="weight">Open daily check-in</button><a class="button" href="#progress" data-close-sheet-link>Trends</a></div>';
-}
 function todaySheet(section){
  if(section==='checkin')return '<h2 id="sheet-title">Daily check-in</h2><p class="secondary">'+dayDate.format(dateFrom(today))+' · '+checkinSummary(today)+'</p><div id="checkin">'+checkinForm(today)+'</div>';
  if(section==='extras')return '<h2 id="sheet-title">Extras</h2>'+extrasCard(today);
@@ -2836,10 +2923,7 @@ function todayOptionsSheet(){
   '<button type="button" class="button" data-today-sheet="checkin">Log daily check-in</button>'+
   '<button type="button" class="button" data-today-sheet="extras">Log extra food</button>'+
   '<button type="button" class="button" data-today-sheet="watch">Sync Apple Watch</button>'+
-  '<button type="button" class="button" data-domain-sheet="sleep">Sleep details</button>'+
-  '<button type="button" class="button" data-domain-sheet="heart">Heart &amp; blood pressure</button>'+
-  '<button type="button" class="button" data-domain-sheet="vitals">Daily vitals</button>'+
-  '<button type="button" class="button" data-open-menu>Profile, supplements &amp; settings</button></div>';
+  '</div>';
 }
 function summary(){
  const date=dateFrom(today), hour=new Date().getHours(), part=partOfDay(hour), week12=programWeek(date);
@@ -2867,14 +2951,17 @@ function summary(){
  const wkMeta=weeklyMeta();
  const watchSummary=[steps&&steps.value.toLocaleString()+' steps',heart&&heart.value+' bpm'].filter(Boolean).join(' · ')||'Sync with iPhone Shortcut';
  const due=backupDue();
- return applePillRail(sleepInfo,vitalsInfo,data,steps,bp,heart)+
+ const rail=applePillRail(sleepInfo,vitalsInfo,data,steps,bp,heart);
+ const note='<p class="ah-disclaimer">Suggestions are not medical advice and may not be right for you, especially if you are experiencing symptoms or have a medical condition. Talk to your clinician before making changes.</p>';
+ const page=todayView==='fitness'?fitnessPage(data,steps):todayView==='readiness'?readinessPage():todayView==='sleep'?sleepPage(sleepInfo,relative):todayView==='heart'?heartPage(bp,category,heart,relative):todayView==='vitals'?vitalsPage(vitalsInfo):'';
+ if(page)return rail+alertHtml+page+note;
+ return rail+
   alertHtml+
   appleEditorialHero(part,sub,streakDays,trend,data,steps,bp)+
-  readinessPill()+
   (programStart?(programStart>today?'<section class="card day-off" aria-labelledby="day-off-title"><h2 id="day-off-title">Day off</h2><p class="secondary">Week 1 starts '+longDate.format(dateFrom(programStart))+'. Rest today: no targets to hit. Eat simply, take a walk and get to bed early.</p></section>':''):
    '<div class="start-row"><button type="button" class="button primary start-program" data-restart-program="today">Start week 1 today</button><button type="button" class="button" data-restart-program="tomorrow">Start tomorrow</button><p id="program-status" role="status"></p></div>')+
   '<div class="today-bento"><div class="bento-stack"><section class="card rings-card ah-card ah-fitness" id="ah-fitness" aria-labelledby="rings-title"><h2 id="rings-title" class="visually-hidden">Today’s progress</h2>'+
-  '<div class="ah-top"><div class="ah-top-left"><a class="ah-cat-link" href="#gym">Fitness &amp; Nutrition <span aria-hidden="true">›</span></a>'+
+  '<div class="ah-top"><div class="ah-top-left"><button type="button" class="ah-cat-link" data-today-view="fitness">Fitness &amp; Nutrition '+chevRight+'</button>'+
   '<ul class="ring-legend">'+data.map(ring=>'<li class="ring-'+ring.key+'"><i class="ah-dot" aria-hidden="true"></i><div><span>'+ring.label+'</span><strong>'+ring.text+'</strong></div></li>').join('')+'</ul></div>'+
   rings(data)+'</div>'+
   '<div class="ah-mid ah-split"><div><span>'+(steps?'Steps':'Weekly Active')+'</span><strong>'+(steps?steps.value.toLocaleString():wkMins+' min')+'</strong><small>'+(steps?'Avg: '+stepAvg:'Goal: 150 min')+'</small></div>'+
@@ -2898,7 +2985,7 @@ function summary(){
   '<button type="button" class="ui-row" data-today-sheet="watch"><span class="ui-row-ic tone-blue" aria-hidden="true">'+svg('watch')+'</span><span class="ui-row-body"><span class="ui-row-title">Apple Watch</span><span class="ui-row-sub">'+watchSummary+'</span></span>'+chevRight+'</button>'+
   (due?'<button type="button" class="ui-row" data-backup-reminder data-export><span class="ui-row-ic tone-warn" aria-hidden="true">'+svg('cloud')+'</span><span class="ui-row-body"><span class="ui-row-title">Back up your records</span><span class="ui-row-sub" id="backup-status" role="status">'+due.message+'</span></span><span class="ui-row-val accent">Save</span></button>':'')+
   '</div>'+
-  '<p class="ah-disclaimer">Suggestions are not medical advice and may not be right for you, especially if you are experiencing symptoms or have a medical condition. Talk to your clinician before making changes.</p>';
+  note;
 }
 const numberText=(value,decimals)=>value.toLocaleString(undefined,{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
 function niceStep(span){
@@ -3421,7 +3508,7 @@ function progress(){
  const liftVal=liftBest&&liftBest.kg>0?numberText(toUnit(liftBest.kg),1)+' '+loadUnit+' × '+liftBest.reps:liftSess.length?liftSess.length+' sessions':'Not logged';
  return head('Progress',segments('progress'),moreButton('data-progress-options','Progress options'))+
   '<section class="card ah-card ah-longevity ui-lon-compact" aria-labelledby="longevity-title"><button type="button" class="ui-lon-btn" data-progress-sheet="longevity">'+
-  '<div class="ah-top"><div class="ah-top-left"><span class="ah-cat-link" id="longevity-title">Longevity · 28-Day Vitality <span>›</span></span>'+
+  '<div class="ah-top"><div class="ah-top-left"><span class="ah-cat-link" id="longevity-title">Longevity · 28-Day Vitality '+chevRight+'</span>'+
   '<strong class="ah-hero-val">'+(lon.overall!==null?lon.overall+' <small>/ 100 · '+lon.tier+'</small>':lon.tier)+'</strong>'+
   '<p class="fine lon-tip">'+lon.summary+'</p></div>'+
   '<svg class="lon-flower" width="88" height="88" viewBox="0 0 160 160" aria-hidden="true">'+petals+'<circle cx="80" cy="80" r="18" fill="var(--card)" stroke="rgba(255,255,255,.15)" stroke-width="1"/><text x="80" y="85" text-anchor="middle" class="lon-num">'+(lon.overall!==null?lon.overall:'—')+'</text></svg></div></button></section>'+
@@ -3496,7 +3583,6 @@ function sheetHtmlFor(meta){
  const {type,arg,date,w,d}=meta;
  if(type==='today')return todaySheet(arg);
  if(type==='todayOptions')return todayOptionsSheet();
- if(type==='domain')return domainDetailSheet(arg);
  if(type==='settings')return settingsSheet(arg);
  if(type==='progress')return progressDetailSheet(arg);
  if(type==='progressOptions')return progressOptionsSheet();
@@ -4245,7 +4331,7 @@ function render(scroll=false,focus){
  if(page==='plan')bindCarousel(main);
  if(page==='progress')mountMuscleMap();
  // With large text the Meals views and menu weeks can outgrow their controls; keep the current one in view.
- for(const segment of main.querySelectorAll('.segments [aria-current],.weeks [aria-pressed="true"]')){
+ for(const segment of main.querySelectorAll('.segments [aria-current],.weeks [aria-pressed="true"],.ah-pill-rail [aria-pressed="true"]')){
   const bar=segment.parentElement;
   if(bar&&bar.scrollWidth>bar.clientWidth)bar.scrollLeft+=segment.getBoundingClientRect().left-bar.getBoundingClientRect().left-(bar.clientWidth-segment.offsetWidth)/2;
  }
@@ -4298,21 +4384,8 @@ function bindTabScrub(tabEl){
   if(moved&&targetKey&&targetKey!==parentOf(route()))location.hash='#'+targetKey;
  },{passive:true});
 }
-let pillSpyObserver=null;
 function bindAppleGestures(){
- if(pillSpyObserver){pillSpyObserver.disconnect();pillSpyObserver=null}
- // 1. Scroll-Spy highlight on Today's sticky top Liquid Glass pill rail
- const rail=main.querySelector('.ah-pill-rail');
- if(rail&&typeof IntersectionObserver==='function'){
-  const cards=['ah-fitness','ah-heart','ah-sleep','ah-vitals'].map(id=>document.getElementById(id)).filter(Boolean);
-  pillSpyObserver=new IntersectionObserver(entries=>{
-   const vis=entries.filter(e=>e.isIntersecting).sort((a,b)=>b.intersectionRatio-a.intersectionRatio)[0];
-   if(!vis)return;
-   rail.querySelectorAll('[data-jump-card]').forEach(p=>p.classList.toggle('is-active',p.dataset.jumpCard===vis.target.id));
-  },{rootMargin:'-18% 0px -55% 0px',threshold:[0.1,0.4,0.7]});
-  cards.forEach(c=>pillSpyObserver.observe(c));
- }
- // 2. Swipe-to-dismiss on Yellow Clinical Alert Card
+ // 1. Swipe-to-dismiss on Yellow Clinical Alert Card
  const alertEl=main.querySelector('.ah-alert-card');
  if(alertEl&&typeof alertEl.addEventListener==='function'){
   let st=null;
@@ -4343,7 +4416,7 @@ function bindAppleGestures(){
    st=null;
   },{passive:true});
  }
- // 3. Swipe-right-to-complete on Today's Plan task rows
+ // 2. Swipe-right-to-complete on Today's Plan task rows
  main.querySelectorAll('.plan-card .task').forEach(row=>{
   if(typeof row.addEventListener!=='function')return;
   let st=null;
@@ -4366,7 +4439,7 @@ function bindAppleGestures(){
    st=null;
   },{passive:true});
  });
- // 4. Horizontal swipe-between-days on Gym Hero & Meals day header
+ // 3. Horizontal swipe-between-days on Gym Hero & Meals day header
  const swipeHost=main.querySelector('[data-swipe-day]');
  if(swipeHost&&typeof swipeHost.addEventListener==='function'){
   let st=null;
@@ -5306,6 +5379,8 @@ document.addEventListener('click',e=>{
   const target=navLink.getAttribute('href')?.slice(1);
   if(target&&target===route()){
    e.preventDefault();
+   // Tapping the current tab goes back to its first page, then to the top.
+   if(target==='today'&&todayView!=='overview'){showTodayView('overview');return}
    tabScroll.set(target,0);
    window.scrollTo?.({top:0,behavior:reduceMotion()?'auto':'smooth'});
    return;
@@ -5729,10 +5804,7 @@ document.addEventListener('click',e=>{
   openSheet(todayOptionsSheet(),button,{type:'todayOptions'});
   return;
  }
- if(ds.domainSheet&&['sleep','heart','vitals'].includes(ds.domainSheet)){
-  openSheet(domainDetailSheet(ds.domainSheet),button,{type:'domain',arg:ds.domainSheet});
-  return;
- }
+ if(ds.todayView){showTodayView(ds.todayView);soundCue('tap');return}
  if(ds.longevityPillar){
   const tip=button.closest('.ah-longevity')?.querySelector('[data-lon-tip]');
   if(tip)tip.textContent=ds.longevityPillar;
@@ -5756,12 +5828,6 @@ document.addEventListener('click',e=>{
   const tip=button.closest('.ah-vitals')?.querySelector('[data-vital-tip]');
   if(tip){tip.textContent=ds.vitalDot;tip.hidden=false}
   button.closest('.ah-v-dots')?.querySelectorAll('.ah-v-dot-col').forEach(b=>b.classList.toggle('is-picked',b===button));
-  soundCue('tap');
-  return;
- }
- if(ds.jumpCard){
-  const target=document.getElementById(ds.jumpCard);
-  if(target)target.scrollIntoView?.({behavior:reduceMotion()?'auto':'smooth',block:'center'});
   soundCue('tap');
   return;
  }
