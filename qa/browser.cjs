@@ -596,13 +596,13 @@ async function todayFlow(browser){
  await page.locator('.ah-pill[data-today-view="vitals"]').click();
  assert.match(await page.locator('main .hp').innerText(),/70\.2 kg/);
  assert.equal(await page.evaluate(()=>document.activeElement.dataset.todayView),'vitals');
- await page.locator('main [data-sheet-checkin="weight"]').click();
+ await page.locator('main .button[data-sheet-checkin="weight"]').click();
  assert.equal(await page.evaluate(()=>document.activeElement.name),'weight');
  await page.keyboard.press('Escape');
  await page.locator('#sheet').waitFor({state:'hidden'});
  await page.locator('.ah-pill[data-today-view="heart"]').click();
  assert.equal(await page.locator('main .bp-chart').count(),1);
- await page.locator('main [data-sheet-checkin="systolic"]').click();
+ await page.locator('main .button[data-sheet-checkin="systolic"]').click();
  assert.equal(await page.evaluate(()=>document.activeElement.name),'systolic');
  await page.keyboard.press('Escape');
  await page.locator('#sheet').waitFor({state:'hidden'});
@@ -1024,7 +1024,7 @@ async function v52Flow(browser){
    await page.locator('.ah-pill[data-progress-view="'+view+'"]').click();
    await page.locator('.ah-pill[data-progress-view="'+view+'"][aria-pressed="true"]').waitFor();
    assert.equal(await page.locator('main .hp-title').count(),1,view);
-   const wide=await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(el=>{const r=el.getBoundingClientRect();return r.width&&r.right>innerWidth+1&&!el.closest('.ah-pill-rail,.hp-figure,.chart-data,svg')}).map(el=>el.className||el.tagName));
+   const wide=await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(el=>{const r=el.getBoundingClientRect();return r.width&&r.right>innerWidth+1&&!el.closest('.ah-pill-rail,.hp-swipe,.hp-figure,.chart-data,svg')}).map(el=>el.className||el.tagName));
    assert.deepEqual(wide,[],view+' at '+width);
   }
   // Tapping Progress again returns to its first page; Calendar is in the same row.
@@ -1038,6 +1038,34 @@ async function v52Flow(browser){
   // Meals: the plate shows the next uneaten meal, and ticking groceries updates the ring.
   await page.evaluate(()=>{location.hash='plan'});
   assert.equal(await page.locator('.hp-plan .hp-title').innerText(),'Lunch Is Next');
+  // Meals: swiping or tapping a row changes the picture, title and button together; tapping the picture opens it.
+  const picked=kind=>page.evaluate(kind=>({row:[...document.querySelectorAll('[data-hero-pick="'+kind+'"]')].findIndex(el=>el.getAttribute('aria-pressed')==='true'),slide:[...document.querySelectorAll('.hp-slide')].findIndex(el=>el.classList.contains('is-on')),centred:(()=>{const s=document.querySelector('.hp-swipe'),o=document.querySelector('.hp-slide.is-on');return Math.abs(o.offsetLeft+o.offsetWidth/2-s.clientWidth/2-s.scrollLeft)<8})()}),kind);
+  await page.evaluate(()=>{const s=document.querySelector('.hp-swipe'),o=s.children[2];s.scrollTo({left:o.offsetLeft+o.offsetWidth/2-s.clientWidth/2})});
+  await page.waitForFunction(()=>{const s=document.querySelector('.hp-swipe'),o=s.children[2];return /Dinner/.test(document.querySelector('.hp-title').textContent)&&Math.abs(o.offsetLeft+o.offsetWidth/2-s.clientWidth/2-s.scrollLeft)<8});
+  assert.deepEqual(await picked('plan'),{row:2,slide:2,centred:true});
+  assert.match(await page.locator('[data-hero-panel="plan"] .primary').innerText(),/dinner/i);
+  await page.locator('[data-hero-pick="plan"]').first().click();
+  await page.waitForFunction(()=>{const s=document.querySelector('.hp-swipe'),o=s.children[0];return Math.abs(o.offsetLeft+o.offsetWidth/2-s.clientWidth/2-s.scrollLeft)<8});
+  assert.equal((await picked('plan')).slide,0);
+  assert.equal(await page.locator('.hp-plan .hp-title').innerText(),'Breakfast Is Done');
+  await page.locator('.hp-slide.is-on').click();
+  await page.locator('#sheet[open] [data-recipe]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#sheet').waitFor({state:'hidden'});
+  // Gym: a chosen exercise comes to the top and Start opens that exercise; closing goes back to the next one.
+  await page.evaluate(()=>{location.hash='gym'});
+  const picture=await page.locator('.hp-slide.is-on .hp-figure').boundingBox();
+  assert.ok(picture.width>=width*.75&&picture.height>=150,'Exercise picture too small: '+JSON.stringify(picture));
+  await page.locator('[data-pick-lift]').nth(3).click();
+  await page.waitForFunction(()=>{const s=document.querySelector('.hp-swipe'),o=s.children[3];return Math.abs(o.offsetLeft+o.offsetWidth/2-s.clientWidth/2-s.scrollLeft)<8});
+  const lift=await page.locator('[data-pick-lift]').nth(3).getAttribute('data-pick-lift');
+  assert.equal(await page.locator('.hp-slide.is-on').getAttribute('data-lift-sheet'),lift);
+  assert.equal((await page.locator('[data-focus-start]').innerText()).trim(),'Start this exercise');
+  await page.locator('[data-focus-start]').click();
+  assert.equal(await page.evaluate(()=>focusSession.keys[focusSession.index]),lift);
+  await page.locator('#focus [data-focus-close]').first().click();
+  await page.locator('#focus').waitFor({state:'hidden'});
+  await page.waitForFunction(()=>!history.state?.ffFocus&&document.querySelector('[data-pick-lift]').getAttribute('aria-pressed')==='true');
   await page.evaluate(()=>{location.hash='prep'});
   const left=()=>page.locator('.hp-groceries .hp-ring strong').innerText().then(Number);
   const before=await left();

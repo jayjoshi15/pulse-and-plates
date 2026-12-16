@@ -1505,7 +1505,7 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeBrowse:'all-browse'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v52<\/strong>/);
+assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v53<\/strong>/);
 
 // v45: Expert nutrition review upgrades — Eno sodium, paneer B12, masoor/chana yields, flax+berries dahibowl, Calcium UL & 38g fibre / 2000mg Na watchlist.
 {
@@ -1823,7 +1823,7 @@ assert.match(bp.node('#main').innerHTML,/grocery-card/);
  assert.doesNotMatch(g49.node('#main').innerHTML,/mm Hg mm Hg/);
  assert.match(g49.node('#main').innerHTML,/data-bp-check><dt>BP, mm Hg<\/dt><dd>118\/76<\/dd>/);
  // Gym leads with the next exercise, and Start comes before the numbers.
- assert.match(g49.node('#main').innerHTML,/hp-figure[\s\S]*id="workout-title"[\s\S]*data-focus-start[\s\S]*data-set-count/);
+ assert.match(g49.node('#main').innerHTML,/data-hero-swipe="gym"[\s\S]*hp-figure[\s\S]*id="workout-title"[\s\S]*data-focus-start[\s\S]*data-set-count/);
  assert.match(g49.node('#main').innerHTML,/ui-row-thumb is-lift/);
  assert.match(g49.node('#main').innerHTML,/ui-hero is-lift/);
  const s49=setup('#settings');

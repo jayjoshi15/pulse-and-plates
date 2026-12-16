@@ -1703,13 +1703,11 @@ dialog.focus[data-rest-phase=done]{box-shadow:inset 0 0 0 3px rgba(168,255,4,.85
 .hp-ring>span{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center}
 .hp-ring strong{font-size:min(13vw,56px);font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .hp-ring small{margin-top:6px;color:var(--muted);font-size:min(3.8vw,15px);font-weight:600}
-.hp-plate .hp-ring{position:absolute;inset:0;width:100%}
-.hp-plate .hp-ring circle{stroke-width:8;stroke-linecap:round}
-.hp-plate>span{position:absolute;inset:9%;overflow:hidden;border-radius:50%}
+.hp-plate>span{position:absolute;inset:0;overflow:hidden;border-radius:50%}
 .hp-plate .meal-photo,.hp-plate .meal-art{width:100%;height:100%;object-fit:cover}
 /* The stage stays dark in both themes, like the poster it frames. */
 .hp-figure{position:relative;width:100%;max-width:420px;aspect-ratio:5/4;max-height:34vh;overflow:hidden;border-radius:26px;background:#000}
-.hp-figure span{position:absolute;inset:auto 0 0;padding:34px 16px 13px;background:linear-gradient(transparent,rgba(0,0,0,.86));color:#fff;font-size:.875rem;font-weight:600}
+.hp-figure .hp-cap{position:absolute;display:grid;gap:2px;text-align:left;inset:auto 0 0;padding:34px 16px 13px;background:linear-gradient(transparent,rgba(0,0,0,.86));color:#fff;font-size:.875rem;font-weight:600}
 .hp-number{display:flex;align-items:baseline;justify-content:center;gap:8px;padding:26px 0 12px}
 .hp-number strong{font-size:min(23vw,96px);font-weight:700;line-height:1;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
 .hp-number small{color:var(--muted);font-size:1.375rem;font-weight:600}
@@ -1737,3 +1735,46 @@ dialog.focus[data-rest-phase=done]{box-shadow:inset 0 0 0 3px rgba(168,255,4,.85
 .hp-gym .kicker{margin-bottom:2px}
 .hp-gym .hp-art{margin-bottom:14px}
 .head-right .card-link{margin-inline:0}
+
+/* Swipeable pictures on Plan and Gym. The next one peeks in from the side. Padding percentages measure the parent, so
+   the edge-to-edge phone layout below uses the screen width to centre the first and last picture. */
+.hp-swipe{--half:50%;position:relative;display:flex;gap:14px;width:100%;margin:6px 0 0;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+.hp-swipe::-webkit-scrollbar{display:none}
+.hp-slide{flex:none;display:grid;place-items:center;padding:0;border:0;background:none;color:inherit;scroll-snap-align:center;scroll-snap-stop:always;transition:opacity .25s var(--ease),transform .25s var(--ease)}
+.hp-slide:not(.is-on){opacity:.6;transform:scale(.92)}
+.hp-slide:active{opacity:.85}
+.hp-slide:focus-visible{outline-offset:-4px;border-radius:26px}
+.hp-swipe-plan{--slide:min(60vw,250px);margin-bottom:0;padding:4px calc(var(--half) - var(--slide)/2)}
+.hp-swipe-plan .hp-slide{width:var(--slide)}
+.hp-swipe-plan .hp-plate{display:block;width:100%}
+.hp-plate b{position:absolute;right:6%;bottom:6%;display:grid;place-items:center;width:40px;height:40px;border:3px solid var(--bg);border-radius:50%;background:var(--good);color:var(--status-ink)}
+.hp-plate.is-done .meal-photo{filter:saturate(.55)}
+.hp-swipe-gym{--slide:min(86vw,420px);padding:0 calc(var(--half) - var(--slide)/2)}
+.hp-swipe-gym .hp-slide{width:var(--slide)}
+.hp-swipe-gym .hp-figure{display:block}
+.hp-cap strong{font-size:1.0625rem;font-weight:700}
+.hp-cap small{font-size:.8125rem;font-weight:550;opacity:.86}
+.hp-cap span{font-variant-numeric:tabular-nums}
+.hp-dots{display:flex;justify-content:center;gap:6px;margin:12px 0 16px}
+.hp-dots i{width:6px;height:6px;border-radius:3px;background:var(--muted);opacity:.4;transition:width .22s var(--ease),opacity .22s}
+.hp-dots i.on{width:18px;background:var(--ink);opacity:1}
+.hp-gym .hp-art .hp-dots{margin:12px 0 0}
+.hp-plan .ui-hero-actions{margin:0 0 20px}
+.hp .ui-hero-actions .button{flex:1 1 auto;min-height:50px;padding-inline:14px;border-radius:14px;white-space:nowrap}
+.hp .ui-hero-actions .button.primary{flex:2 1 auto}
+.ui-pick[aria-pressed=true]{background:var(--accent-soft)}
+.ui-pick[aria-pressed=true]::after{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+.hp-tap{display:grid;justify-items:center;width:100%;padding:0;border:0;background:none;color:inherit;transition:transform .16s var(--ease)}
+.hp-tap:active{transform:scale(.975)}
+.hp-tap:focus-visible{border-radius:26px}
+.rings-tap{width:auto;flex:none}
+.recipe-photo.is-wide{height:190px;aspect-ratio:auto;margin-bottom:12px}
+/* Keep the picture's caption clear of the figure. */
+.hp-swipe-gym .hp-figure img{--side:min(100cqh - 44px,100cqw);top:0}
+@media (max-width:759px){
+ .hp-swipe{--half:50vw;width:auto;margin-inline:calc(-1*max(16px,env(safe-area-inset-left))) calc(-1*max(16px,env(safe-area-inset-right)))}
+}
+.hp-gym .hp-art{justify-items:stretch}
+.hp-gym .hp-art>.hp-ring{justify-self:center}
+.muscle-row-btn{min-height:44px}
+.hp-figure{outline:.5px solid var(--sep);outline-offset:-.5px}

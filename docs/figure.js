@@ -1453,7 +1453,7 @@ function ensureAthlete3D(){
  if(typeof window==='undefined')return Promise.resolve(false);
  if(typeof window.createAthlete3D==='function')return Promise.resolve(true);
  if(!athlete3dPromise){
-  const ver=typeof appVersion==='string'?appVersion:'52';
+  const ver=typeof appVersion==='string'?appVersion:'53';
   athlete3dPromise=import('./athlete3d.js?v='+ver).then(()=>typeof window.createAthlete3D==='function').catch(()=>{athlete3dPromise=null;return false});
  }
  return athlete3dPromise;
