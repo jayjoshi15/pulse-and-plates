@@ -346,7 +346,8 @@ const previousTraining = [
  walk,
  {name:'Recovery', label:'Recovery', duration:'15–20 min', lifts:[], detail:'Take an easy walk and spend a few minutes moving your shoulders, hips and ankles. Keep the effort comfortable. This is a good day to batch-cook and to take your weekly waist measurement.'}
 ];
-const training = [
+// Dec 8–20, 2026: the plan before more leg and core work was added on trainingChange.
+const decemberTraining = [
  {name:'Upper A · Chest & arms focus', label:'Chest & arms', duration:'50–60 min', lifts:['press','row','pulldown','fly','pushUp','curl','pushdown','legRaise'], note:'Rest after both sides on rows. Do push-ups on a bench if the floor is too hard. Pair curls with pushdowns: one set of each, then rest. Finish with leg raises.'},
  walk,
  {name:'Legs, arms & abs', label:'Legs, arms & abs', duration:'40–50 min', lifts:['squat','hinge','overhead','cableCurl','lateral','crunch'], note:'Squats and Romanian deadlifts stay at two sets through week 4. From week 5 they move to three sets if every week-4 leg set reached 8 reps. Pair triceps extensions with cable curls: one set of each, then rest.'},
@@ -354,6 +355,18 @@ const training = [
  {name:'Upper B · Back & shoulders focus', label:'Back & shoulders', duration:'45–55 min', lifts:['pullUp','incline','cable','smithPress','lateral','rearFly','hammer'], note:'Start with pull-ups while you are fresh. With no assisted pull-up machine, choose Band or Slow lowering once and later weeks keep it. Pair lateral raises with rear delt flies: one set of each, then rest. Let your breathing settle before hammer curls.'},
  walk,
  {name:'Recovery', label:'Recovery', duration:'15–20 min', lifts:[], detail:'Take an easy walk and spend a few minutes moving your shoulders, hips and ankles. Keep the effort comfortable. This is a good day to batch-cook and to take your weekly waist measurement.'}
+];
+// From trainingChange: more leg and core work. Split squats and calf raises join the legs day with a plank,
+// and Upper B ends with leg press, so legs are trained twice a week. Leg sets still follow legSets in app.js.
+const trainingChange = '2026-12-21';
+const training = [
+ decemberTraining[0],
+ walk,
+ {name:'Legs, core & arms', label:'Legs, core & arms', duration:'50–60 min', lifts:['squat','hinge','splitSquat','calf','overhead','cableCurl','crunch','plank'], note:'Squats, Romanian deadlifts and split squats stay at two sets through week 4, and move to three from week 5 if every week-4 leg set reached 8 reps and your blood pressure allows. Breathe out as you push, and never hold your breath. Pair triceps extensions with cable curls: one set of each, then rest. Finish with crunches and planks.'},
+ walk,
+ {name:'Upper B · Back, shoulders & legs', label:'Back, shoulders & legs', duration:'50–60 min', lifts:['pullUp','incline','cable','smithPress','lateral','rearFly','hammer','legPress'], note:'Start with pull-ups while you are fresh. With no assisted pull-up machine, choose Band or Slow lowering once and later weeks keep it. Pair lateral raises with rear delt flies: one set of each, then rest. Let your breathing settle before hammer curls. Finish with leg press, your second leg session of the week.'},
+ walk,
+ decemberTraining[6]
 ];
 // Legs hold a steady load. Squats and Romanian deadlifts move from two to three sets in week 5 (legSets in app.js).
 const maintenanceLifts = ['squat','hinge','calf','birdDog'];

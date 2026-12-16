@@ -280,7 +280,7 @@ function programWeek(date){
  const start=mondayOf(dateFrom(programStart));
  return Math.floor((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(start.getFullYear(),start.getMonth(),start.getDate()))/604800000)+1;
 }
-const scheduleFor=date=>dateKey(date)<scheduleChange?previousTraining:training;
+const scheduleFor=date=>{const key=dateKey(date);return key<scheduleChange?previousTraining:key<trainingChange?decemberTraining:training};
 // A body-weight circuit for travel days or a missed gym session: no equipment, loads left blank.
 const travelWorkout={name:'Travel · Body-weight circuit',label:'Body weight',duration:'20–25 min',lifts:['pushUp','splitSquat','gluteBridge','plank','birdDog','legRaise'],
  note:'No equipment needed: leave the load blank. Rest about 60 seconds between exercises and keep 2–3 reps in reserve.'};
@@ -625,6 +625,24 @@ function proteinGap(menu,goal){
  return '<p class="hint" data-protein-gap>'+text+' The '+addOnLabels[best.id].toLowerCase()+' add-on adds '+best.gain+' g protein and '+(best.kcal<0?'saves '+(-best.kcal):best.kcal)+' kcal. '+
   '<button type="button" class="link-button" data-set-addon="'+best.id+'">Use it</button></p>';
 }
+// Dairy check: the plan's protein leans on dahi and paneer. While they use the generic values (strained dahi,
+// reduced-fat paneer), show how much protein depends on them and how much lower it could be with home-set dahi
+// (about 3.5 g per 100 g) or store-bought full-fat paneer (labels often list 13–17 g; 14 g is used), so the owner
+// enters their own labels.
+const typicalProtein={dahi:3.5,paneer:14};
+function dairyCheck(menu){
+ const grams={dahi:0,paneer:0};
+ for(const id of menu.ids.concat(menu.extras))for(const [key,g] of mealItems(id,menu.trim))if(key in grams)grams[key]+=g;
+ const generic=Object.keys(grams).filter(key=>grams[key]>0&&!nonnegative(labelValues[key]?.[2]));
+ if(!generic.length)return '';
+ const fromDairy=Math.round(Object.keys(grams).reduce((sum,key)=>sum+foods[key][2]*grams[key]/100,0));
+ const drop=Math.round(generic.reduce((sum,key)=>sum+Math.max(0,foods[key][2]-typicalProtein[key])*grams[key]/100,0));
+ if(drop<5)return '';
+ const names=generic.map(key=>key==='dahi'?'strained dahi at '+foods.dahi[2]+' g':'reduced-fat paneer at '+foods.paneer[2]+' g').join(' and ');
+ return '<p class="hint" data-dairy-check>'+fromDairy+' g of this plan’s protein comes from dahi and paneer. It assumes '+names+' protein per 100 g. '+
+  [generic.includes('dahi')&&'home-set dahi has about 3.5 g',generic.includes('paneer')&&'store-bought paneer often lists 13–17 g'].filter(Boolean).join(' and ').replace(/^./,c=>c.toUpperCase())+', so the day could be up to '+drop+' g lower. '+
+  '<button type="button" class="link-button" data-settings-sheet="labels">Enter your labels</button></p>';
+}
 function targetCard(menu,goal,extras=[0,0]){
  const kcal=menu.totals[0]+extras[0], protein=Math.round(menu.totals[1]+extras[1]), sodium=menu.totals[2], target=menu.target, share=target?Math.min(100,Math.round(kcal/target*100)):0, gap=target?kcal-target:0;
  const status=!target?'Log calories in the calendar to set a target.':Math.abs(gap)<=trimLimit?'Within '+trimLimit+' kcal of your target.':gap>0?kcalText(gap)+' over your target.':kcalText(-gap)+' under your target.';
@@ -635,7 +653,7 @@ function targetCard(menu,goal,extras=[0,0]){
   '<p class="status-line" data-target-status>'+status+(extras[0]?' Includes '+kcalText(extras[0])+' of extras today.':'')+' Sodium '+sodium.toLocaleString()+' mg before added salt.</p>'+
   (target&&target-cycleOffset(day)>=1500&&calorieTarget()?'<p class="fine" data-cycle>'+(liftingWeekday(day)?'Lifting day: 140 kcal above your daily average.':'Walk or rest day: 105 kcal below your daily average.')+' The week still adds up to your '+goals[bodyGoal].toLowerCase()+' target.</p>':'')+
   (menu.changes.length?'<ul class="changes" data-trim-changes>'+menu.changes.map(([text,saved])=>'<li>'+svg('check')+'<span>'+text+'</span><strong>−'+saved+' kcal</strong></li>').join('')+'</ul>':'')+
-  proteinGap(menu,goal)+
+  proteinGap(menu,goal)+dairyCheck(menu)+
   '<div class="switch-row"><span><strong id="trim-label">Auto trim</strong><small>Over target by more than '+trimLimit+' kcal? Halve grain and oil first, then lighten breakfast.</small></span>'+
   '<button type="button" class="switch" role="switch" data-trim-toggle aria-labelledby="trim-label" aria-checked="'+(trimMode==='auto')+'"><span></span></button></div></section>';
 }
@@ -3962,7 +3980,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='53';
+const appVersion='54';
 function storageBytes(){
  try{
   const data=backupData().data;

@@ -86,8 +86,9 @@ app.run(`
  }
  if(training.length!==7||training.filter(day=>day.lifts.length).length!==3)throw Error('Weekly schedule');
  if(!training[0].lifts.includes('pushdown')||!training[4].lifts.includes('lateral'))throw Error('Arm and shoulder work');
- if(!['overhead','cableCurl','lateral','crunch'].every(key=>training[2].lifts.includes(key))||!training[4].lifts.includes('rearFly')||!training[0].lifts.includes('legRaise'))throw Error('Arms, shoulders and abs');
- for(const key of new Set(training.concat(previousTraining).flatMap(day=>day.lifts).concat(Object.keys(lifts)))){
+ if(!['overhead','cableCurl','lateral','crunch'].every(key=>decemberTraining[2].lifts.includes(key)))throw Error('December legs day');
+ if(!['squat','hinge','splitSquat','calf','overhead','cableCurl','crunch','plank'].every(key=>training[2].lifts.includes(key))||!training[4].lifts.includes('rearFly')||!training[0].lifts.includes('legRaise'))throw Error('Arms, shoulders and abs');
+ for(const key of new Set(training.concat(decemberTraining,previousTraining).flatMap(day=>day.lifts).concat(Object.keys(lifts)))){
   if(!lifts[key]?.guide||!figureModels[key]||!liftMuscles[key]?.[0].length||!liftMuscles[key][0].every(group=>muscleNames[group]))throw Error('Missing exercise guide '+key);
   const motion=figureModels[key]();
   if(JSON.stringify(motion.from)===JSON.stringify(motion.to))throw Error('Movement has identical poses');
@@ -95,13 +96,17 @@ app.run(`
  if(!maintenanceLifts.every(key=>lifts[key].reps.startsWith('2 ×')))throw Error('Maintenance sets');
  if(Object.values(lifts).some(lift=>!/^[23] × \\d+–\\d+/.test(lift.reps)))throw Error('Set counts');
 `);
-const weeklySets=JSON.parse(app.run(`const sets={};for(const day of training)for(const key of day.lifts){const group={press:'chest',fly:'chest',incline:'chest',machinePress:'chest',smithPress:'chest',cableFly:'chest',kneeRaise:'abs',row:'back',pulldown:'back',cable:'back',curl:'biceps',cableCurl:'biceps',hammer:'biceps',pushUp:'chest',pullUp:'back',pushdown:'triceps',overhead:'triceps',lateral:'side delts',rearFly:'rear delts',crunch:'abs',legRaise:'abs',squat:'legs',hinge:'legs'}[key];sets[group]=(sets[group]||0)+Number(lifts[key].reps[0])}JSON.stringify(sets)`));
-assert.deepEqual(weeklySets,{chest:13,back:12,biceps:9,triceps:6,'side delts':6,'rear delts':3,abs:6,legs:4});
+const weeklySets=JSON.parse(app.run(`const sets={};for(const day of training)for(const key of day.lifts){const group={press:'chest',fly:'chest',incline:'chest',machinePress:'chest',smithPress:'chest',cableFly:'chest',kneeRaise:'abs',row:'back',pulldown:'back',cable:'back',curl:'biceps',cableCurl:'biceps',hammer:'biceps',pushUp:'chest',pullUp:'back',pushdown:'triceps',overhead:'triceps',lateral:'side delts',rearFly:'rear delts',crunch:'abs',legRaise:'abs',squat:'legs',hinge:'legs',splitSquat:'legs',legPress:'legs',calf:'calves',plank:'abs'}[key];sets[group]=(sets[group]||0)+Number(lifts[key].reps[0])}JSON.stringify(sets)`));
+assert.deepEqual(weeklySets,{chest:13,back:12,biceps:9,triceps:6,'side delts':3,'rear delts':3,abs:9,legs:8,calves:2});
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-02'))===previousTraining[2]"),true);
-assert.equal(app.run("workoutForDate(dateFrom('2026-12-09'))===training[2]"),true);
+assert.equal(app.run("workoutForDate(dateFrom('2026-12-09'))===decemberTraining[2]"),true);
+// From trainingChange (2026-12-21) the new plan applies: legs twice a week and more core work. Earlier days keep theirs.
+assert.equal(app.run("workoutForDate(dateFrom('2026-12-16'))===decemberTraining[2]&&workoutForDate(dateFrom('2026-12-23'))===training[2]"),true);
+assert.equal(app.run("workoutForDate(dateFrom('2026-12-25')).lifts.at(-1)"),'legPress');
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-07')).lifts.includes('legRaise')"),false);
 // The gym plan: a Smith machine press replaces the machine chest press. Cable fly and captain's chair knee raises are swaps.
-assert.equal(app.run("training[4].lifts.join()"),'pullUp,incline,cable,smithPress,lateral,rearFly,hammer');
+assert.equal(app.run("decemberTraining[4].lifts.join()"),'pullUp,incline,cable,smithPress,lateral,rearFly,hammer');
+assert.equal(app.run("training[4].lifts.join()"),'pullUp,incline,cable,smithPress,lateral,rearFly,hammer,legPress');
 assert.equal(app.run("previousTraining[4].lifts.includes('machinePress')&&!training.some(day=>day.lifts.includes('machinePress'))"),true);
 assert.equal(app.run("equipmentOf('smithPress')+','+equipmentOf('cableFly')+','+equipmentOf('kneeRaise')"),'smith,cable,bodyweight');
 assert.equal(app.run("swapOptions('smithPress').join()+' / '+swapOptions('fly').join()+' / '+swapOptions('legRaise').join()"),'press,incline,machinePress,pushUp / pecDeck,cableFly / crunch,plank,kneeRaise');
@@ -285,7 +290,7 @@ assert.equal(settings.run("programWeek(dateFrom('2026-12-07'))"),0);
 assert.equal(settings.run("programWeek(dateFrom('2026-12-08'))"),1);
 assert.equal(settings.run("programWeek(dateFrom('2026-12-14'))"),2);
 assert.equal(settings.run("workoutForDate(dateFrom('2026-12-08'))===training[0]"),true);
-assert.equal(settings.run("workoutForDate(dateFrom('2026-12-11'))===training[4]"),true);
+assert.equal(settings.run("workoutForDate(dateFrom('2026-12-11'))===decemberTraining[4]"),true);
 assert.equal(setup('#gym').run("workoutForDate(dateFrom('2026-12-08'))===training[0]"),true);
 settings.run("log['2026-12-14']={scheduleVersion:2,4:'done'};startProgram('2026-12-15')");
 assert.equal(settings.run("workoutForDate(dateFrom('2026-12-15'))===training[1]"),true);
@@ -1389,8 +1394,8 @@ assert.equal(storage.get('ff-express'),'{"2026-12-14":true}');
 assert.deepEqual(JSON.parse(ex.run("JSON.stringify((({keys,sets,mates})=>({keys,sets,mates}))(sessionPlan('2026-12-14')))")),{keys:['press','row','curl','pushdown'],sets:[2,2,2,2],mates:[1,0,3,2]});
 assert.match(ex.node('#main').innerHTML,/About 25 min[\s\S]*4 exercises/);
 assert.match(ex.run("gymOptionsSheet('2026-12-14')"),/data-express-toggle="2026-12-14" aria-labelledby="express-label" aria-checked="true"/);
-assert.deepEqual(JSON.parse(ex.run("JSON.stringify(expressPick(training[4].lifts,training[4].lifts,'2026-12-11'))")),[0,1,4,5]);
-assert.deepEqual(JSON.parse(ex.run("JSON.stringify(expressPick(training[2].lifts,training[2].lifts,'2026-12-09'))")),[0,1,2,3]);
+assert.deepEqual(JSON.parse(ex.run("JSON.stringify(expressPick(decemberTraining[4].lifts,decemberTraining[4].lifts,'2026-12-11'))")),[0,1,4,5]);
+assert.deepEqual(JSON.parse(ex.run("JSON.stringify(expressPick(decemberTraining[2].lifts,decemberTraining[2].lifts,'2026-12-09'))")),[0,1,2,3]);
 ex.run("workoutSets={'2026-12-14':{fly:[{reps:12,kg:8}]}}");
 assert.ok(ex.run("sessionPlan('2026-12-14').keys.includes('fly')"));
 ex.run("workoutSets={}");
@@ -1505,7 +1510,7 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeBrowse:'all-browse'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v53<\/strong>/);
+assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v54<\/strong>/);
 
 // v45: Expert nutrition review upgrades — Eno sodium, paneer B12, masoor/chana yields, flax+berries dahibowl, Calcium UL & 38g fibre / 2000mg Na watchlist.
 {
@@ -1853,6 +1858,41 @@ assert.match(bp.node('#main').innerHTML,/grocery-card/);
  assert.equal(qaWorkout.node('#focus').open,true);
 }
 
+// Dairy check: with generic dahi and paneer values, Plan vs target says how much protein depends on them and links
+// to the labels sheet. Entering both labels hides it.
+{
+ const dairy=setup('#meals');
+ const dairyGrams=()=>{
+  const menu=JSON.parse(dairy.run('JSON.stringify(dayMenu(week,day))')), grams={dahi:0,paneer:0};
+  for(const id of menu.ids.concat(menu.extras))for(const [key,g] of JSON.parse(dairy.run(`JSON.stringify(mealItems('${id}',${JSON.stringify(menu.trim)}))`)))if(key in grams)grams[key]+=g;
+  return grams;
+ };
+ let grams=dairyGrams();
+ for(let d=0;d<7&&!(grams.dahi&&grams.paneer);d++){dairy.run('day='+d);grams=dairyGrams()}
+ assert.ok(grams.dahi&&grams.paneer,'A menu day with dahi and paneer');
+ const sheet=dairy.run('planNutritionSheet()');
+ const drop=Math.round(grams.dahi*(8-3.5)/100+grams.paneer*(23-14)/100);
+ assert.match(sheet,new RegExp('data-dairy-check>\\d+ g of this plan’s protein comes from dahi and paneer\\. It assumes strained dahi at 8 g and reduced-fat paneer at 23 g protein per 100 g\\. Home-set dahi has about 3\\.5 g and store-bought paneer often lists 13–17 g, so the day could be up to '+drop+' g lower\\.'));
+ assert.match(sheet,/data-settings-sheet="labels">Enter your labels</);
+ dairy.run("labelValues={dahi:{2:4},paneer:{2:18}};applyLabelValues(labelValues)");
+ assert.doesNotMatch(dairy.run('planNutritionSheet()'),/data-dairy-check/);
+ dairy.run("labelValues={dahi:{2:4}};applyLabelValues(labelValues)");
+ const paneerOnly=dairy.run('planNutritionSheet()');
+ if(Math.round(grams.paneer*9/100)>=5)assert.match(paneerOnly,/It assumes reduced-fat paneer at 23 g protein per 100 g\. Store-bought paneer often lists 13–17 g, so/);
+ else assert.doesNotMatch(paneerOnly,/data-dairy-check/);
+ dairy.run("labelValues={};applyLabelValues(labelValues)");
+}
+// The new plan: split squats and leg press follow the leg set rules (two sets early, three from week 5 unless blood
+// pressure holds them), and Express still picks four lifts on both new days.
+{
+ const legs=setup('#gym');
+ legs.run("startProgram('2026-12-21')");
+ assert.equal(legs.run("setsFor('splitSquat','2026-12-23',1)+','+setsFor('legPress','2026-12-25',1)+','+setsFor('plank','2026-12-23',1)"),'2,2,2');
+ assert.equal(legs.run("setsFor('splitSquat','2027-01-20',5)+','+setsFor('legPress','2027-01-22',5)"),'3,3');
+ legs.run("checkins['2027-01-19']={systolic:142,diastolic:88}");
+ assert.equal(legs.run("setsFor('splitSquat','2027-01-20',5)+','+setsFor('legPress','2027-01-22',5)"),'2,2');
+ for(const [d,date] of [[2,'2026-12-23'],[4,'2026-12-25']])assert.equal(JSON.parse(legs.run(`JSON.stringify(expressPick(training[${d}].lifts,training[${d}].lifts,'${date}'))`)).length,4);
+}
 // An installed app that resumes on a later day moves "today" forward.
 const resumed=setup('#gym');
 resumed.run("today='2026-12-01';selectedDate=today;document.visibilityState='visible'");
