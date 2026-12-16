@@ -85,13 +85,13 @@ async function walkThrough(page){
   await page.locator('#sheet').waitFor({state:'hidden'});
   return val;
  };
- assert.equal(await energy(),1958);
+ assert.equal(await energy(),1995);
  await page.locator('[data-meal-options]').click();
  await page.locator('#sheet').getByLabel('Daily add-on',{exact:true}).selectOption('nuts');
  await page.keyboard.press('Escape');
  await page.locator('#sheet').waitFor({state:'hidden'});
  assert.equal(await carousel.locator('.meal-card').count(),4);
- assert.equal(await energy(),1958+241);
+ assert.equal(await energy(),1995+241);
  await page.locator('[data-meal-options]').click();
  await page.locator('#sheet').getByLabel('Daily add-on',{exact:true}).selectOption('none');
  await page.keyboard.press('Escape');
@@ -154,6 +154,7 @@ async function walkThrough(page){
  assert.equal(await lunch.locator('h3').first().innerText(),otherName);
  await lunch.locator('[data-swap-meal="1"]').click();
  await lunchSheet.getByRole('button',{name:/On the menu/}).click();
+ await lunchSheet.waitFor({state:'hidden'});
  assert.equal(await lunch.locator('h3').first().innerText(),planned);
  assert.equal(await energy(),withEdamame);
 
@@ -341,7 +342,7 @@ async function walkThrough(page){
  await page.locator('#sheet').getByRole('button',{name:'Mon',exact:true}).click();
  await page.keyboard.press('Escape');
  await page.locator('#sheet').waitFor({state:'hidden'});
- assert.match(await page.locator('#weekly').innerText(),/781 kcal/);
+ assert.match(await page.locator('#weekly').innerText(),/780 kcal/);
  await page.locator('#nav').getByRole('link',{name:'Settings',exact:true}).click();
  await page.locator('[data-settings-sheet="labels"]').click();
  await page.locator('#sheet').getByRole('button',{name:'Use generic values'}).click();

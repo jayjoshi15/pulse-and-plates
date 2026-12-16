@@ -625,23 +625,19 @@ function proteinGap(menu,goal){
  return '<p class="hint" data-protein-gap>'+text+' The '+addOnLabels[best.id].toLowerCase()+' add-on adds '+best.gain+' g protein and '+(best.kcal<0?'saves '+(-best.kcal):best.kcal)+' kcal. '+
   '<button type="button" class="link-button" data-set-addon="'+best.id+'">Use it</button></p>';
 }
-// Dairy check: the plan's protein leans on dahi and paneer. While they use the generic values (strained dahi,
-// reduced-fat paneer), show how much protein depends on them and how much lower it could be with home-set dahi
-// (about 3.5 g per 100 g) or store-bought full-fat paneer (labels often list 13–17 g; 14 g is used), so the owner
-// enters their own labels.
-const typicalProtein={dahi:3.5,paneer:14};
+// Dahi check: the plan's protein leans on strained dahi (8 g protein per 100 g). While dahi uses the generic value,
+// show how much protein depends on it and how much lower the day could be with home-set dahi (about 3.5 g per 100 g),
+// so the owner enters their own label. Paneer's generic value is already a store-bought average.
+const homeDahiProtein=3.5;
 function dairyCheck(menu){
- const grams={dahi:0,paneer:0};
- for(const id of menu.ids.concat(menu.extras))for(const [key,g] of mealItems(id,menu.trim))if(key in grams)grams[key]+=g;
- const generic=Object.keys(grams).filter(key=>grams[key]>0&&!nonnegative(labelValues[key]?.[2]));
- if(!generic.length)return '';
- const fromDairy=Math.round(Object.keys(grams).reduce((sum,key)=>sum+foods[key][2]*grams[key]/100,0));
- const drop=Math.round(generic.reduce((sum,key)=>sum+Math.max(0,foods[key][2]-typicalProtein[key])*grams[key]/100,0));
+ if(nonnegative(labelValues.dahi?.[2]))return '';
+ let grams=0;
+ for(const id of menu.ids.concat(menu.extras))for(const [key,g] of mealItems(id,menu.trim))if(key==='dahi')grams+=g;
+ const fromDahi=Math.round(foods.dahi[2]*grams/100), drop=Math.round(Math.max(0,foods.dahi[2]-homeDahiProtein)*grams/100);
  if(drop<5)return '';
- const names=generic.map(key=>key==='dahi'?'strained dahi at '+foods.dahi[2]+' g':'reduced-fat paneer at '+foods.paneer[2]+' g').join(' and ');
- return '<p class="hint" data-dairy-check>'+fromDairy+' g of this plan’s protein comes from dahi and paneer. It assumes '+names+' protein per 100 g. '+
-  [generic.includes('dahi')&&'home-set dahi has about 3.5 g',generic.includes('paneer')&&'store-bought paneer often lists 13–17 g'].filter(Boolean).join(' and ').replace(/^./,c=>c.toUpperCase())+', so the day could be up to '+drop+' g lower. '+
-  '<button type="button" class="link-button" data-settings-sheet="labels">Enter your labels</button></p>';
+ return '<p class="hint" data-dairy-check>'+fromDahi+' g of this plan’s protein comes from '+grams+' g of dahi. It assumes strained dahi at '+foods.dahi[2]+' g protein per 100 g. '+
+  'Home-set dahi has about 3.5 g, so the day could be up to '+drop+' g lower. Strain it or use plain Greek yogurt. '+
+  '<button type="button" class="link-button" data-settings-sheet="labels">Enter your label</button></p>';
 }
 function targetCard(menu,goal,extras=[0,0]){
  const kcal=menu.totals[0]+extras[0], protein=Math.round(menu.totals[1]+extras[1]), sodium=menu.totals[2], target=menu.target, share=target?Math.min(100,Math.round(kcal/target*100)):0, gap=target?kcal-target:0;
@@ -2414,7 +2410,7 @@ function proteinTip(protein){
  const left=ids.filter((_,i)=>entry[mealSlots[i]]!=='done').concat(datedAddOns(today,previousPlan).filter(id=>entry[addOnSlots[id]]!=='done'));
  const short=protein.goal-protein.value-menuSums(left,trim)[1];
  if(short<5)return '';
- const options=[['dahi',150],['dryedamame',25],['paneer',60],['milk',250]].map(([key,g])=>g+' g '+foods[key][0].toLowerCase().replace(/^plain |^unsalted |^reduced-fat unsalted /,'')+' (+'+Math.round(foods[key][2]*g/100)+' g, '+Math.round(foods[key][1]*g/100)+' kcal)');
+ const options=[['dahi',150],['dryedamame',25],['paneer',60],['milk',250]].map(([key,g])=>g+' g '+foods[key][0].toLowerCase().replace(/^plain |^unsalted /,'')+' (+'+Math.round(foods[key][2]*g/100)+' g, '+Math.round(foods[key][1]*g/100)+' kcal)');
  return '<section class="card tip-card" data-protein-tip><span class="tip-icon" aria-hidden="true">'+svg('flame')+'</span><div><h2>Protein top-up</h2><p>Your plan leaves you about '+short+' g short of '+protein.goal+' g today. Quick options: '+options.join(' · ')+'.</p></div></section>';
 }
 function weeklyCheckin(inSheet=false){
@@ -3980,7 +3976,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='54';
+const appVersion='55';
 function storageBytes(){
  try{
   const data=backupData().data;
@@ -4289,7 +4285,7 @@ function settingsSheet(section){
   '<div class="sheet-section"><div class="ui-switch-row" style="padding:4px 0"><span><strong id="sound-lbl">Audio chimes &amp; ticks</strong></span><button type="button" class="switch" role="switch" data-sound-toggle aria-labelledby="sound-lbl" aria-checked="'+(soundPref==='on')+'"><span></span></button></div>'+
   '<div class="ui-switch-row" style="padding:4px 0"><span><strong id="voice-lbl">Voice rest cues</strong></span><button type="button" class="switch" role="switch" data-voice-toggle aria-labelledby="voice-lbl" aria-checked="'+(voiceCoach==='on')+'"><span></span></button></div></div>';
  if(section==='labels')return '<h2 id="sheet-title">Food labels &amp; Watch sync</h2>'+
-  '<p class="fine">Enter values per 100 g from your own labels. Tip: plain 0% Greek yogurt is ~59 kcal / 10.2 g protein / 36 mg sodium; check full-fat vs reduced-fat paneer.</p>'+
+  '<p class="fine">Enter values per 100 g from your own labels. Tip: plain 0% Greek yogurt is ~59 kcal / 10.2 g protein / 36 mg sodium; paneer defaults to an average of common store-bought brands (238 kcal / 14.6 g protein).</p>'+
   '<form id="label-form" class="label-form">'+labelFoods.map(key=>'<fieldset><legend>'+defaultFoods[key][0]+'</legend>'+labelField(key,1,'kcal')+labelField(key,2,'Protein g')+labelField(key,3,'Sodium mg')+'</fieldset>').join('')+
   '<div class="actions"><button class="button primary" type="submit">Save label values</button><button class="button" type="button" data-reset-labels>Use generic values</button></div><p id="label-status" class="fine" role="status"></p></form>'+
   '<div class="sheet-section">'+fold('health-shortcut','Apple Watch sync shortcut','<p>Sync steps, exercise minutes, active energy, resting HR, HRV and sleep from Apple Health without an account.</p>'+shortcutSteps())+'</div>';

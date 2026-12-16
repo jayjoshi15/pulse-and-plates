@@ -138,7 +138,7 @@ assert.equal(setup('#plan').run('idsFor(0,0)[0]'),'edamamedahi');
  const before=storage.get('ff-ready-breakfasts');
  const chilla=setup('#plan');
  const ids=['moongchilla','masoorchilla','toorchilla'];
- assert.equal(chilla.run("JSON.stringify(['moongchilla','masoorchilla','toorchilla'].map(id=>recipes[id].nutrition))"),'[[544,45,140],[551,45,135],[541,43,142]]');
+ assert.equal(chilla.run("JSON.stringify(['moongchilla','masoorchilla','toorchilla'].map(id=>recipes[id].nutrition))"),'[[606,44,143],[614,44,138],[603,42,145]]');
  assert.equal(chilla.run("['moongchilla','masoorchilla','toorchilla'].every(id=>recipes[id].breakfast&&!recipes[id].ready&&recipes[id].items.some(([key])=>key==='paneer')&&!recipes[id].items.some(([key])=>key==='tofu'))"),true);
  chilla.click({week:'1'});
  chilla.click({day:'2'});
@@ -146,7 +146,7 @@ assert.equal(setup('#plan').run('idsFor(0,0)[0]'),'edamamedahi');
  const sheet=chilla.node('#sheet-content').innerHTML;
  assert.equal((sheet.match(/data-choose-breakfast="/g)||[]).length,8);
  assert.match(sheet,/Dal chillas need the dal soaked first/);
- assert.match(sheet,/Toor dal paneer chilla<\/strong><small>541 kcal · 43 g protein · 25 min<\/small><em class="option-change[^"]*">[+−±]\d+ g protein · [+−±]\d+ kcal<\/em>/);
+ assert.match(sheet,/Toor dal paneer chilla<\/strong><small>603 kcal · 42 g protein · 25 min<\/small><em class="option-change[^"]*">[+−±]\d+ g protein · [+−±]\d+ kcal<\/em>/);
  assert.match(sheet,/Lemon chana dahi chaat<\/strong><small>556 kcal · 38 g protein · no cooking/);
  // Filter chips for breakfasts with matches only; the chosen breakfast shows no change line.
  assert.match(sheet,/data-pick-filter="ready"/);
@@ -160,7 +160,7 @@ assert.equal(setup('#plan').run('idsFor(0,0)[0]'),'edamamedahi');
  // Neither auto trim nor lean-out portions change a breakfast.
  assert.equal(chilla.run("trims('toorchilla',true)"),false);
  chilla.run('applyPortions(true)');
- assert.equal(chilla.run("JSON.stringify(recipes.toorchilla.items.find(([key])=>key==='oil'))"),'["oil",5]');
+ assert.equal(chilla.run("JSON.stringify(recipes.toorchilla.items.find(([key])=>key==='oil'))"),'["oil",4]');
  chilla.run('applyPortions(false)');
  // The dry dals sit with the beans in the grocery list, and the method steps get a timer.
  assert.equal(chilla.run("aisleOf('toor')+'|'+aisleOf('masoordal')"),'Beans, grains and flour|Beans, grains and flour');
@@ -174,7 +174,7 @@ assert.equal(setup('#plan').run('idsFor(0,0)[0]'),'edamamedahi');
  if(before===undefined)storage.delete('ff-ready-breakfasts');else storage.set('ff-ready-breakfasts',before);
 }
 // Default Monday matches the hand-checked totals, and the add-on changes them.
-assert.equal(JSON.stringify(setup('#plan').run("sums(['nutsdahi','lemonquinoa','crispquinoa'])")),'[1958,119,344]');
+assert.equal(JSON.stringify(setup('#plan').run("sums(['nutsdahi','lemonquinoa','crispquinoa'])")),'[1995,118,348]');
 app.listeners.change({target:{dataset:{},id:'addon-select',value:'milk'}});
 assert.match(app.node('#main').innerHTML,/Milk &amp; measured nuts top-up|Milk & measured nuts top-up/);
 assert.match(app.run('planOptionsSheet()'),/value="milk" selected/);
@@ -182,8 +182,8 @@ assert.equal(setup('#plan').run('addOn'),'milk');
 app.listeners.change({target:{dataset:{},id:'addon-select',value:'unknown'}});
 assert.equal(app.run('addOn'),'milk');
 // Label values replace the generic food values and recalculate recipes.
-assert.equal(JSON.stringify(app.run("applyLabelValues({paneer:{1:280,2:18}});recipes.lemonquinoa.nutrition")),'[781,39,68]');
-assert.equal(JSON.stringify(app.run("applyLabelValues({});recipes.lemonquinoa.nutrition")),'[716,42,68]');
+assert.equal(JSON.stringify(app.run("applyLabelValues({paneer:{1:280,2:18}});recipes.lemonquinoa.nutrition")),'[780,43,72]');
+assert.equal(JSON.stringify(app.run("applyLabelValues({});recipes.lemonquinoa.nutrition")),'[753,41,72]');
 storage.set('ff-labels',JSON.stringify({tofu:{2:10}}));
 assert.equal(setup('#plan').run('recipes.crispquinoa.nutrition[1]'),33);
 storage.delete('ff-labels');
@@ -194,11 +194,11 @@ lean.listeners.change({target:{dataset:{},id:'goal-select',value:'lean'}});
 assert.equal(lean.run('bodyGoal'),'lean');
 assert.equal(storage.get('ff-goal'),'"lean"');
 assert.equal(lean.run('addOn'),'bowl');
-assert.equal(JSON.stringify(lean.run("recipes.lemonquinoa.items.filter(([key])=>['quinoa','oil','paneer','masoor'].includes(key))")),'[["masoor",190],["paneer",65],["quinoa",105],["oil",9]]');
+assert.equal(JSON.stringify(lean.run("recipes.lemonquinoa.items.filter(([key])=>['quinoa','oil','paneer','masoor'].includes(key))")),'[["masoor",190],["paneer",65],["quinoa",95],["oil",7]]');
 assert.equal(JSON.stringify(lean.run('recipes.nutsdahi.nutrition')),'[537,35,212]');
 assert.equal(JSON.stringify(lean.run('recipes.dahibowl.nutrition')),'[309,25,81]');
 const leanDays=JSON.parse(lean.run("const leanTotals=[];for(let w=0;w<4;w++)for(let d=0;d<7;d++)leanTotals.push(sums(menus[w].sets[cycle[d]].concat(addOnIds())));JSON.stringify(leanTotals)"));
-assert.ok(leanDays.every(([kcal,protein])=>kcal>=1850&&kcal<=2270&&protein>=139&&protein<=170),JSON.stringify(leanDays));
+assert.ok(leanDays.every(([kcal,protein])=>kcal>=1900&&kcal<=2450&&protein>=135&&protein<=170),JSON.stringify(leanDays));
 assert.match(lean.run("settingsSheet('goal')"),/<option value="lean" selected>Lean out<\/option>[\s\S]*Lose about 0\.5 kg a week/);
 const leanPlan=setup('#plan');
 assert.equal(leanPlan.run('bodyGoal'),'lean');
@@ -216,7 +216,7 @@ assert.match(leanPlan.run('trendText()'),/not losing yet.*Keep the protein bowl/
 leanPlan.run("checkins['2026-12-05'].weight=74;checkins['2026-12-06'].weight=74.1");
 assert.match(leanPlan.run('trendText()'),/faster than about 1 kg a week/);
 lean.listeners.change({target:{dataset:{},id:'goal-select',value:'steady'}});
-assert.equal(JSON.stringify(lean.run('recipes.lemonquinoa.nutrition')),'[716,42,68]');
+assert.equal(JSON.stringify(lean.run('recipes.lemonquinoa.nutrition')),'[753,41,72]');
 assert.equal(lean.run('addOn'),'bowl');
 lean.listeners.change({target:{dataset:{},id:'goal-select',value:'bulk'}});
 assert.equal(lean.run('bodyGoal'),'steady');
@@ -312,14 +312,14 @@ app.click({portion:'1'});
 assert.match(app.node('#recipe-content').innerHTML,/56 g Unsalted roasted edamame/);
 const library=setup('#recipes');
 library.listeners.input({target:{id:'search',value:'tofu'}});
-assert.equal((library.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,5);
+assert.equal((library.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,18);
 const prep=setup('#prep');
 prep.click({week:'0'});
 assert.match(prep.node('#main').innerHTML,/grocery-name">Unsalted roasted edamame<\/span><span class="grocery-amount">28 g</);
 // Mon–Wed with the milk add-on: Monday was swapped to the edamame bowl above, so 250 g breakfast milk on Tuesday plus 3 × 250 g add-on milk.
 assert.match(prep.node('#main').innerHTML,/grocery-name">Plain low-fat milk<\/span><span class="grocery-amount">1 kg</);
 assert.match(prep.node('#main').innerHTML,/curd to strain at home/);
-assert.match(prep.run('prepOptionsSheet()'),/This menu week uses about 3 kg of strained dahi, or roughly 6 kg of curd/);
+assert.match(prep.run('prepOptionsSheet()'),/This menu week uses about 3.3 kg of strained dahi, or roughly 6.5 kg of curd/);
 prep.listeners.change({target:{id:'prep-days',value:'7',dataset:{}}});
 assert.match(prep.run('prepRangeSheet()'),/North Indian classics · full week/);
 prep.listeners.change({target:{dataset:{grocery:'dahi'},checked:true}});
@@ -328,7 +328,7 @@ prepReload.click({week:'0'});
 assert.match(prepReload.node('#main').innerHTML,/data-grocery="dahi" checked/);
 // Mixed dal is offered only as a swap: valid, listed in the lunch and dinner sheets, and never on a set menu.
 assert.ok(prepReload.run("validMain('mixeddal')&&!menus.some(m=>m.sets.flat().includes('mixeddal'))"));
-assert.deepStrictEqual(JSON.parse(prepReload.run("JSON.stringify(recipes.mixeddal.nutrition)")),[824,48,86]);
+assert.deepStrictEqual(JSON.parse(prepReload.run("JSON.stringify(recipes.mixeddal.nutrition)")),[876,47,85]);
 assert.match(prepReload.run("mealSwapSheet(1)"),/data-choose-meal="mixeddal"/);
 assert.match(prepReload.run("mealSwapSheet(3)"),/Tomato mixed dal with paneer and rice/);
 assert.equal(prepReload.run("dryGrams('mixdal',230)"),80);
@@ -902,12 +902,12 @@ storage.delete('ff-checkin');
 // Auto trim: more than 150 kcal over the target halves grain and oil at lunch and dinner, then lightens breakfast.
 storage.set('ff-goal','"lean"');storage.set('ff-addon','"bowl"');
 const trim=setup('#plan');
-assert.equal(trim.run("JSON.stringify([dayMenu(0,0,1850).base.slice(0,2),dayMenu(0,0,1850).totals.slice(0,2)])"),'[[2065,138],[1969,136]]');
-assert.equal(trim.run("JSON.stringify(dayMenu(0,0,1500).totals.slice(0,2))"),'[1867,137]');
+assert.equal(trim.run("JSON.stringify([dayMenu(0,0,1900).base.slice(0,2),dayMenu(0,0,1900).totals.slice(0,2)])"),'[[2117,137],[2027,135]]');
+assert.equal(trim.run("JSON.stringify(dayMenu(0,0,1500).totals.slice(0,2))"),'[1925,136]');
 assert.equal(trim.run("dayMenu(0,0,1500).ids.join()"),'edamamedahi,lemonquinoa,crispquinoa');
-assert.equal(trim.run("dayMenu(0,0,1850).ids[0]"),'nutsdahi');
-assert.equal(trim.run("dayMenu(0,0,1920).trim"),false);
-assert.equal(trim.run("JSON.stringify(mealItems('lemonquinoa',true).filter(([key])=>key==='quinoa'||key==='oil'))"),'[["quinoa",80],["oil",7]]');
+assert.equal(trim.run("dayMenu(0,0,1900).ids[0]"),'nutsdahi');
+assert.equal(trim.run("dayMenu(0,0,1970).trim"),false);
+assert.equal(trim.run("JSON.stringify(mealItems('lemonquinoa',true).filter(([key])=>key==='quinoa'||key==='oil'))"),'[["quinoa",75],["oil",5]]');
 trim.click({trimToggle:''});
 assert.equal(storage.get('ff-trim'),'"off"');
 assert.equal(trim.run("dayMenu(0,0,1500).trim"),false);
@@ -924,15 +924,15 @@ assert.match(trimmedPlan,/data-cycle>Walk or rest day: 105 kcal below your daily
 assert.deepEqual(JSON.parse(trim.run("JSON.stringify([0,1,2,3,4,5,6].map(d=>dayMenu(0,d).target))")),[1940,1695,1940,1695,1940,1695,1695]);
 assert.equal(trim.run("[0,1,2,3,4,5,6].reduce((sum,d)=>sum+dayTarget(1800,d),0)"),1800*7);
 assert.equal(trim.run("dayTarget(1550,0)"),1550);
-assert.equal(trim.run("dayMenu(0,0).trim"),false);
-assert.match(trimmedPlan,/<li>.*?<span>Half the quinoa, rice and oil at lunch and dinner<\/span><strong>−96 kcal<\/strong><\/li>/);
+assert.equal(trim.run("dayMenu(0,0).trim"),true); // The lean Monday plans 2,117 kcal, more than 150 over its 1,940 lifting-day target.
+assert.match(trimmedPlan,/<li>.*?<span>Half the quinoa, rice and oil at lunch and dinner<\/span><strong>−90 kcal<\/strong><\/li>/);
 assert.match(trim.run('planOptionsSheet()'),/role="switch" data-trim-toggle aria-labelledby="trim-label" aria-checked="true"/);
 assert.match(trimmedPlan,/lean-out portions · with add-on · trimmed to target/);
 const groceryTrim=trim.run("const trimmed=groceryTotals(0,3);trimMode='off';const full=groceryTotals(0,3);trimMode='auto';JSON.stringify([trimmed.quinoa,full.quinoa,trimmed.oil,full.oil])");
-assert.deepEqual(JSON.parse(groceryTrim),[555,660,42,51]);
+assert.deepEqual(JSON.parse(groceryTrim),[495,640,34,47]);
 // The protein gap names the add-on that closes it for the fewest calories.
 trim.run("bodyGoal='steady';addOn='none';profile={weight:80,height:null}");
-assert.match(trim.run("proteinGap(dayMenu(0,0,null),proteinGoal())"),/15 g short of your 128 g protein goal\. The protein dahi bowl add-on adds 25 g protein and 309 kcal\. <button type="button" class="link-button" data-set-addon="bowl">Use it<\/button>/);
+assert.match(trim.run("proteinGap(dayMenu(0,0,null),proteinGoal())"),/16 g short of your 128 g protein goal\. The protein dahi bowl add-on adds 25 g protein and 309 kcal\. <button type="button" class="link-button" data-set-addon="bowl">Use it<\/button>/);
 trim.click({setAddon:'bowl'});
 assert.equal(storage.get('ff-addon'),'"bowl"');
 assert.match(trim.run("proteinGap(dayMenu(0,0,null),proteinGoal())"),/covers your 128 g protein goal/);
@@ -1510,7 +1510,7 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeBrowse:'all-browse'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v54<\/strong>/);
+assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v55<\/strong>/);
 
 // v45: Expert nutrition review upgrades — Eno sodium, paneer B12, masoor/chana yields, flax+berries dahibowl, Calcium UL & 38g fibre / 2000mg Na watchlist.
 {
@@ -1858,29 +1858,26 @@ assert.match(bp.node('#main').innerHTML,/grocery-card/);
  assert.equal(qaWorkout.node('#focus').open,true);
 }
 
-// Dairy check: with generic dahi and paneer values, Plan vs target says how much protein depends on them and links
-// to the labels sheet. Entering both labels hides it.
+// Dahi check: while dahi uses the generic strained value, Plan vs target says how much protein comes from it, how
+// much lower the day could be with home-set dahi, and links to the labels sheet. Entering a dahi label hides it.
+// Paneer defaults to an average of store-bought brands, so it is not part of the check.
 {
  const dairy=setup('#meals');
- const dairyGrams=()=>{
-  const menu=JSON.parse(dairy.run('JSON.stringify(dayMenu(week,day))')), grams={dahi:0,paneer:0};
-  for(const id of menu.ids.concat(menu.extras))for(const [key,g] of JSON.parse(dairy.run(`JSON.stringify(mealItems('${id}',${JSON.stringify(menu.trim)}))`)))if(key in grams)grams[key]+=g;
-  return grams;
- };
- let grams=dairyGrams();
- for(let d=0;d<7&&!(grams.dahi&&grams.paneer);d++){dairy.run('day='+d);grams=dairyGrams()}
- assert.ok(grams.dahi&&grams.paneer,'A menu day with dahi and paneer');
+ assert.equal(dairy.run('JSON.stringify(foods.paneer)'),'["Paneer",238,14.6,35]');
+ const menu=JSON.parse(dairy.run('JSON.stringify(dayMenu(week,day))'));
+ let grams=0;
+ for(const id of menu.ids.concat(menu.extras))for(const [key,g] of JSON.parse(dairy.run(`JSON.stringify(mealItems('${id}',${JSON.stringify(menu.trim)}))`)))if(key==='dahi')grams+=g;
  const sheet=dairy.run('planNutritionSheet()');
- const drop=Math.round(grams.dahi*(8-3.5)/100+grams.paneer*(23-14)/100);
- assert.match(sheet,new RegExp('data-dairy-check>\\d+ g of this plan’s protein comes from dahi and paneer\\. It assumes strained dahi at 8 g and reduced-fat paneer at 23 g protein per 100 g\\. Home-set dahi has about 3\\.5 g and store-bought paneer often lists 13–17 g, so the day could be up to '+drop+' g lower\\.'));
- assert.match(sheet,/data-settings-sheet="labels">Enter your labels</);
- dairy.run("labelValues={dahi:{2:4},paneer:{2:18}};applyLabelValues(labelValues)");
+ assert.match(sheet,new RegExp('data-dairy-check>'+Math.round(grams*8/100)+' g of this plan’s protein comes from '+grams+' g of dahi\\. It assumes strained dahi at 8 g protein per 100 g\\. Home-set dahi has about 3\\.5 g, so the day could be up to '+Math.round(grams*4.5/100)+' g lower\\. Strain it or use plain Greek yogurt\\.'));
+ assert.match(sheet,/data-settings-sheet="labels">Enter your label</);
+ dairy.run("labelValues={paneer:{2:14}};applyLabelValues(labelValues)");
+ assert.match(dairy.run('planNutritionSheet()'),/data-dairy-check/);
+ dairy.run("labelValues={dahi:{2:10}};applyLabelValues(labelValues)");
  assert.doesNotMatch(dairy.run('planNutritionSheet()'),/data-dairy-check/);
- dairy.run("labelValues={dahi:{2:4}};applyLabelValues(labelValues)");
- const paneerOnly=dairy.run('planNutritionSheet()');
- if(Math.round(grams.paneer*9/100)>=5)assert.match(paneerOnly,/It assumes reduced-fat paneer at 23 g protein per 100 g\. Store-bought paneer often lists 13–17 g, so/);
- else assert.doesNotMatch(paneerOnly,/data-dairy-check/);
  dairy.run("labelValues={};applyLabelValues(labelValues)");
+ // Every paneer dish that now includes tofu cooks it first, and the paneer recipes still carry their protein.
+ for(const id of ['tikka','palak','peas','kadai','tametapaneer','dalpaneer'])assert.match(dairy.run(`recipes.${id}.steps.join(' ')`),/stir-fry|air-fry/i);
+ assert.equal(dairy.run("JSON.stringify(['peas','kadai','tikka'].map(id=>recipes[id].nutrition[1]))"),'[53,55,51]');
 }
 // The new plan: split squats and leg press follow the leg set rules (two sets early, three from week 5 unless blood
 // pressure holds them), and Express still picks four lifts on both new days.

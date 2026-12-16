@@ -119,7 +119,7 @@ async function main() {
   await page.keyboard.press('Escape');
   await page.locator('#sheet').waitFor({state: 'hidden'});
   await page.locator('[data-plan-nutrition]').click();
-  assert.match(await page.locator('#sheet [data-plan-calories]').innerText(), /This plan has 1,958 kcal\. That is 242 kcal below the target\./);
+  assert.match(await page.locator('#sheet [data-plan-calories]').innerText(), /This plan has 1,995 kcal\. That is 205 kcal below the target\./);
   await page.keyboard.press('Escape');
   await page.locator('#sheet').waitFor({state: 'hidden'});
   await page.locator('[data-meal-options]').click();
@@ -127,7 +127,7 @@ async function main() {
   await page.keyboard.press('Escape');
   await page.locator('#sheet').waitFor({state: 'hidden'});
   await page.locator('[data-plan-nutrition]').click();
-  assert.match(await page.locator('#sheet [data-plan-calories]').innerText(), /This plan has 2,199 kcal\. That matches the target\./);
+  assert.match(await page.locator('#sheet [data-plan-calories]').innerText(), /This plan has 2,236 kcal\. That matches the target\./);
   await page.keyboard.press('Escape');
   await page.locator('#sheet').waitFor({state: 'hidden'});
   await page.locator('[data-meal-options]').click();
