@@ -620,31 +620,25 @@ async function todayFlow(browser){
  assert.match(await page.locator('[data-today-sheet="watch"]').innerText(),/9,412 steps · 61 bpm/);
  // Charts live inside Progress detail sheets and answer both pointer and keyboard, with a table view.
  await page.locator('#tabbar').getByRole('link',{name:'Progress',exact:true}).click();
- await page.locator('.segments [aria-current]').filter({hasText:'Trends'}).waitFor();
- await page.locator('[data-progress-sheet="body"]').click();
- const weight=page.locator('#sheet .chart-plot[aria-label^="Weight"]');
+ await page.locator('.ah-pill[data-progress-view="longevity"][aria-pressed="true"]').waitFor();
+ await page.locator('.ah-pill[data-progress-view="body"]').click();
+ const weight=page.locator('main .chart-plot[aria-label^="Weight"]');
  await weight.scrollIntoViewIfNeeded();
  await weight.hover();
- await page.locator('#sheet .chart-plot.active .chart-tip').waitFor({state:'visible'});
+ await page.locator('main .chart-plot.active .chart-tip').waitFor({state:'visible'});
  assert.match(await weight.locator('.chart-tip').innerText(),/70\.2 kg/);
- const weightFigure=page.locator('#sheet figure.chart',{has:page.locator('.chart-plot[aria-label^="Weight"]')});
+ const weightFigure=page.locator('main figure.chart',{has:page.locator('.chart-plot[aria-label^="Weight"]')});
  await weightFigure.locator('.chart-data summary').click();
  assert.match(await weightFigure.locator('.chart-data table').innerText(),/70\.2/);
- assert.match(await page.locator('#sheet .chart-plot[aria-label^="Active minutes"]').getAttribute('aria-label'),/This week so far: 34 of 150 minutes/);
- assert.match(await page.locator('#sheet [aria-labelledby="measurement-title"]').innerText(),/No waist, chest or arm measurements/);
- await page.keyboard.press('Escape');
- await page.locator('#sheet').waitFor({state:'hidden'});
- await page.locator('[data-progress-sheet="bp"]').click();
- const pressure=page.locator('#sheet .chart-plot[aria-label^="Blood pressure"]');
+ assert.match(await page.locator('main .chart-plot[aria-label^="Active minutes"]').getAttribute('aria-label'),/This week so far: 34 of 150 minutes/);
+ assert.match(await page.locator('main [aria-labelledby="measurement-title"]').innerText(),/No waist, chest or arm measurements/);
+ await page.locator('.ah-pill[data-progress-view="bp"]').click();
+ const pressure=page.locator('main .chart-plot[aria-label^="Blood pressure"]');
  await pressure.focus();
  assert.match(await pressure.locator('.chart-tip').innerText(),/118 mm Hg\s+Top[\s\S]*76 mm Hg\s+Bottom/);
- await page.keyboard.press('Escape');
- await page.locator('#sheet').waitFor({state:'hidden'});
- await page.locator('[data-progress-sheet="streak"]').click();
- assert.equal(await page.locator('#sheet .heatmap').count(),1);
- await page.keyboard.press('Escape');
- await page.locator('#sheet').waitFor({state:'hidden'});
- await page.locator('.segments').getByRole('link',{name:'Calendar',exact:true}).click();
+ await page.locator('.ah-pill[data-progress-view="streak"]').click();
+ assert.equal(await page.locator('main .heatmap').count(),1);
+ await page.locator('.ah-pill[data-progress-view="calendar"]').click();
  await page.locator('[data-cal-month-sheet]').waitFor();
  assert.equal(await page.locator('#tabbar [aria-current]').innerText(),'Progress');
  await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
@@ -665,7 +659,7 @@ async function todayFlow(browser){
  assert.equal(await fits(page),true);
  await page.locator('#tabbar').getByRole('link',{name:'Gym',exact:true}).click();
  await page.locator('[data-bp-check]').waitFor();
- assert.match(await page.locator('[data-bp-check]').innerText(),/118\/76 mm Hg/);
+ assert.match(await page.locator('[data-bp-check]').innerText(),/BP, mm Hg\s+118\/76/);
  assert.deepEqual(errors,[]);
  await page.close();
 }
@@ -1013,6 +1007,51 @@ async function v51Flow(browser){
  await page.close();
 }
 
+// v52: the large-graphic pages on Meals, Gym and Progress.
+async function v52Flow(browser){
+ for(const [width,height] of [[390,844],[375,667],[320,693]]){
+  const page=await open(browser,{viewport:{width,height},isMobile:true,hasTouch:true});
+  page.setDefaultTimeout(8000);
+  await page.clock.setFixedTime(new Date(2026,11,7,9,0));
+  const errors=await load(page,'#gym',sampleRecords());
+  // Start must be reachable without scrolling, clear of the tab bar, on every phone.
+  const start=await page.locator('[data-focus-start]').boundingBox(), tabs=await page.locator('#tabbar').boundingBox();
+  if(height>=800)assert.ok(start.y+start.height<=tabs.y,'Start workout sits under the tab bar at '+width+'x'+height);
+  assert.equal(await fits(page),true);
+  // Progress pills switch in place; every page has one title and stays within the screen.
+  await page.evaluate(()=>{location.hash='progress'});
+  for(const view of ['body','bp','lifts','muscle','streak','target','longevity']){
+   await page.locator('.ah-pill[data-progress-view="'+view+'"]').click();
+   await page.locator('.ah-pill[data-progress-view="'+view+'"][aria-pressed="true"]').waitFor();
+   assert.equal(await page.locator('main .hp-title').count(),1,view);
+   const wide=await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(el=>{const r=el.getBoundingClientRect();return r.width&&r.right>innerWidth+1&&!el.closest('.ah-pill-rail,.hp-figure,.chart-data,svg')}).map(el=>el.className||el.tagName));
+   assert.deepEqual(wide,[],view+' at '+width);
+  }
+  // Tapping Progress again returns to its first page; Calendar is in the same row.
+  await page.locator('.ah-pill[data-progress-view="bp"]').click();
+  await page.locator('#tabbar').getByRole('link',{name:'Progress',exact:true}).click();
+  await page.locator('.ah-pill[data-progress-view="longevity"][aria-pressed="true"]').waitFor();
+  await page.locator('.ah-pill[data-progress-view="calendar"]').click();
+  await page.locator('[data-cal-month-sheet]').waitFor();
+  await page.locator('.ah-pill[data-progress-view="streak"]').click();
+  await page.locator('.hp-p-streak').waitFor();
+  // Meals: the plate shows the next uneaten meal, and ticking groceries updates the ring.
+  await page.evaluate(()=>{location.hash='plan'});
+  assert.equal(await page.locator('.hp-plan .hp-title').innerText(),'Lunch Is Next');
+  await page.evaluate(()=>{location.hash='prep'});
+  const left=()=>page.locator('.hp-groceries .hp-ring strong').innerText().then(Number);
+  const before=await left();
+  await page.locator('.ui-aisle summary').first().click();
+  await page.locator('.grocery label').first().click();
+  assert.equal(await left(),before-1);
+  await page.evaluate(()=>{location.hash='menu'});
+  await page.locator('[data-menu-bar="2"]').click();
+  await page.locator('#sheet[open]').waitFor();
+  assert.deepEqual(errors,[]);
+  await page.close();
+ }
+}
+
 async function main(){
  const server=await serve();
  site='http://127.0.0.1:'+server.address().port+'/';
@@ -1087,6 +1126,7 @@ async function main(){
   await askFlow(browser);
   await v50AuditFlow(browser);
   await v51Flow(browser);
+  await v52Flow(browser);
   await screenshots(browser);
   console.log('PASS: Chromium Today rings, week strip, task toggles, check-in, Health paste, chart readouts, heatmap, four-tab bar and profile menu, meal cards with photos, flip, breakfast and lunch pickers with filter chips, choosing from Today, the My menu week planner with same breakfast, repeat and reset, step-by-step cook mode with arrow keys and Mark as eaten, list view, add-ons, recipes, groceries with pantry, schedule, live 3D figures and posters, set logging in kg and lb, rest timer, calendar navigation, profile, label values, backup export, Ask Claude share and copy, and 320–1280 px layouts.');
  }finally{

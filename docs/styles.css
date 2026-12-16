@@ -1129,10 +1129,10 @@ dialog.focus[data-rest-phase=done]{box-shadow:inset 0 0 0 3px rgba(168,255,4,.85
 .atlas-canvas:active{cursor:grabbing}
 .atlas-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .atlas-mode{display:grid;grid-template-columns:1fr 1fr;min-width:160px;padding:3px;border-radius:999px;background:rgba(255,255,255,.1)}
-.atlas-mode button{min-height:32px;padding:4px 12px;border:0;border-radius:999px;background:transparent;color:rgba(255,255,255,.68);font-size:.8rem;font-weight:700;cursor:pointer}
+.atlas-mode button{min-height:44px;padding:4px 12px;border:0;border-radius:999px;background:transparent;color:rgba(255,255,255,.68);font-size:.8rem;font-weight:700;cursor:pointer}
 .atlas-mode button[aria-selected=true]{background:#a8ff04;color:#000}
 .atlas-views{display:flex;gap:5px}
-.atlas-views .chip{min-height:32px;padding:4px 11px;font-size:.76rem;background:rgba(255,255,255,.1);color:#fff}
+.atlas-views .chip{min-height:44px;padding:4px 11px;font-size:.76rem;background:rgba(255,255,255,.1);color:#fff}
 .atlas-views .chip[aria-pressed=true]{background:#a8ff04;color:#000}
 .atlas-legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;color:rgba(255,255,255,.68);font-size:.74rem}
 .atlas-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px;vertical-align:-1px}
@@ -1409,11 +1409,13 @@ dialog.focus[data-rest-phase=done]{box-shadow:inset 0 0 0 3px rgba(168,255,4,.85
 .gs-body>*{flex:none}
 .focus-stage.gs-hero{position:relative;flex:1 1 46vh;width:calc(100% + 36px);max-height:52vh;min-height:150px;margin:0 -18px 14px;border-radius:0;background:#000;overflow:hidden}
 .focus-stage.gs-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.62),transparent 26%,transparent 80%,#000);pointer-events:none;z-index:1}
-/* The poster holds two square poses side by side. At double width the first one fills the stage; a wide, short stage shows both. */
+/* The poster holds two square poses side by side. The first is shown whole and centred, so no head or hand is cut off; a wide, short stage shows both. */
 .gs-hero .focus-figure,.gs-hero canvas.focus-figure{position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto;border-radius:0}
-.gs-hero{container-type:size}
-.gs-hero img.focus-figure{width:200%;max-width:none;object-fit:cover;object-position:0 50%}
-@container (min-aspect-ratio:3/2){.gs-hero img.focus-figure{width:100%;object-position:50% 50%}}
+:is(.gs-hero,.hp-figure){container-type:size}
+#focus .gs-hero img.focus-figure,.hp-figure img{--side:min(100cqh,100cqw);position:absolute;inset:auto;top:calc(50% - var(--side)/2);left:calc(50% - var(--side)/2);width:calc(var(--side)*2);max-width:none;height:var(--side);object-fit:fill;-webkit-mask:linear-gradient(90deg,transparent,#000 6%,#000 44%,transparent 50%);mask:linear-gradient(90deg,transparent,#000 6%,#000 44%,transparent 50%)}
+/* Leave room for the set counter above a standing pose. */
+#focus .gs-hero img.focus-figure{--side:min(100cqh - 34px,100cqw);top:calc(100% - var(--side))}
+@container (min-aspect-ratio:8/5){#focus .gs-hero img.focus-figure{top:0;left:0;width:100%;height:100%;object-fit:contain;-webkit-mask:none;mask:none}}
 .gs-hero .figure-phase{left:18px;top:calc(max(10px,env(safe-area-inset-top)) + 54px);z-index:2}
 @media (min-width:660px){.focus-stage.gs-hero{width:100%;margin-inline:0;border-radius:0 0 22px 22px}}
 .focus-play-chip.gs-play-btn{right:18px;bottom:14px;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(28,28,34,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.26),0 4px 14px rgba(0,0,0,.45)}
@@ -1689,3 +1691,49 @@ dialog.focus[data-rest-phase=done]{box-shadow:inset 0 0 0 3px rgba(168,255,4,.85
 /* Tab labels stop growing at 13 px, like the system tab bar, so four of them always fit. */
 @media (max-width:759px){.tabbar a{font-size:clamp(11px,.6875rem,13px)}}
 .ah-sleep-ring.is-empty circle{opacity:.3}
+
+/* Large graphics shared by Meals, Gym and Progress. */
+.hp-ring,.hp-plate{position:relative;width:min(58vw,240px);aspect-ratio:1}
+.hp-ring{--rc:var(--accent)}
+.hp-ring-workout{--rc:var(--ring-workout)}.hp-ring-nutrition{--rc:var(--good)}.hp-ring-calories{--rc:var(--ring-calories)}
+.hp-ring svg{display:block;width:100%;height:100%}
+.hp-ring circle{fill:none;stroke-width:18}
+.hp-ring .ring-off{stroke:var(--fill)}
+.hp-ring .ring-on{stroke:var(--rc);stroke-linecap:round}
+.hp-ring>span{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center}
+.hp-ring strong{font-size:min(13vw,56px);font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.hp-ring small{margin-top:6px;color:var(--muted);font-size:min(3.8vw,15px);font-weight:600}
+.hp-plate .hp-ring{position:absolute;inset:0;width:100%}
+.hp-plate .hp-ring circle{stroke-width:8;stroke-linecap:round}
+.hp-plate>span{position:absolute;inset:9%;overflow:hidden;border-radius:50%}
+.hp-plate .meal-photo,.hp-plate .meal-art{width:100%;height:100%;object-fit:cover}
+/* The stage stays dark in both themes, like the poster it frames. */
+.hp-figure{position:relative;width:100%;max-width:420px;aspect-ratio:5/4;max-height:34vh;overflow:hidden;border-radius:26px;background:#000}
+.hp-figure span{position:absolute;inset:auto 0 0;padding:34px 16px 13px;background:linear-gradient(transparent,rgba(0,0,0,.86));color:#fff;font-size:.875rem;font-weight:600}
+.hp-number{display:flex;align-items:baseline;justify-content:center;gap:8px;padding:26px 0 12px}
+.hp-number strong{font-size:min(23vw,96px);font-weight:700;line-height:1;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.hp-number small{color:var(--muted);font-size:1.375rem;font-weight:600}
+.hp .lon-flower{width:min(70vw,290px);height:auto;filter:none}
+.lon-core{fill:var(--bg)}
+.lon-dot{flex:none;width:12px;height:12px;margin:0 10px;border-radius:50%}
+.hp-week{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:end;width:100%;height:170px}
+.hp-week button{position:relative;display:flex;align-items:flex-end;justify-content:center;height:100%;padding:0;border:0;background:none}
+.hp-week i{display:flex;flex-direction:column;gap:2px;width:calc(100% - 10px);border-radius:8px;overflow:hidden}
+.part-0{background:#34c759}.part-1{background:#00a5a5}.part-2{background:#0a6cff}.part-3{background:#a259ff}
+.hp-key{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin:10px 0 0;color:var(--muted);font-size:.8125rem;font-weight:600}
+.hp-key span{display:inline-flex;align-items:center;gap:6px}
+.hp-key b{width:10px;height:10px;border-radius:3px}
+.hp-goal{position:absolute;z-index:1;left:0;right:0;border-top:1.5px dashed var(--ink);pointer-events:none}
+.hp-goal small{position:absolute;right:0;bottom:5px;padding:2px 7px;border-radius:7px;background:var(--bg);font-size:.75rem;font-weight:650}
+.hp-days-full{width:100%;margin-right:0}
+.hp-stats-3{grid-template-columns:repeat(auto-fit,minmax(min(100%,6.2rem),1fr))}
+.hp-stats-3 dd{font-size:1.0625rem}
+.hp.ui-hero{display:block;overflow:visible;margin:0 auto var(--sp-4);padding:0;border-radius:0;background:none;box-shadow:none}
+.hp.ui-hero::before{display:none}
+.hp>.card,.hp>.ah-card{margin:0 0 var(--sp-3)}
+.hp-menu .hp-art,.hp-gym .hp-art{margin-top:4px}
+.ah-pill-icon.tone-body,.ah-pill-icon.tone-heart,.ah-pill-icon.tone-activity,.ah-pill-icon.tone-nutrition,.ah-pill-icon.tone-calories,.ah-pill-icon.tone-sleep{color:var(--tone)}
+.hp-gym .ui-hero-actions{margin:14px 0 18px}
+.hp-gym .kicker{margin-bottom:2px}
+.hp-gym .hp-art{margin-bottom:14px}
+.head-right .card-link{margin-inline:0}

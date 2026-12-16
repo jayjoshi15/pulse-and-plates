@@ -135,11 +135,9 @@ async function main() {
   await page.goto(root);
   await page.locator('.rings-card').waitFor();
   await page.getByRole('link',{name:'Progress',exact:true}).first().click();
-  await page.locator('[data-progress-sheet="body"]').click();
-  await page.locator('#sheet [data-measure="waist"]').waitFor();
-  assert.match(await page.locator('#sheet [data-measure="waist"]').innerText(),/81\.5 cm/);
-  await page.keyboard.press('Escape');
-  await page.locator('#sheet').waitFor({state: 'hidden'});
+  await page.locator('.ah-pill[data-progress-view="body"]').click();
+  await page.locator('main [data-measure="waist"]').waitFor();
+  assert.match(await page.locator('main [data-measure="waist"]').innerText(),/81\.5 cm/);
   await page.goto(root);
 
   await context.setOffline(true);

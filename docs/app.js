@@ -748,7 +748,15 @@ function plan(){
  const lowNote=microSummary(micro,covered);
  const viewKey=week+':'+day;
  const start=carouselAt?.key===viewKey?Math.min(carouselAt.index,meals.length-1):isToday?Math.max(0,meals.findIndex(meal=>meal.slot===currentMealSlot())):0;
- const nextMeal=meals[Math.max(0,start)]||meals[0];
+ const entry=isToday?log[today]||{}:{}, isDone=meal=>entry[meal.label==='Add-on'?addOnSlots[meal.id]:meal.slot]==='done';
+ const doneCount=meals.filter(isDone).length, allDone=isToday&&doneCount===meals.length;
+ // The next meal is the first one not eaten, starting from the current time of day.
+ const nextMeal=isToday?meals.slice(Math.max(0,start)).find(meal=>!isDone(meal))||meals.find(meal=>!isDone(meal))||meals[0]:meals[0];
+ const [nextKcal,nextProtein]=mealNutrition(nextMeal.id,menu.trim), nextRecipe=recipes[nextMeal.id];
+ const hero=heroPage('plan',{level:2,art:'<div class="hp-plate">'+ringArt(isToday?doneCount/meals.length:0,null,'','nutrition',meals.length)+'<span>'+mealArt(nextMeal.id)+'</span></div>',
+  title:allDone?'All Meals Done':isToday?nextMeal.label+' Is Next':dayNames[day]+'’s Meals',
+  lead:allDone?'Everything planned for today is ticked off.':isToday?nextRecipe.name+' · '+(nextRecipe.ready?'no cooking':nextRecipe.time+' min')+' · '+nextProtein+'\u00a0g\u00a0protein':meals.length+' meals, starting with '+nextRecipe.name.toLowerCase()+'.',
+  stats:[['Planned',kcalText(totalKcal),menu.target?'Target '+kcalText(menu.target):''],['Protein',totalPro+' g',goal?'Goal '+goal+' g':'']]});
  const listRows=meals.map(meal=>{
   const r=recipes[meal.id], [kcal,protein]=mealNutrition(meal.id,menu.trim);
   const slotKey=meal.label==='Add-on'?'addon':meal.slot;
@@ -762,11 +770,11 @@ function plan(){
  '<div class="ui-stepper"><button type="button" class="ui-stepper-nav" data-plan-step="-1" aria-label="Previous day">‹</button>'+
  '<button type="button" class="ui-stepper-mid" data-plan-picker><strong>'+(isToday?'Today · ':'')+dayNames[day]+' · Week '+(week+1)+chevDown+'</strong><small>'+currentMenus()[week].name+(menu.trim?' · Trimmed':'')+'</small></button>'+
  '<button type="button" class="ui-stepper-nav" data-plan-step="1" aria-label="Next day">›</button></div>'+
- (mealView==='cards'?mealCarousel(meals,menu.trim,start):'<div class="ui-list" role="region" aria-label="Meals for '+dayNames[day]+'">'+listRows+'</div>'+
+ (mealView==='cards'?mealCarousel(meals,menu.trim,start):hero+'<div class="ui-list" role="region" aria-label="Meals for '+dayNames[day]+'">'+listRows+'</div>'+
   (nextMeal?'<div class="ui-primary-bar"><button type="button" class="button primary" data-cook="'+nextMeal.id+'"'+(menu.trim?' data-trim':'')+'>'+svg('cook')+(recipes[nextMeal.id].ready?'Assemble ':'Cook ')+nextMeal.label.toLowerCase()+'</button></div>':''))+
  '<div class="ui-list"><button type="button" class="ui-row" data-plan-nutrition>'+
  '<span class="ui-row-ic tone-nutrition" aria-hidden="true">'+svg('flame')+'</span>'+
- '<span class="ui-row-body"><span class="ui-row-title">'+kcalText(totalKcal)+' · '+totalPro+' g protein</span><span class="ui-row-sub">'+(menu.target?'Target '+kcalText(menu.target)+' · ':'')+(goal?'Goal '+goal+' g · ':'')+lowNote+'</span></span>'+
+ '<span class="ui-row-body"><span class="ui-row-title">Nutrition details</span><span class="ui-row-sub">'+kcalText(totalKcal)+' · '+totalPro+' g protein · '+lowNote+'</span></span>'+
  chevRight+'</button></div></section>';
 }
 // Picker filters. A recipe can match several; chips with no matching recipes are left out.
@@ -862,7 +870,8 @@ function menuDaySheet(w,d){
 function myMenu(){
  const {monday,ahead}=menuWeekStart(week), goal=proteinGoal(), picks=weekPicks(week);
  const totals=days.map((_,d)=>dayMenu(week,d).totals), average=i=>Math.round(totals.reduce((sum,t)=>sum+t[i],0)/7);
- const when=['this week','next week','in 2 weeks','in 3 weeks'][ahead];
+ const menuAddOn=days.some((_,d)=>dayMenu(week,d).extras.length);
+ const when=['this week','next week','in 2 weeks','in 3 weeks'][ahead], top=Math.max(goal||0,...totals.map(t=>t[1]))*1.08;
  const rows=days.map((name,d)=>{
   const date=offset(monday,d), key=dateKey(date), entry=log[key]||{}, menu=dayMenu(week,d);
   const eaten=slot=>ahead===0&&entry[slot]==='done';
@@ -879,6 +888,11 @@ function myMenu(){
   '<div class="ui-stepper"><button type="button" class="ui-stepper-nav" data-week-step="-1" aria-label="Previous week">‹</button>'+
   '<button type="button" class="ui-stepper-mid" data-week-picker><strong>Week '+(week+1)+' of 4'+chevDown+'</strong><small>'+currentMenus()[week].name+' · '+dateRange(monday,offset(monday,6))+' ('+when+')</small></button>'+
   '<button type="button" class="ui-stepper-nav" data-week-step="1" aria-label="Next week">›</button></div>'+
+  heroPage('menu',{level:2,art:'<div class="hp-week">'+(goal?'<span class="hp-goal" style="bottom:'+Math.min(96,goal/top*100).toFixed(1)+'%"><small>Goal '+goal+' g</small></span>':'')+totals.map((t,d)=>{
+    const menu=dayMenu(week,d), parts=menu.ids.map(id=>mealNutrition(id,menu.trim)[1]), extra=Math.max(0,t[1]-parts.reduce((a,b)=>a+b,0));
+    return '<button type="button" data-menu-bar="'+d+'" aria-label="'+dayNames[d]+', '+Math.round(t[1])+' g protein: breakfast '+parts[0]+', lunch '+parts[1]+', dinner '+parts[2]+'"><i style="height:'+(t[1]/top*100).toFixed(1)+'%">'+[extra,parts[2],parts[1],parts[0]].map((grams,n)=>grams>.5?'<b class="part-'+(3-n)+'" style="flex:'+grams+'"></b>':'').join('')+'</i></button>';
+   }).join('')+'</div><div class="hp-days hp-days-full" aria-hidden="true">'+days.map(name=>'<span>'+name.slice(0,1)+'</span>').join('')+'</div><p class="hp-key">'+['Breakfast','Lunch','Dinner'].map((name,n)=>'<span><b class="part-'+n+'"></b>'+name+'</span>').join('')+(menuAddOn?'<span><b class="part-3"></b>Add-on</span>':'')+'</p>',
+   title:average(1)+' g of Protein a Day',lead:goal?totals.filter(t=>Math.round(t[1])>=goal).length+' of 7 days reach your '+goal+' g goal, at about '+kcalText(average(0))+' a day.':'About '+kcalText(average(0))+' a day on average.'})+
   '<div class="ui-list" role="region" aria-label="Days in menu week '+(week+1)+'">'+rows+'</div>'+
   '<p class="ui-foot-note"><span>Average a day: <strong>'+kcalText(average(0))+'</strong> · <strong>'+average(1)+' g protein</strong></span><span>'+(picks?picks+' picks':'Menu default')+'</span></p>'+
   '<p class="fine" id="menu-status" role="status"></p>';
@@ -1182,9 +1196,13 @@ function prep(){
  const homeRow=home.length?'<details class="ui-aisle" id="pantry-home"'+openAttr('pantry-home')+'><summary>Already at home<small>'+home.length+' items</small></summary><div class="ui-aisle-body"><ul class="checklist">'+home.map(row).join('')+'</ul></div></details>':'';
  return head('Meals',segments('plan'),moreButton('data-prep-options','List options'))+
  '<div class="ui-bar-row">'+prepToggle()+'<button type="button" class="ui-range-btn" data-prep-range-sheet>'+rangeShort+chevDown+'</button></div>'+
- (prepView==='batch'?batchPrep():
+ (prepView==='batch'?batchPrep():groceryHero(checkedBuy,toBuy.length,rangeShort)+
  '<div class="ui-list grocery-card" role="region" aria-label="Shopping list by aisle">'+(aisleRows||'<div class="ui-empty"><strong>Everything is at home</strong><p>Open Already at home below to move items back to your list.</p></div>')+homeRow+'</div>'+
  '<p class="ui-foot-note"><span data-grocery-count>'+groceryCount(checkedBuy,toBuy.length)+'</span><span>Tap an aisle to check off items</span></p><p class="fine" id="list-status" role="status"></p>');
+}
+function groceryHero(done,total,range){
+ const left=total-done;
+ return heroPage('groceries',{level:2,art:ringArt(total?done/total:1,left,left===1?'item left':'items left','nutrition'),title:!total?'Nothing to Buy':!left?'Shopping Done':done?'Keep Going':total+(total===1?' Thing':' Things')+' to Buy',lead:!total?'Everything on this list is already at home.':'For '+range.replace(' (28d)','')+'. '+(left?'Open an aisle to tick things off.':'Everything on the list is ticked.')});
 }
 const groceryCount=(done,total)=>done+' of '+total+' checked';
 function setCount(date){
@@ -1435,7 +1453,6 @@ function pullUpPicker(date){
   '<ol class="type-steps">'+pullUpTypes[type].steps.map(step=>'<li>'+step+'</li>').join('')+'</ol>'+
   '<p class="fine">'+(locked?'Undo today’s sets to change the type. ':'')+'Band and slow-lowering sets stay separate, so they never change your assistance records.</p>';
 }
-const setsLogged=n=>n+(n===1?' set':' sets')+' logged';
 const posterThumb=key=>'<img class="lift-thumb" src="assets/figures/'+key+'.webp" width="96" height="48" alt="" loading="lazy" decoding="async">';
 // Custom machine weight stack pin snapping (stored in kg, sorted ascending).
 function stackStep(key,currentKg,dir){
@@ -1726,7 +1743,7 @@ function gym(){
    '<small aria-hidden="true">'+name.slice(0,1)+'</small><strong>'+d.getDate()+'</strong><i aria-hidden="true"></i></button>';
  }).join('');
  const phase=week12===null?'Program not started':week12<1?'Starts '+shortDate.format(dateFrom(programStart)):'Program week '+week12+(lightWeek(week12)?' · Light week':'')+(plan.express?' · Express':'');
- const planned=sets.reduce((sum,n)=>sum+n,0);
+ const planned=sets.reduce((sum,n)=>sum+n,0), next=keys.findIndex((key,i)=>loggedSets(dateId,key).length<sets[i]);
  const gate=trainingGate(dateId);
  const stopBanner=gate&&(gate.level==='exercise'||(gate.level==='lifting'&&keys.length))?'<div class="alert alert-stop" role="note" data-bp-check><strong>Blood pressure check</strong><p>'+gate.text+'</p></div>':'';
  const liftRows=keys.map((key,i)=>{
@@ -1740,12 +1757,15 @@ function gym(){
  return head('Gym','',moreButton('data-gym-options','Gym options',Boolean(expressLog[dateId]||reschedule[dateId]==='travel')))+
  '<div class="ui-day-strip workout-week" role="group" aria-label="Weekly workouts">'+weekPills+'</div>'+
  (dateId===today?readinessLine():'')+stopBanner+missedCard(dateId)+
- '<section class="ui-hero'+(keys.length?' is-lift':' is-walk')+'" data-swipe-day="gym" aria-labelledby="workout-title"><div class="ui-hero-top"><div><span class="kicker" data-program-week>'+dayDate.format(date)+' · '+phase+'</span><h2 id="workout-title">'+workout.name+'</h2>'+
- '<p class="ui-hero-meta">'+(plan.express?'About 25 min':workout.duration)+(keys.length?' · '+keys.length+' exercises · <span data-set-count>'+setsLogged(setCount(dateId))+'</span> of '+planned:'')+(gate&&gate.level==='ok'?'<span data-bp-check> · BP '+gate.reading+'</span>':'')+'</p></div></div>'+
+ '<section class="hp hp-gym ui-hero'+(keys.length?' is-lift':' is-walk')+'" data-swipe-day="gym" aria-labelledby="workout-title"><div class="hp-art">'+
+ (keys.length?figureArt(next<0?keys[0]:keys[next],next<0?'All sets logged':(setCount(dateId)?'Next: ':'First: ')+lifts[keys[next]].name):ringArt(Math.min(1,activeMinutes(dateId)/30),activeMinutes(dateId),'of 30 min','workout'))+'</div>'+
+ '<span class="kicker" data-program-week>'+dayDate.format(date)+' · '+phase+'</span><h2 class="hp-title" id="workout-title">'+workout.name+'</h2>'+
+ (done?'<p class="hp-lead">Workout done. Nice work.</p>':'')+
  '<div class="ui-hero-actions">'+(keys.length
-  ?'<button type="button" class="button primary" data-focus-start="'+dateId+'">'+svg('play')+'Start workout</button><button type="button" class="button" data-finish-workout="'+dateId+'"'+(done?' disabled':'')+'>'+(done?'Workout done':'Mark workout done')+'</button>'
-  :'<button type="button" class="button primary" data-add-minutes="30" data-date="'+dateId+'">Log 30 min walk</button><button type="button" class="button" data-finish-workout="'+dateId+'"'+(done?' disabled':'')+'>'+(done?'Workout done':'Mark workout done')+'</button>')+
- '</div></section>'+
+  ?'<button type="button" class="button primary" data-focus-start="'+dateId+'">'+svg('play')+(setCount(dateId)&&next>=0?'Continue workout':'Start workout')+'</button>':'<button type="button" class="button primary" data-add-minutes="30" data-date="'+dateId+'">Log 30 min walk</button>')+
+  '<button type="button" class="button" data-finish-workout="'+dateId+'"'+(done?' disabled':'')+'>'+(done?'Workout done':'Mark workout done')+'</button></div>'+
+ '<dl class="hp-stats hp-stats-3"><div><dt>Time</dt><dd>'+(plan.express?'About 25 min':workout.duration)+'</dd></div>'+(keys.length?'<div><dt>Exercises</dt><dd>'+keys.length+' exercises</dd></div><div><dt>Progress</dt><dd><span data-set-count>'+setCount(dateId)+'</span> of '+planned+' sets</dd></div>':'')+
+ (gate&&gate.level==='ok'?'<div data-bp-check><dt>BP, mm Hg</dt><dd>'+gate.reading.replace(' mm Hg','')+'</dd></div>':'')+'</dl></section>'+
  (tuesdayStarts.includes(dateKey(offset(date,-1)))&&workout.lifts.includes('cableCurl')?'<p class="hint" data-light-arms>Trained Upper A yesterday: keep arm sets light (3–4 reps in reserve).</p>':'')+
  legsNote(dateId,week12,keys)+
  (keys.length?'<div class="ui-list" role="region" aria-label="Exercises">'+liftRows+'</div>'
@@ -2008,8 +2028,11 @@ function renderFocus(){
  if(!focusSession)return;
  // A message shown inside Focus Mode (a new best, a timer) must outlive the redraw that follows it.
  const note=document.querySelector('#toast'), keepNote=Boolean(note&&note.parentElement&&note.parentElement===focusDialog);
+ const held=document.activeElement&&focusDialog.contains?.(document.activeElement)&&document.activeElement.closest?.('form');
  focusDialog.innerHTML=focusView();
  if(keepNote)focusDialog.append(note);
+ // The redraw removes the button just pressed. Keep the keyboard and VoiceOver in the form instead of at the top of the page.
+ if(held)focusDialog.querySelector('.gs-save-pill')?.focus({preventScroll:true});
  focusDialog.setAttribute('aria-labelledby','focus-title');
  bindFigures(focusDialog);
  if(restEnd>Date.now())updateRest();
@@ -2185,7 +2208,7 @@ function tracker(){
    '<small aria-hidden="true">'+name.slice(0,1)+'</small><strong>'+d.getDate()+'</strong><i aria-hidden="true"></i></button>';
  }).join('');
  const offReason=daysOff[selectedDate];
- return head('Progress',segments('progress'),moreButton('data-tracker-options','Calendar options'))+
+ return head('Progress','',moreButton('data-tracker-options','Calendar options'))+progressRail()+
  '<div class="ui-stepper"><button type="button" class="ui-stepper-nav" data-cal-week="-7" aria-label="Previous week">‹</button>'+
  '<button type="button" class="ui-stepper-mid" data-cal-month-sheet><strong>'+fmt.format(date)+' · Month'+chevDown+'</strong><small>'+dateRange(monday,offset(monday,6))+'</small></button>'+
  '<button type="button" class="ui-stepper-nav" data-cal-week="7" aria-label="Next week">›</button></div>'+
@@ -2738,11 +2761,18 @@ function readinessGauge(state,mini=false){
   '<text x="100" y="98" text-anchor="middle">'+(state?score:'—')+'</text></svg>';
 }
 // Shared layout for a Today page: one large graphic, what it means, one sentence, then the numbers.
-function heroPage(kind,{art,title,lead,stats=[],body='',actions=''}){
+function heroPage(kind,{art,title,lead,stats=[],body='',actions='',level=1}){
  return '<section class="hp hp-'+kind+' ah-'+kind+'" aria-labelledby="hp-title"><div class="hp-art">'+art+'</div>'+
-  '<h1 class="hp-title" id="hp-title">'+title+'</h1><p class="hp-lead">'+lead+'</p>'+
+  '<h'+level+' class="hp-title" id="hp-title">'+title+'</h'+level+'>'+(lead?'<p class="hp-lead">'+lead+'</p>':'')+
   (stats.length?'<dl class="hp-stats">'+stats.map(([label,value,note,tone])=>'<div'+(tone?' class="tone-'+tone+'"':'')+'><dt>'+label+'</dt><dd>'+value+(note?'<small>'+note+'</small>':'')+'</dd></div>').join('')+'</dl>':'')+
   body+(actions?'<div class="actions hp-actions">'+actions+'</div>':'')+'</section>';
+}
+// One ring with a number in the middle. parts splits it into that many pieces, for things you count.
+function ringArt(share,big,small,tone='accent',parts=0){
+ const part=Math.max(0,Math.min(1,share||0)), size=parts?100/parts:100, gap=parts>1?5.5:0;
+ const arcs=parts?Array.from({length:parts},(_,i)=>'<circle class="'+(i<Math.round(part*parts)?'ring-on':'ring-off')+'" cx="80" cy="80" r="68" pathLength="100" stroke-dasharray="'+(size-gap).toFixed(2)+' '+(100-size+gap).toFixed(2)+'" stroke-dashoffset="'+(-(i*size+gap/2)).toFixed(2)+'" transform="rotate(-90 80 80)"/>').join('')
+  :'<circle class="ring-off" cx="80" cy="80" r="68"/>'+(part>0?'<circle class="ring-on" cx="80" cy="80" r="68" pathLength="100" stroke-dasharray="'+(part*100).toFixed(1)+' 100" transform="rotate(-90 80 80)"/>':'');
+ return '<div class="hp-ring hp-ring-'+tone+'"><svg viewBox="0 0 160 160" aria-hidden="true">'+arcs+'</svg>'+(big===null?'':'<span><strong>'+big+'</strong><small>'+small+'</small></span>')+'</div>';
 }
 const logButton=(field,label)=>'<button type="button" class="button primary" data-sheet-checkin="'+field+'">'+label+'</button>';
 function fitnessPage(data,steps){
@@ -2785,6 +2815,10 @@ function sleepPage(info,relative){
    '<div class="hp-days" aria-hidden="true">'+series.map(([key])=>'<span>'+days[dayOf(dateFrom(key))].slice(0,1)+'</span>').join('')+'</div>',
   actions:logButton('sleep','Log today’s sleep')});
 }
+function bpHeadline(systolic,diastolic,span=28){
+ const fit=fitTrend(readings('systolic',span));
+ return systolic>180||diastolic>120?'Severe Blood Pressure Reading':systolic>=140||diastolic>=90?'Blood Pressure Is High':!fit?'Blood Pressure Logged':fit.flat?'Blood Pressure Is Steady':fit.slopePerWeek>0?'Blood Pressure Is Edging Up':'Blood Pressure Is Edging Down';
+}
 function heartPage(bp,category,heart,relative){
  const readingsBp=rangeKeys(28,today).map(key=>checkins[key]).filter(entry=>Number.isFinite(entry?.systolic));
  const pulses=rangeKeys(28,today).map(key=>healthLog[key]?.restingHR).filter(Number.isFinite), hrv=latestHealth('hrv');
@@ -2794,8 +2828,8 @@ function heartPage(bp,category,heart,relative){
  if(!bp&&!heart)return heroPage('heart',{art,title:'No Heart Data Yet',lead:'Log a resting blood pressure reading, or sync resting heart rate from your Apple Watch.',actions});
  let title='Resting Heart Rate', lead=heart?'Your latest resting heart rate, '+relative(heart.date)+', was '+heart.value+' BPM.':'';
  if(bp){
-  const {systolic,diastolic}=bp.entry, gate=trainingGate(bp.date), fit=fitTrend(readings('systolic',28));
-  title=systolic>180||diastolic>120?'Severe Blood Pressure Reading':systolic>=140||diastolic>=90?'Blood Pressure Is High':!fit?'Blood Pressure Logged':fit.flat?'Blood Pressure Is Steady':fit.slopePerWeek>0?'Blood Pressure Is Edging Up':'Blood Pressure Is Edging Down';
+  const {systolic,diastolic}=bp.entry, gate=trainingGate(bp.date);
+  title=bpHeadline(systolic,diastolic);
   lead=gate&&gate.level!=='ok'?gate.text:'Your latest reading, '+relative(bp.date)+', was '+category[1].toLowerCase()+'. Lifting stops above 160/100.';
  }
  const span=(key,list)=>{const all=list.map(entry=>entry[key]);return Math.min(...all)+'–'+Math.max(...all)};
@@ -3488,38 +3522,80 @@ function progressDetailSheet(section){
   (points.length?(assisted?'<p class="fine">Lower assistance means a stronger pull-up.</p>'+lineChart('Least assistance',loadUnit,[{name:'Assistance',cls:'a',points}],[],1,'',progressDays):lineChart(useE1?'Estimated 1RM':'Top logged load',loadUnit,[{name:useE1?'Est. 1RM':'Load',cls:'a',points}],[],1,'',progressDays)):'')+
   history+liftBests()+'</section>';
 }
+// Progress pages. Calendar sits in the same rail, so the tab has one way to move around instead of two.
+const progressViews={longevity:['Longevity','heart','sleep'],body:['Weight','scale','body'],bp:['Blood pressure','heart','heart'],lifts:['Strength','gym','activity'],muscle:['Muscles','stack','sleep'],streak:['Streak','streak','nutrition'],target:['Calories','flame','calories']};
+let progressView='longevity';
+function progressRail(){
+ const onCalendar=route()==='tracker', weight=latest('weight'), bp=latest('systolic'), sets=muscleSets(dateFrom(today)), goal=calorieTarget(), lon=longevityData();
+ const sum=list=>Math.round(Object.values(list).reduce((a,b)=>a+b,0));
+ const value={longevity:lon.overall!==null?lon.overall+' of 100':'Log',body:weight?kgText(weight.entry.weight):'Log',bp:bp?bp.entry.systolic+'/'+bp.entry.diastolic:'Log',lifts:lifts[progressLift].name.split(' ').slice(-2).join(' '),muscle:sum(sets.done)+' of '+sum(sets.planned)+' sets',streak:streak()+(streak()===1?' day':' days'),target:goal?goal.target.toLocaleString()+' kcal':'Set up'};
+ return '<div class="ah-pill-rail" role="group" aria-label="Progress pages">'+
+  '<button type="button" class="ah-pill" data-progress-view="calendar" aria-pressed="'+onCalendar+'"><span class="ah-pill-icon" aria-hidden="true">'+svg('tracker')+'</span><span><small>Calendar</small><strong>'+shortDate.format(dateFrom(onCalendar?selectedDate:today))+'</strong></span></button>'+
+  Object.entries(progressViews).map(([key,[label,icon,tone]])=>'<button type="button" class="ah-pill" data-progress-view="'+key+'" aria-pressed="'+(!onCalendar&&progressView===key)+'"><span class="ah-pill-icon tone-'+tone+'" aria-hidden="true">'+svg(icon)+'</span><span><small>'+label+'</small><strong>'+value[key]+'</strong></span></button>').join('')+'</div>';
+}
+function showProgressView(view){
+ if(view==='calendar'){if(route()!=='tracker')location.hash='tracker';return}
+ if(!Object.hasOwn(progressViews,view))return;
+ const order=Object.keys(progressViews), from=order.indexOf(progressView), to=order.indexOf(view);
+ progressView=view;
+ closeSheet(true);
+ if(route()!=='progress'){tabScroll.delete('progress');location.hash='progress';return}
+ render(false,'[data-progress-view="'+view+'"]');
+ window.scrollTo?.(0,0);
+ if(from!==to&&!reduceMotion())main.setAttribute?.('data-transition',to>from?'slide-next':'slide-prev');
+}
+function lonFlower(lon){
+ return '<svg class="lon-flower" viewBox="6 6 148 148" aria-hidden="true">'+lon.pillars.map((p,i)=>{
+  const scale=p.score!==null?.42+p.score/100*.58:.35, strength=p.score!==null?.35+p.score/100*.65:.18;
+  return '<g transform="rotate('+(i*60-90)+' 80 80)"><ellipse cx="80" cy="44" rx="14" ry="30" fill="'+p.color+'" fill-opacity="0.12" stroke="'+p.color+'" stroke-opacity="0.3" stroke-width="1"/><ellipse cx="80" cy="'+(80-36*scale).toFixed(1)+'" rx="'+(13*scale).toFixed(1)+'" ry="'+(28*scale).toFixed(1)+'" fill="'+p.color+'" fill-opacity="'+strength.toFixed(2)+'"/></g>';
+ }).join('')+'<circle class="lon-core" cx="80" cy="80" r="17"/><text x="80" y="86.5" text-anchor="middle" class="lon-num">'+(lon.overall!==null?lon.overall:'—')+'</text></svg>';
+}
+const figureArt=(key,caption='')=>'<div class="hp-figure"><img src="assets/figures/'+key+'.webp" width="960" height="480" alt="" decoding="async">'+(caption?'<span>'+caption+'</span>':'')+'</div>';
+function progressPage(view){
+ // The detail under each graphic is the same content the sheets used to hold.
+ const detail=progressDetailSheet(view).replace(/^<h2 id="sheet-title">.*?<\/h2>/,''), page=options=>heroPage('p-'+view,{level:2,body:detail,...options});
+ if(view==='longevity'){
+  const lon=longevityData(), titles={'Thriving':'You’re Thriving','Building':'You’re Building Well','Needs focus':'One or Two Areas Need Focus'};
+  const go={heart:'bp',strength:'lifts',metab:'body',nutr:'streak'};
+  return page({art:lonFlower(lon)+(lon.overall!==null?'<span class="visually-hidden">Longevity score '+lon.overall+' out of 100</span>':''),title:titles[lon.tier]||'Ready to Measure',lead:lon.summary,
+   body:'<h3 class="hp-sub">Last 28 days</h3><div class="ui-list">'+lon.pillars.map(p=>{
+    const inside='<span class="lon-dot" style="background:'+p.color+'" aria-hidden="true"></span><span class="ui-row-body"><span class="ui-row-title">'+p.name+'</span><span class="ui-row-sub">'+p.note+'</span></span><span class="ui-row-val">'+(p.score!==null?p.score:'—')+'</span>';
+    return go[p.key]?'<button type="button" class="ui-row" data-progress-view="'+go[p.key]+'">'+inside+chevRight+'</button>':'<div class="ui-row">'+inside+'</div>';
+   }).join('')+'</div><p class="fine">A simple score from your own logs, not a medical measure.</p>'});
+ }
+ if(view==='body'){
+  const last=latest('weight'), change=weightTrend()?.change, steady=!Number.isFinite(change)||Math.abs(change)<.25;
+  return page({art:'<div class="hp-number"><strong>'+(last?numberText(unitOf(last.entry.weight),1):'—')+'</strong><small>'+loadUnit+'</small></div>',
+   title:!last?'No Weigh-Ins Yet':!Number.isFinite(change)?'Weight Logged':steady?'Your Weight Is Steady':change<0?'Your Weight Is Coming Down':'Your Weight Is Going Up',
+   lead:!last?'Log your weight in the daily check-in to see your trend.':Number.isFinite(change)?steady?'Your 7-day average is within '+numberText(unitOf(.25),1)+' '+loadUnit+' of last week.':'Your 7-day average is '+Math.abs(unitOf(change)).toFixed(1)+' '+loadUnit+(change<0?' lower':' higher')+' than last week.':'A few more weigh-ins will show your trend.'});
+ }
+ if(view==='bp'){
+  const last=latest('systolic'), gate=last&&trainingGate(last.date), days=progressDays;
+  return page({art:'<div class="hp-pulse">'+appleHeartGraphic(220)+'<span><strong>'+(last?last.entry.systolic+'/'+last.entry.diastolic:'—')+'</strong><small>'+(last?'mm Hg':'')+'</small></span></div>',
+   title:last?bpHeadline(last.entry.systolic,last.entry.diastolic,days):'No Readings Yet',
+   lead:!last?'Log a resting reading to start your chart.':gate&&gate.level!=='ok'?gate.text:'Latest reading '+shortDate.format(dateFrom(last.date))+': '+bpCategory(last.entry.systolic,last.entry.diastolic)[1].toLowerCase()+'. Lifting stops above 160/100.'});
+ }
+ if(view==='lifts'){
+  const assisted=progressLift==='pullUp', end=dateKey(offset(dateFrom(today),1)), start=dateKey(offset(dateFrom(today),1-progressDays));
+  const sessions=sessionsBefore(progressLift,end).filter(date=>date>=start), best=sessions.length?liftSummary(progressLift,sessions[0]).best:null;
+  return page({art:figureArt(progressLift),title:lifts[progressLift].name,
+   lead:best?'Last session: '+(best.kg>0?numberText(toUnit(best.kg),1)+' '+loadUnit+(assisted?' assistance':'')+' × '+best.reps:best.reps+' reps')+'. '+sessions.length+(sessions.length===1?' session':' sessions')+' in '+progressDays/7+' weeks.':'Log a set in Gym to start this lift’s history.'});
+ }
+ if(view==='muscle'){
+  const {done,planned}=muscleSets(), total=list=>Object.values(list).reduce((a,b)=>a+b,0), have=Math.round(total(done)), goal=Math.round(total(planned));
+  const low=setGroups.filter(name=>planned[name]>0).sort((a,b)=>done[a]/planned[a]-done[b]/planned[b])[0];
+  return page({art:ringArt(goal?have/goal:0,have,'of '+goal+' sets','workout'),title:goal&&have>=goal?'Every Set Is Done':have?'Your Week Is Under Way':'A Fresh Week',
+   lead:goal&&have>=goal?'You’ve reached this week’s planned sets.':low?low+' has the most left to do this week.':'No sets are planned this week.'});
+ }
+ if(view==='streak'){
+  const count=streak(), next=[3,7,14,30,60,100,180,365].find(n=>n>count)||count+30;
+  return page({art:ringArt(count/next,count,count===1?'day':'days','workout'),title:count?count+(count===1?' Day':' Days')+' in a Row':'Start a New Streak',lead:count?next-count+(next-count===1?' more day':' more days')+' of planned meals to reach '+next+'.':'Tick off all of today’s planned meals to begin.'});
+ }
+ const goal=calorieTarget(), eaten=ringData()[0];
+ return page({art:ringArt(eaten.goal?eaten.value/eaten.goal:0,eaten.value.toLocaleString(),'of '+eaten.goal.toLocaleString()+' kcal','calories'),title:eaten.value>eaten.goal?'Over Today’s Target':(eaten.goal-eaten.value).toLocaleString()+' kcal Left Today',lead:goal?'Your average target is '+goal.target.toLocaleString()+' kcal. Lifting days are a little higher.':'Log your weight and intake to get a personal target. Until then this uses your planned meals.'});
+}
 function progress(){
- const lon=longevityData();
- const petals=lon.pillars.map((p,i)=>{
-  const deg=i*60-90, scale=p.score!==null?(0.42+p.score/100*0.58):0.35, op=p.score!==null?(0.35+p.score/100*0.65):0.18;
-  return '<g transform="rotate('+deg+' 80 80)"><ellipse cx="80" cy="44" rx="14" ry="30" fill="'+p.color+'" fill-opacity="0.12" stroke="'+p.color+'" stroke-opacity="0.24" stroke-width="1"/><ellipse cx="80" cy="'+(80-36*scale).toFixed(1)+'" rx="'+(13*scale).toFixed(1)+'" ry="'+(28*scale).toFixed(1)+'" fill="'+p.color+'" fill-opacity="'+op.toFixed(2)+'"/></g>';
- }).join('');
- const wLast=latest('weight'), trend=weightTrend();
- const wVal=wLast?kgText(wLast.entry.weight):'Not logged';
- const wSub=Number.isFinite(trend?.change)?(Math.abs(trend.change)<.25?'Steady 7-day avg':(trend.change<0?'↓ ':'↑ ')+Math.abs(unitOf(trend.change)).toFixed(1)+' '+loadUnit+'/wk'):'Weight & body measurements';
- const bpLast=latest('systolic'), bpVal=bpLast?bpLast.entry.systolic+'/'+bpLast.entry.diastolic:'Not logged';
- const bpSub=bpLast?bpCategory(bpLast.entry.systolic,bpLast.entry.diastolic)[1]:'Log morning resting BP';
- const ms=muscleSets(dateFrom(today));
- const setsDone=Math.round(Object.values(ms.done).reduce((a,b)=>a+b,0)), setsPlan=Math.round(Object.values(ms.planned).reduce((a,b)=>a+b,0));
- const cal=calorieTarget();
- const end=dateKey(offset(dateFrom(today),1)), start=dateKey(offset(dateFrom(today),1-progressDays));
- const liftSess=sessionsBefore(progressLift,end).filter(d=>d>=start);
- const liftBest=liftSess.length?liftSummary(progressLift,liftSess[0]).best:null;
- const liftVal=liftBest&&liftBest.kg>0?numberText(toUnit(liftBest.kg),1)+' '+loadUnit+' × '+liftBest.reps:liftSess.length?liftSess.length+' sessions':'Not logged';
- return head('Progress',segments('progress'),moreButton('data-progress-options','Progress options'))+
-  '<section class="card ah-card ah-longevity ui-lon-compact" aria-labelledby="longevity-title"><button type="button" class="ui-lon-btn" data-progress-sheet="longevity">'+
-  '<div class="ah-top"><div class="ah-top-left"><span class="ah-cat-link" id="longevity-title">Longevity · 28-Day Vitality '+chevRight+'</span>'+
-  '<strong class="ah-hero-val">'+(lon.overall!==null?lon.overall+' <small>/ 100 · '+lon.tier+'</small>':lon.tier)+'</strong>'+
-  '<p class="fine lon-tip">'+lon.summary+'</p></div>'+
-  '<svg class="lon-flower" width="88" height="88" viewBox="0 0 160 160" aria-hidden="true">'+petals+'<circle cx="80" cy="80" r="18" fill="var(--card)" stroke="rgba(255,255,255,.15)" stroke-width="1"/><text x="80" y="85" text-anchor="middle" class="lon-num">'+(lon.overall!==null?lon.overall:'—')+'</text></svg></div></button></section>'+
-  '<div class="ui-list" role="region" aria-label="Progress categories">'+
-  '<button type="button" class="ui-row" data-progress-sheet="body"><span class="ui-row-ic tone-body" aria-hidden="true">'+svg('scale')+'</span><span class="ui-row-body"><span class="ui-row-title">Weight &amp; body</span><span class="ui-row-sub">'+wSub+'</span></span><span class="ui-row-val">'+wVal+'</span>'+chevRight+'</button>'+
-  '<button type="button" class="ui-row" data-progress-sheet="bp"><span class="ui-row-ic tone-heart" aria-hidden="true">'+svg('heart')+'</span><span class="ui-row-body"><span class="ui-row-title">Blood pressure</span><span class="ui-row-sub">'+bpSub+'</span></span><span class="ui-row-val">'+bpVal+'</span>'+chevRight+'</button>'+
-  '<button type="button" class="ui-row" data-progress-sheet="lifts"><span class="ui-row-ic tone-activity" aria-hidden="true">'+svg('gym')+'</span><span class="ui-row-body"><span class="ui-row-title">Strength &amp; lifts</span><span class="ui-row-sub">'+lifts[progressLift].name+'</span></span><span class="ui-row-val">'+liftVal+'</span>'+chevRight+'</button>'+
-  '<button type="button" class="ui-row" data-progress-sheet="muscle"><span class="ui-row-ic tone-sleep" aria-hidden="true">'+svg('stack')+'</span><span class="ui-row-body"><span class="ui-row-title">3D Muscle atlas</span><span class="ui-row-sub">Weekly volume &amp; recovery</span></span><span class="ui-row-val">'+setsDone+' / '+setsPlan+' sets</span>'+chevRight+'</button>'+
-  '<button type="button" class="ui-row" data-progress-sheet="streak"><span class="ui-row-ic tone-nutrition" aria-hidden="true">'+svg('streak')+'</span><span class="ui-row-body"><span class="ui-row-title">Consistency &amp; milestones</span><span class="ui-row-sub">12-week heatmap &amp; badges</span></span><span class="ui-row-val">'+streak()+'d streak</span>'+chevRight+'</button>'+
-  '<button type="button" class="ui-row" data-progress-sheet="target"><span class="ui-row-ic tone-warn" aria-hidden="true">'+svg('flame')+'</span><span class="ui-row-body"><span class="ui-row-title">Calorie target</span><span class="ui-row-sub">'+goals[bodyGoal]+' · '+(progressDays/7)+' wk view</span></span><span class="ui-row-val">'+(cal?cal.target.toLocaleString()+' kcal':'Set up')+'</span>'+chevRight+'</button>'+
-  '</div>';
+ return head('Progress','',moreButton('data-progress-options','Progress options'))+progressRail()+progressPage(progressView);
 }
 function showChartPoint(plot,index){
  const data=JSON.parse(plot.dataset.chart), rows=data.rows;
@@ -3584,7 +3660,6 @@ function sheetHtmlFor(meta){
  if(type==='today')return todaySheet(arg);
  if(type==='todayOptions')return todayOptionsSheet();
  if(type==='settings')return settingsSheet(arg);
- if(type==='progress')return progressDetailSheet(arg);
  if(type==='progressOptions')return progressOptionsSheet();
  if(type==='trackerDay')return trackerDaySheet(arg);
  if(type==='trackerMonth')return trackerMonthSheet();
@@ -3852,7 +3927,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='51';
+const appVersion='52';
 function storageBytes(){
  try{
   const data=backupData().data;
@@ -4677,7 +4752,7 @@ function saveSets(detail,date,key,sets){
  const history=detail?.querySelector('.set-history');
  if(history)history.innerHTML=setHistory(date,key);
  const count=document.querySelector('[data-set-count]');
- if(count)count.textContent=setsLogged(setCount(date));
+ if(count)count.textContent=String(setCount(date));
  if(detail){
   const logged=(workoutSets[date]?.[key]||[]).length, dots=detail.querySelector('.set-dots');
   dots?.querySelectorAll('i').forEach((dot,i)=>dot.classList.toggle('on',i<logged));
@@ -5109,7 +5184,10 @@ document.addEventListener('change',e=>{
   if(save('ff-groceries',next)){
    groceries=next;
    const boxes=[...main.querySelectorAll('.grocery:not(.at-home) [data-grocery]')], count=main.querySelector('[data-grocery-count]');
-   if(count)count.textContent=groceryCount(boxes.filter(box=>box.checked).length,boxes.length);
+   const ticked=boxes.filter(box=>box.checked).length, range=main.querySelector('[data-prep-range-sheet]')?.textContent||'';
+   if(count)count.textContent=groceryCount(ticked,boxes.length);
+   const hero=main.querySelector('.hp-groceries');
+   if(hero)hero.outerHTML=groceryHero(ticked,boxes.length,range);
   }else{
    e.target.checked=Boolean(groceries[listKey]?.[grocery]);
    warn('Your browser could not save this checklist.');
@@ -5381,6 +5459,7 @@ document.addEventListener('click',e=>{
    e.preventDefault();
    // Tapping the current tab goes back to its first page, then to the top.
    if(target==='today'&&todayView!=='overview'){showTodayView('overview');return}
+   if(target==='progress'&&progressView!=='longevity'){showProgressView('longevity');return}
    tabScroll.set(target,0);
    window.scrollTo?.({top:0,behavior:reduceMotion()?'auto':'smooth'});
    return;
@@ -5439,7 +5518,7 @@ document.addEventListener('click',e=>{
  if(ds.weekStep){week=(week+4+Number(ds.weekStep))%4;render(false,'[data-week-step="'+ds.weekStep+'"]');return}
  if('weekPicker'in ds){openSheet(weekPickerSheet(),button);return}
  if('menuOptions'in ds){openSheet(menuOptionsSheet(),button);return}
- if(ds.menuDay!==undefined){const d=Number(ds.menuDay);openSheet(menuDaySheet(week,d),button,{type:'menuDay',w:week,d});return}
+ if((ds.menuDay??ds.menuBar)!==undefined){const d=Number(ds.menuDay??ds.menuBar);openSheet(menuDaySheet(week,d),button,{type:'menuDay',w:week,d});return}
  if('recipeFilterSheet'in ds){openSheet(recipeFilterSheet(),button);return}
  if(ds.recipeBrowse){
   if(ds.recipeBrowse==='all-browse'){recipeFilter='all';recipesAll=true}
@@ -5453,7 +5532,7 @@ document.addEventListener('click',e=>{
  if(ds.liftSheet&&Object.hasOwn(lifts,ds.liftSheet)&&validDate(ds.workoutDate)){openSheet(liftDetailSheet(ds.liftSheet,ds.workoutDate),button,{type:'liftDetail',arg:ds.liftSheet,date:ds.workoutDate});return}
  if('suppGuides'in ds){openSheet(supplementGuidesSheet(),button);return}
  if('progressOptions'in ds){openSheet(progressOptionsSheet(),button,{type:'progressOptions'});return}
- if(ds.progressSheet){openSheet(progressDetailSheet(ds.progressSheet),button,{type:'progress',arg:ds.progressSheet});return}
+ if(ds.progressView){showProgressView(ds.progressView);soundCue('tap');return}
  if('trackerOptions'in ds){openSheet(trackerOptionsSheet(),button);return}
  if('calMonthSheet'in ds){openSheet(trackerMonthSheet(),button,{type:'trackerMonth'});return}
  if(ds.daySheet){openSheet(trackerDaySheet(ds.daySheet),button,{type:'trackerDay',arg:ds.daySheet});return}
@@ -5813,8 +5892,7 @@ document.addEventListener('click',e=>{
   return;
  }
  if(ds.sheetCheckin){
-  if(route()==='today'){focusCheckin(ds.sheetCheckin)}
-  else{closeSheet(true);pendingCheckin=ds.sheetCheckin;location.hash='today'}
+  focusCheckin(ds.sheetCheckin);
   return;
  }
  if(ds.sleepBar){
@@ -5899,8 +5977,8 @@ document.addEventListener('click',e=>{
   const status=document.querySelector('#cache-status');
   if('serviceWorker'in navigator){
    if(status)status.textContent='Checking for updates…';
-   navigator.serviceWorker.getRegistration().then(reg=>reg?reg.update():null).then(()=>{
-    if(status)status.textContent='Checked. You are on offline cache v'+appVersion+'.';
+   navigator.serviceWorker.getRegistration().then(reg=>reg?reg.update():null).then(reg=>{
+    if(status)status.textContent=updateReady?'A new version is ready. Tap Reload, or close and reopen the app.':reg&&(reg.installing||reg.waiting)?'New version found. Downloading; tap Reload when it appears.':'You have the latest version, v'+appVersion+'.';
    }).catch(()=>{if(status)status.textContent='Offline or unable to reach the server right now.'});
   }else if(status)status.textContent='Offline cache v'+appVersion+' (service worker unavailable in this browser).';
   return;
@@ -6117,6 +6195,7 @@ followTextSize();
 document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState!=='visible')return;
  followTextSize();
+ checkForUpdate();
  // The screen lock is released when the app is hidden; take it back for Focus Mode and cook mode.
  if(focusSession||cooking)keepAwake(true);
  if(refreshToday())render();
@@ -6125,10 +6204,18 @@ handleSync();
 if(!handleQuickAction())render();
 // Ask the browser to keep these records when storage runs low. Safari may decline; backups still matter.
 try{navigator.storage?.persisted?.().then(kept=>kept||navigator.storage.persist?.()).catch(()=>{})}catch{}
+// An installed app is usually resumed, not reopened, and browsers look for a new version only when a page loads.
+let updateCheckedAt=Date.now(), updateReady=false;
+function checkForUpdate(){
+ if(typeof navigator==='undefined'||!('serviceWorker'in navigator)||Date.now()-updateCheckedAt<6e4)return;
+ updateCheckedAt=Date.now();
+ navigator.serviceWorker.getRegistration?.().then(reg=>reg?.update()).catch(()=>{});
+}
 if (document.documentElement.dataset.offline === 'enabled' && 'serviceWorker' in navigator) {
  let hadController=Boolean(navigator.serviceWorker.controller);
  navigator.serviceWorker.addEventListener?.('controllerchange',()=>{
   if(!hadController){hadController=true;return}
+  updateReady=true;
   toast('New version ready.');
   const note=document.querySelector('#toast');
   if(note&&!note.querySelector('[data-reload-app]')){
@@ -6138,5 +6225,5 @@ if (document.documentElement.dataset.offline === 'enabled' && 'serviceWorker' in
    clearTimeout(toast.timer);
   }
  });
- navigator.serviceWorker.register('./sw.js').catch(error => console.warn('Offline setup failed.', error));
+ navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(error => console.warn('Offline setup failed.', error));
 }

@@ -49,12 +49,17 @@ home.click({openMenu:''});
 assert.equal(home.node('#sheet').open,true);
 for(const link of ['#supplements','#ask','#settings'])assert.match(home.node('#sheet-content').innerHTML,new RegExp('href="'+link+'"'));
 // Sub-views highlight their parent tab and show the segmented control; the extras mark only the sidebar.
-for(const [hash,parent,segment] of [['#recipes','plan','Recipes'],['#prep','plan','Groceries'],['#tracker','progress','Calendar'],['#settings',null,null]]){
+for(const [hash,parent,segment] of [['#recipes','plan','Recipes'],['#prep','plan','Groceries'],['#settings',null,null]]){
  const view=setup(hash);
  if(parent)assert.match(view.node('#tabbar').innerHTML,new RegExp('href="#'+parent+'" aria-current="page"'),hash);
  else{assert.doesNotMatch(view.node('#tabbar').innerHTML,/aria-current/,hash);assert.match(view.node('#nav').innerHTML,/href="#settings" aria-current="page"/)}
  if(segment)assert.match(view.node('#main').innerHTML,new RegExp('aria-current="page">'+segment+'</a>'),hash);
 }
+// Calendar shares the Progress pill row instead of a second control.
+const calendarView=setup('#tracker');
+assert.match(calendarView.node('#tabbar').innerHTML,/href="#progress" aria-current="page"/);
+assert.match(calendarView.node('#main').innerHTML,/data-progress-view="calendar" aria-pressed="true"/);
+assert.doesNotMatch(calendarView.node('#main').innerHTML,/class="segments"/);
 // Long guidance stays folded in sheets, and a folded section remembers being opened.
 assert.doesNotMatch(home.node('#main').innerHTML,/class="chart"/);
 assert.match(home.node('#main').innerHTML,/data-today-sheet="checkin"[\s\S]*Daily check-in/);
@@ -219,8 +224,6 @@ const addOnSheetHtml=addOnDay.run("trackerDaySheet('meals')");
 assert.match(addOnSheetHtml,/Protein dahi bowl add-on/);
 assert.match(addOnSheetHtml,/Nuts (&amp;|&) banana add-on/);
 assert.doesNotMatch(addOnSheetHtml,/Milk (&amp;|&) nuts add-on/);
-assert.equal(addOnDay.run("setsLogged(1)"),'1 set logged');
-assert.equal(addOnDay.run("setsLogged(3)"),'3 sets logged');
 // Uncooked weights: cooked grains and legumes show the dry amount in recipes, cook mode, meal cards and groceries.
 assert.equal(app.run("dryGrams('masoor',230)"),95);
 assert.equal(app.run("dryGrams('rice',165)"),55);
@@ -1384,7 +1387,7 @@ assert.equal(ex.run("sessionPlan('2026-12-14').keys.length"),8);
 ex.click({expressToggle:'2026-12-14'});
 assert.equal(storage.get('ff-express'),'{"2026-12-14":true}');
 assert.deepEqual(JSON.parse(ex.run("JSON.stringify((({keys,sets,mates})=>({keys,sets,mates}))(sessionPlan('2026-12-14')))")),{keys:['press','row','curl','pushdown'],sets:[2,2,2,2],mates:[1,0,3,2]});
-assert.match(ex.node('#main').innerHTML,/About 25 min · 4 exercises/);
+assert.match(ex.node('#main').innerHTML,/About 25 min[\s\S]*4 exercises/);
 assert.match(ex.run("gymOptionsSheet('2026-12-14')"),/data-express-toggle="2026-12-14" aria-labelledby="express-label" aria-checked="true"/);
 assert.deepEqual(JSON.parse(ex.run("JSON.stringify(expressPick(training[4].lifts,training[4].lifts,'2026-12-11'))")),[0,1,4,5]);
 assert.deepEqual(JSON.parse(ex.run("JSON.stringify(expressPick(training[2].lifts,training[2].lifts,'2026-12-09'))")),[0,1,2,3]);
@@ -1410,7 +1413,7 @@ assert.equal(storage.get('ff-reschedule'),'{}');
 ex.click({travelToday:'2026-12-07'});
 assert.deepEqual(JSON.parse(storage.get('ff-reschedule')),{'2026-12-07':'moved','2026-12-09':'travel'});
 assert.deepEqual(JSON.parse(ex.run("JSON.stringify(sessionPlan('2026-12-09').keys)")),['pushUp','splitSquat','gluteBridge','plank','birdDog','legRaise']);
-assert.match(ex.node('#main').innerHTML,/<h2 id="workout-title">Travel · Body-weight circuit<\/h2>/);
+assert.match(ex.node('#main').innerHTML,/<h2 class="hp-title" id="workout-title">Travel · Body-weight circuit<\/h2>/);
 ex.click({travelToggle:'2026-12-09'});
 assert.deepEqual(JSON.parse(storage.get('ff-reschedule')),{'2026-12-07':'moved'});
 for(const [value,valid] of [['{"2026-12-07":"moved"}',true],['{"2026-12-07":3}',true],['{"2026-12-07":7}',false],['{"2026-12-07":"skip"}',false]])
@@ -1502,7 +1505,7 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeBrowse:'all-browse'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v51<\/strong>/);
+assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v52<\/strong>/);
 
 // v45: Expert nutrition review upgrades — Eno sodium, paneer B12, masoor/chana yields, flax+berries dahibowl, Calcium UL & 38g fibre / 2000mg Na watchlist.
 {
@@ -1731,12 +1734,16 @@ assert.match(bp.node('#main').innerHTML,/grocery-card/);
  assert.match(calm.node('#sheet-content').innerHTML,/Flat dumbbell chest press[\s\S]*data-set-lift="press"/);
  calm.click({gymOptions:''});
  assert.match(calm.node('#sheet-content').innerHTML,/Gym options[\s\S]*Training guide/);
- // Progress inset grouped rows open detail sheets; Calendar week stepper & month/day/options sheets.
+ // Progress pills switch the page in place; Calendar week stepper & month/day/options sheets.
  calm.run("location.hash='#progress';render()");
  for(const sec of ['longevity','body','bp','lifts','muscle','streak','target']){
-  calm.click({progressSheet:sec});
-  assert.equal(calm.node('#sheet').open,true);
-  assert.match(calm.node('#sheet-content').innerHTML,/<h2 id="sheet-title">/);
+  calm.run('closeSheet(true)');
+  calm.click({progressView:sec});
+  const shown=calm.node('#main').innerHTML;
+  assert.equal(calm.node('#sheet').open,false,sec);
+  assert.match(shown,new RegExp('data-progress-view="'+sec+'" aria-pressed="true"'));
+  assert.match(shown,new RegExp('class="hp hp-p-'+sec+'[\\s\\S]*<h2 class="hp-title"'));
+  assert.doesNotMatch(shown,/id="sheet-title"/,sec);
  }
  calm.click({progressOptions:''});
  assert.match(calm.node('#sheet-content').innerHTML,/Progress options/);
@@ -1814,7 +1821,9 @@ assert.match(bp.node('#main').innerHTML,/grocery-card/);
  const g49=setup('#gym');
  g49.run("checkins={[today]:{systolic:118,diastolic:76}};gymDay=dayOf(dateFrom(today));render()");
  assert.doesNotMatch(g49.node('#main').innerHTML,/mm Hg mm Hg/);
- assert.match(g49.node('#main').innerHTML,/BP 118\/76 mm Hg/);
+ assert.match(g49.node('#main').innerHTML,/data-bp-check><dt>BP, mm Hg<\/dt><dd>118\/76<\/dd>/);
+ // Gym leads with the next exercise, and Start comes before the numbers.
+ assert.match(g49.node('#main').innerHTML,/hp-figure[\s\S]*id="workout-title"[\s\S]*data-focus-start[\s\S]*data-set-count/);
  assert.match(g49.node('#main').innerHTML,/ui-row-thumb is-lift/);
  assert.match(g49.node('#main').innerHTML,/ui-hero is-lift/);
  const s49=setup('#settings');
@@ -1836,6 +1845,10 @@ assert.match(bp.node('#main').innerHTML,/grocery-card/);
  const badDialogFill=[...cssText.matchAll(/dialog(?:\.[a-z]+)?\[open\][^}]*animation:[^;}]*(both|forwards)/gi)].map(m=>m[0]);
  assert.deepEqual(badDialogFill,[],'dialog[open] must use backwards fill so inline drag transforms work');
  assert.ok(vm.runInContext('Array.isArray(coreAssets)&&Array.isArray(mediaAssets)&&typeof mediaCacheName==="string"',worker),'sw.js must split core and media caches');
+ // A release must show on the next open: GitHub Pages lets browsers reuse the old page for 10 minutes otherwise.
+ const swText=fs.readFileSync(path.join(docs,'sw.js'),'utf8'), appText=fs.readFileSync(path.join(docs,'app.js'),'utf8');
+ assert.match(swText,/request\.mode === 'navigate'[\s\S]{0,260}cache: 'no-cache'/);
+ assert.match(appText,/visibilitychange[\s\S]{0,160}checkForUpdate\(\)/);
  const qaWorkout=setup('#start-workout');
  assert.equal(qaWorkout.node('#focus').open,true);
 }
