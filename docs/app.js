@@ -1814,13 +1814,13 @@ function openFocus(dateId){
  keepAwake(true);
  focusDialog.querySelector('[name="reps"]')?.focus();
 }
-function closeFocus(){
+function closeFocus(immediate=false){
  clearInterval(focusClockIv);focusClockIv=0;
  if(holdState)stopHold(false);
  stopBreath();
  focusSession=null;
  delete focusDialog.dataset.restPhase;
- if(focusDialog.open)focusDialog.close();
+ animateClose(focusDialog,immediate);
  if(!cooking)keepAwake(false);
  if(route()==='gym')render(false);
 }
@@ -2350,7 +2350,7 @@ function proteinTip(protein){
  const options=[['dahi',150],['dryedamame',25],['paneer',60],['milk',250]].map(([key,g])=>g+' g '+foods[key][0].toLowerCase().replace(/^plain |^unsalted |^reduced-fat unsalted /,'')+' (+'+Math.round(foods[key][2]*g/100)+' g, '+Math.round(foods[key][1]*g/100)+' kcal)');
  return '<section class="card tip-card" data-protein-tip><span class="tip-icon" aria-hidden="true">'+svg('flame')+'</span><div><h2>Protein top-up</h2><p>Your plan leaves you about '+short+' g short of '+protein.goal+' g today. Quick options: '+options.join(' · ')+'.</p></div></section>';
 }
-function weeklyCheckin(){
+function weeklyCheckin(inSheet=false){
  const start=offset(mondayOf(dateFrom(today)),-7), keys=Array.from({length:7},(_,i)=>dateKey(offset(start,i)));
  // Last week is the review. Before the program started there is nothing to review, so leave the card out.
  if(programStart&&programStart>keys[6])return '';
@@ -2365,14 +2365,27 @@ function weeklyCheckin(){
  const goal=calorieTarget();
  const advice=lifted.length<lifting.length?'Aim for every lifting day this week.':minutes<140?'Add about '+Math.ceil((150-minutes)/5)*5+' minutes of brisk walking this week.':'Strong week. Keep the same plan.';
  const row=(label,value,note='')=>'<div><dt>'+label+'</dt><dd>'+value+(note?'<small>'+note+'</small>':'')+'</dd></div>';
- // Folded to one line, like the daily check-in; the line carries the headline numbers.
- return '<details class="fold weekly-card" id="weekly"'+openAttr('weekly')+'><summary><span id="weekly-title">Last week</span><small>'+lifted.length+' of '+lifting.length+' workouts · '+minutes+' min</small></summary><div class="fold-body">'+
-  '<p class="fine weekly-dates">'+shortDate.format(start)+' – '+shortDate.format(dateFrom(keys[6]))+'</p><dl class="weekly-grid">'+
+ const body='<p class="fine weekly-dates">'+shortDate.format(start)+' – '+shortDate.format(dateFrom(keys[6]))+'</p><dl class="weekly-grid">'+
   row('Workouts',lifted.length+' of '+lifting.length)+row('Active',minutes+' min','of 150')+
   row('Weight',weights.length?kgText(mean(weights)):'—',change===null?weights.length?'7-day average':'No weigh-ins':(Math.abs(change)<.25?'steady':(change<0?'↓ ':'↑ ')+Math.abs(unitOf(change)).toFixed(1)+' '+loadUnit))+
   row('Waist',waists.length?numberText(waists[waists.length-1],1)+' cm':'—')+row('Meals done',meals+' of '+counted.length*3)+
   row('Target',goal?goal.target.toLocaleString()+' kcal':'—',goal?goal.source==='trend'?'from your trend':'from logged burn':'Log calories')+'</dl>'+
-  '<p class="weekly-advice">'+advice+'</p><div class="actions"><button type="button" class="button" data-focus-checkin="waist">Log waist</button><a class="button" href="#progress">See trends</a></div></div></details>';
+  '<p class="weekly-advice">'+advice+'</p><div class="actions"><button type="button" class="button" data-focus-checkin="waist">Log waist</button><a class="button" href="#progress" data-close-sheet-link>See trends</a></div>';
+ if(inSheet)return '<div class="weekly-card" id="weekly">'+body+'</div>';
+ // Folded to one line, like the daily check-in; the line carries the headline numbers.
+ return '<details class="fold weekly-card" id="weekly"'+openAttr('weekly')+'><summary><span id="weekly-title">Last week</span><small>'+lifted.length+' of '+lifting.length+' workouts · '+minutes+' min</small></summary><div class="fold-body">'+body+'</div></details>';
+}
+function weeklyMeta(){
+ const start=offset(mondayOf(dateFrom(today)),-7), keys=Array.from({length:7},(_,i)=>dateKey(offset(start,i)));
+ if(programStart&&programStart>keys[6])return null;
+ const lifting=keys.filter(key=>(!programStart||key>=programStart)&&workoutForDate(dateFrom(key)).lifts.length), lifted=lifting.filter(key=>log[key]?.[workoutSlot]==='done'||setCount(key)>0);
+ return {lifted:lifted.length,lifting:lifting.length,minutes:weekMinutes(start,keys[6])};
+}
+function backupDue(){
+ const first=[log,checkins,workoutSets,calorieLog].flatMap(item=>Object.keys(item)).filter(validDate).sort()[0];
+ const age=backupAt?daysBetween(backupAt,today):null;
+ if(!first||first>dateKey(offset(dateFrom(today),-7))||(age!==null&&age<7))return null;
+ return {age,message:age===null?'No backup saved yet · records live on this device':'Last backup '+age+' days ago · save a copy'};
 }
 function backupReminder(){
  const first=[log,checkins,workoutSets,calorieLog].flatMap(item=>Object.keys(item)).filter(validDate).sort()[0];
@@ -2483,7 +2496,30 @@ function handleSync(){
  toast(result?'Synced from Apple Watch: '+result.parts.join(' · ')+'.':result===false?'This browser could not save your Watch numbers.':'Nothing to sync. Check the link in your Shortcut.');
  return true;
 }
-// Dynamic Island–inspired liquid toast pill with word-scaled duration and optional subtitle/icon/action.
+// Quick-action deep links for iPhone Shortcuts, Control Center, and Home Screen bookmarks.
+function handleQuickAction(){
+ const hash=location.hash;
+ if(!['#cook','#quick-add','#checkin','#start-workout'].includes(hash))return false;
+ const target=hash==='#start-workout'?'#gym':'#today';
+ try{history.replaceState(null,'',location.pathname+location.search+target)}catch{location.hash=target}
+ if(hash==='#start-workout'){
+  const now=dateFrom(today);
+  gymMonday=mondayOf(now);gymDay=dayOf(now);
+  render(true);
+  if(sessionPlan(today).keys.length)startFocus(today);
+  return true;
+ }
+ render(true);
+ if(hash==='#checkin')focusCheckin('weight');
+ else if(hash==='#quick-add')openSheet(quickAddSheet(),null);
+ else if(hash==='#cook'){
+  const {ids,mealSlots,trim}=dayPlan(today), entry=log[today]||{};
+  const nextIdx=mealSlots.findIndex(slot=>entry[slot]!=='done');
+  const idx=nextIdx>=0?nextIdx:0, id=ids[idx];
+  if(id&&recipes[id]){cookSlot=mealSlots[idx];openRecipe(id,trims(id,trim),null,true)}
+ }
+ return true;
+}
 function toast(text,opts){
  let note=document.querySelector('#toast');
  if(!note){
@@ -2674,10 +2710,10 @@ function applePillRail(sleepInfo,vitalsInfo,data,steps,bp,heart){
  const heartVal=bp?bp.entry.systolic+'/'+bp.entry.diastolic:heart?heart.value+' BPM':'Log BP';
  return '<div class="ah-pill-rail" role="region" aria-label="Quick health summary">'+
   '<button type="button" class="ah-pill ah-pill-home" data-open-menu aria-label="Profile, supplements, Ask Claude and settings"><span class="ah-home-heart" aria-hidden="true">'+appleHeartGraphic(18)+'<i></i><i></i></span></button>'+
-  '<button type="button" class="ah-pill" data-jump-card="ah-sleep">'+appleSleepRingSvg(sleepInfo.score,true)+'<span><small>Sleep</small><strong>'+sleepInfo.grade+'</strong></span></button>'+
   '<button type="button" class="ah-pill" data-jump-card="ah-fitness">'+appleMiniActivitySvg(data)+'<span><small>Fitness</small><strong>'+fitVal+'</strong></span></button>'+
-  '<button type="button" class="ah-pill" data-jump-card="ah-heart"><span class="ah-pill-icon" aria-hidden="true">'+appleHeartGraphic(24)+'</span><span><small>Heart</small><strong>'+heartVal+'</strong></span></button>'+
-  '<button type="button" class="ah-pill" data-jump-card="ah-vitals">'+appleVitalsIconSvg()+'<span><small>Vitals</small><strong>'+vitalsInfo.label+'</strong></span></button>'+
+  '<button type="button" class="ah-pill" data-domain-sheet="sleep">'+appleSleepRingSvg(sleepInfo.score,true)+'<span><small>Sleep</small><strong>'+sleepInfo.grade+'</strong></span></button>'+
+  '<button type="button" class="ah-pill" data-domain-sheet="heart"><span class="ah-pill-icon" aria-hidden="true">'+appleHeartGraphic(24)+'</span><span><small>Heart</small><strong>'+heartVal+'</strong></span></button>'+
+  '<button type="button" class="ah-pill" data-domain-sheet="vitals">'+appleVitalsIconSvg()+'<span><small>Vitals</small><strong>'+vitalsInfo.label+'</strong></span></button>'+
   '</div>';
 }
 function appleAlertBanner(bp,heart,sleepInfo,relative){
@@ -2719,9 +2755,9 @@ function appleEditorialHero(part,sub,streakDays,trend,data,steps,bp){
  }
  return '<header class="today-head ah-editorial"><div><p class="eyebrow">'+dayDate.format(dateFrom(today))+'</p><h1>'+title+'</h1>'+
   (lead?'<p class="ah-lead">'+lead+'</p>':'')+'<p class="today-sub">'+sub+'</p></div>'+
-  '<button type="button" class="ah-more-btn" data-open-menu aria-label="More options, profile and settings">•••</button></header>';
+  '<div class="title-actions">'+moreButton('data-today-options','Today options')+'</div></header>';
 }
-function appleSleepCard(sleepInfo,relative){
+function appleSleepCard(sleepInfo,relative,inSheet=false){
  const {last,hrs,score,grade,series,avg}=sleepInfo;
  const firstLbl=shortDate.format(dateFrom(series[0][0])), lastLbl=shortDate.format(dateFrom(series[series.length-1][0]));
  const bars=series.map(([k,v])=>{
@@ -2733,8 +2769,8 @@ function appleSleepCard(sleepInfo,relative){
  const takeaway=!last?'Log last night’s sleep in your daily check-in to unlock your Sleep Score.'
   :score>=80?'Your Sleep Score '+relative(last.date)+' was '+score+' from '+hoursText(hrs)+' of solid recovery.'
   :'Your Sleep Score '+relative(last.date)+' was '+score+(hrs<7?' due to getting under 7 hours of sleep.':' from '+hoursText(hrs)+' of rest.');
- return '<section class="card ah-card ah-sleep" id="ah-sleep" aria-labelledby="ah-sleep-title">'+
-  '<div class="ah-top"><div class="ah-top-left"><button type="button" class="ah-cat-link" data-domain-sheet="sleep" id="ah-sleep-title">Sleep <span aria-hidden="true">›</span></button>'+
+ return '<section class="card ah-card ah-sleep'+(inSheet?' in-sheet':'')+'"'+(inSheet?'':' id="ah-sleep" aria-labelledby="ah-sleep-title"')+'>'+
+  '<div class="ah-top"><div class="ah-top-left">'+(inSheet?'<span class="ah-cat-static">Sleep</span>':'<button type="button" class="ah-cat-link" data-domain-sheet="sleep" id="ah-sleep-title">Sleep <span aria-hidden="true">›</span></button>')+
   '<strong class="ah-hero-val">'+(score!==null?grade+' Score':'No Score')+'</strong>'+
   '<span class="ah-meta-label">Duration</span><strong class="ah-sub-val">'+(hrs!==null?hoursText(hrs):'—')+'</strong></div>'+
   appleSleepRingSvg(score,false)+'</div>'+
@@ -2742,18 +2778,18 @@ function appleSleepCard(sleepInfo,relative){
   '<div class="ah-sleep-axis"><span>'+firstLbl+'</span><span>'+(avg!==null?'7-day avg '+hoursText(avg):'7-night window')+'</span><span>'+lastLbl+'</span></div></div>'+
   '<p class="ah-foot">'+takeaway+'</p></section>';
 }
-function appleVitalsCard(vitalsInfo){
+function appleVitalsCard(vitalsInfo,inSheet=false){
  const dots=vitalsInfo.items.map(it=>'<button type="button" class="ah-v-dot-col" data-vital-dot="'+escapeHtml(it.label+': '+it.detail)+'" aria-label="'+escapeHtml(it.label+': '+it.detail)+'"><span class="ah-v-dot is-'+it.status+'" style="top:'+it.y+'%"></span></button>').join('');
  const cols=vitalsInfo.items.map(it=>'<button type="button" class="ah-v-col" '+it.action+'>'+
   '<span class="ah-v-ic" aria-hidden="true">'+svg(it.icon)+'</span><strong>'+it.val+'</strong><small>'+it.unit+'</small></button>').join('');
- return '<section class="card ah-card ah-vitals" id="ah-vitals" aria-labelledby="ah-vitals-title">'+
-  '<div class="ah-top ah-top-compact"><div class="ah-top-left"><button type="button" class="ah-cat-link" data-domain-sheet="vitals" id="ah-vitals-title">Vitals <span aria-hidden="true">›</span></button>'+
+ return '<section class="card ah-card ah-vitals'+(inSheet?' in-sheet':'')+'"'+(inSheet?'':' id="ah-vitals" aria-labelledby="ah-vitals-title"')+'>'+
+  '<div class="ah-top ah-top-compact"><div class="ah-top-left">'+(inSheet?'<span class="ah-cat-static">Vitals</span>':'<button type="button" class="ah-cat-link" data-domain-sheet="vitals" id="ah-vitals-title">Vitals <span aria-hidden="true">›</span></button>')+
   '<strong class="ah-hero-val">'+vitalsInfo.label+'</strong></div></div>'+
   '<div class="ah-mid ah-vitals-mid"><p class="ah-scrub-tip fine" data-vital-tip hidden></p><div class="ah-vitals-band"><div class="ah-v-rail"></div><div class="ah-v-typical"></div><div class="ah-v-rail"></div><div class="ah-v-dots">'+dots+'</div></div>'+
   '<div class="ah-v-grid">'+cols+'</div></div>'+
   '<p class="ah-foot">'+vitalsInfo.insight+'</p></section>';
 }
-function appleHeartCard(bp,category,heart,relative){
+function appleHeartCard(bp,category,heart,relative,inSheet=false){
  const bps=rangeKeys(28,today).map(k=>checkins[k]).filter(e=>Number.isFinite(e?.systolic));
  const sysVals=bps.map(e=>e.systolic), diaVals=bps.map(e=>e.diastolic);
  const rangeTxt=sysVals.length>=2?Math.min(...sysVals)+'–'+Math.max(...sysVals)+' / '+Math.min(...diaVals)+'–'+Math.max(...diaVals):'Log 2+ readings';
@@ -2764,8 +2800,8 @@ function appleHeartCard(bp,category,heart,relative){
  const foot=!bp&&!heart?'Log a resting blood pressure reading or paste Apple Watch heart rate to track trends.'
   :bp&&category?'Latest resting reading is '+category[1].toLowerCase()+'. Exhale during effort and stay below 160/100 before lifting.'
   :'Resting heart rate is '+heart.value+' BPM ('+when+').';
- return '<section class="card ah-card ah-heart" id="ah-heart" aria-labelledby="ah-heart-title">'+
-  '<div class="ah-top"><div class="ah-top-left"><button type="button" class="ah-cat-link" data-domain-sheet="heart" id="ah-heart-title">Heart <span aria-hidden="true">›</span></button>'+
+ return '<section class="card ah-card ah-heart'+(inSheet?' in-sheet':'')+'"'+(inSheet?'':' id="ah-heart" aria-labelledby="ah-heart-title"')+'>'+
+  '<div class="ah-top"><div class="ah-top-left">'+(inSheet?'<span class="ah-cat-static">Heart</span>':'<button type="button" class="ah-cat-link" data-domain-sheet="heart" id="ah-heart-title">Heart <span aria-hidden="true">›</span></button>')+
   '<div class="ah-heart-read"><strong class="ah-hero-val">'+primary+'</strong><span class="ah-when">'+when+'</span></div>'+
   '<span class="ah-meta-label">28-Day Range</span><strong class="ah-sub-val">'+rangeTxt+'</strong></div>'+
   appleHeartGraphic(74)+'</div>'+
@@ -2773,65 +2809,77 @@ function appleHeartCard(bp,category,heart,relative){
   '<div><span>Blood Pressure</span><strong>'+(bp?category[1]:'—')+'</strong><small>'+(bp?'Guardrail < 160/100':'AHA normal < 120/80')+'</small></div></div>'+
   '<p class="ah-foot">'+foot+'</p></section>';
 }
+// iOS 27.3 "For You" contextual insight: one high-signal card on Today; all domains remain 1 tap away in the top pill rail.
+function forYouKind(bp,hour=new Date().getHours()){
+ if(bp&&(bp.entry.systolic>=140||bp.entry.diastolic>=90))return 'heart';
+ if(hour<11)return 'sleep';
+ return 'vitals';
+}
 function domainDetailSheet(kind){
+ const date=dateFrom(today), yesterday=dateKey(offset(date,-1));
+ const relative=key=>key===today?'today':key===yesterday?'yesterday':shortDate.format(dateFrom(key));
  const trend=weightTrend(), bp=latest('systolic'), heart=latestHealth('restingHR'), steps=latestHealth('steps'), sleepInfo=sleepScoreData();
+ const category=bp&&bpCategory(bp.entry.systolic,bp.entry.diastolic);
  if(kind==='sleep'){
   const rows=sleepInfo.series.slice().reverse().map(([k,v])=>'<li><span>'+dayDate.format(dateFrom(k))+'</span><strong>'+(Number.isFinite(v)?hoursText(v):'—')+'</strong></li>').join('');
-  return '<h2 id="sheet-title">Sleep details</h2><p class="secondary">'+(sleepInfo.score!==null?'Score '+sleepInfo.score+' ('+sleepInfo.grade+')'+(sleepInfo.avg!==null?' · 7-day avg '+hoursText(sleepInfo.avg):''):'Log last night’s sleep to calculate your Sleep Score.')+'</p>'+
+  return '<h2 id="sheet-title">Sleep details</h2>'+appleSleepCard(sleepInfo,relative,true)+
    '<ul class="app-meta-list">'+rows+'</ul>'+
    '<div class="actions"><button type="button" class="button primary" data-sheet-checkin="sleep">Log today’s sleep</button></div>';
  }
  if(kind==='heart'){
   const bps=rangeKeys(28,today).filter(k=>Number.isFinite(checkins[k]?.systolic)).reverse().slice(0,7);
   const rows=bps.length?bps.map(k=>'<li><span>'+shortDate.format(dateFrom(k))+'</span><strong>'+checkins[k].systolic+'/'+checkins[k].diastolic+' mmHg</strong></li>').join(''):'<li><span>Blood pressure</span><strong>No readings yet</strong></li>';
-  return '<h2 id="sheet-title">Heart &amp; blood pressure</h2><p class="secondary">Resting readings over the last 28 days. Skip lifting above 160/100 mm Hg.</p>'+
+  return '<h2 id="sheet-title">Heart &amp; blood pressure</h2>'+appleHeartCard(bp,category,heart,relative,true)+
    '<ul class="app-meta-list">'+rows+(heart?'<li><span>Latest resting HR</span><strong>'+heart.value+' BPM</strong></li>':'')+'</ul>'+
    '<div class="actions"><button type="button" class="button primary" data-sheet-checkin="systolic">Log blood pressure</button><a class="button" href="#progress" data-close-sheet-link>Full BP chart</a></div>';
  }
  const v=vitalsData(bp,heart,trend,sleepInfo,steps);
- return '<h2 id="sheet-title">Daily vitals</h2><p class="secondary">'+v.insight+'</p>'+
+ return '<h2 id="sheet-title">Daily vitals</h2>'+appleVitalsCard(v,true)+
   '<ul class="app-meta-list">'+v.items.map(it=>'<li><span>'+it.label+'</span><strong>'+it.detail+'</strong></li>').join('')+'</ul>'+
   '<div class="actions"><button type="button" class="button primary" data-sheet-checkin="weight">Open daily check-in</button><a class="button" href="#progress" data-close-sheet-link>Trends</a></div>';
 }
+function todaySheet(section){
+ if(section==='checkin')return '<h2 id="sheet-title">Daily check-in</h2><p class="secondary">'+dayDate.format(dateFrom(today))+' · '+checkinSummary(today)+'</p><div id="checkin">'+checkinForm(today)+'</div>';
+ if(section==='extras')return '<h2 id="sheet-title">Extras</h2>'+extrasCard(today);
+ if(section==='weekly')return '<h2 id="sheet-title">Last week</h2>'+(weeklyCheckin(true)||'<p class="secondary">Your weekly summary unlocks once your first week completes.</p>');
+ return '<h2 id="sheet-title">Apple Watch</h2>'+healthCard();
+}
+function todayOptionsSheet(){
+ return '<h2 id="sheet-title">Today options</h2><div class="sheet-actions">'+
+  '<button type="button" class="button" data-today-sheet="checkin">Log daily check-in</button>'+
+  '<button type="button" class="button" data-today-sheet="extras">Log extra food</button>'+
+  '<button type="button" class="button" data-today-sheet="watch">Sync Apple Watch</button>'+
+  '<button type="button" class="button" data-domain-sheet="sleep">Sleep details</button>'+
+  '<button type="button" class="button" data-domain-sheet="heart">Heart &amp; blood pressure</button>'+
+  '<button type="button" class="button" data-domain-sheet="vitals">Daily vitals</button>'+
+  '<button type="button" class="button" data-open-menu>Profile, supplements &amp; settings</button></div>';
+}
 function summary(){
- const date=dateFrom(today), part=partOfDay(new Date().getHours()), week12=programWeek(date);
+ const date=dateFrom(today), hour=new Date().getHours(), part=partOfDay(hour), week12=programWeek(date);
  const {ids,mealSlots,previousPlan,trim}=dayPlan(today), entry=log[today]||{}, workout=workoutForDate(date);
  const sub=[currentMenus()[weekOf(date)].name,week12>=1?'Program week '+week12:null,bodyGoal==='lean'?'Lean out':null].filter(Boolean).join(' · ');
  const trend=weightTrend(), bp=latest('systolic'), streakDays=streak(), heart=latestHealth('restingHR'), steps=latestHealth('steps');
  const yesterday=dateKey(offset(date,-1));
  const relative=key=>key===today?'today':key===yesterday?'yesterday':shortDate.format(dateFrom(key));
- const pairs=completedCalories().filter(item=>item.intake!==null&&item.burn!==null);
- const balance=pairs.length?averageCalories(pairs,'intake')-averageCalories(pairs,'burn'):null;
  const category=bp&&bpCategory(bp.entry.systolic,bp.entry.diastolic);
- let weightCaption='Log a morning weigh-in';
- if(trend)weightCaption=trend.change===null?'7-day average of '+trend.count+' weigh-in'+(trend.count===1?'':'s')
-  :'7-day average · '+(Math.abs(trend.change)<0.25?'steady':(trend.change<0?'↓ ':'↑ ')+Math.abs(unitOf(trend.change)).toFixed(1)+' '+loadUnit+' in a week');
  const data=ringData();
  const sleepInfo=sleepScoreData();
  const vitalsInfo=vitalsData(bp,heart,trend,sleepInfo,steps);
- const weightSpark=tileSpark(rangeKeys(7,today).map(key=>checkins[key]?.weight??null));
- const stepSpark=tileSpark(rangeKeys(7,today).map(key=>healthLog[key]?.steps??null));
- const calSpark=tileSpark(rangeKeys(7,yesterday).map(key=>calorieLog[key]?.intake??null));
- const tiles=[
-  tile('scale','body','Weight',trend?numberText(unitOf(trend.now),1):'—',weightCaption,'data-focus-checkin="weight"','',trend?loadUnit:'',weightSpark),
-  tile('heart','heart','Blood pressure',bp?bp.entry.systolic+'/'+bp.entry.diastolic:'—',bp?category[1]+' · '+relative(bp.date):'Log a resting reading','data-focus-checkin="systolic"',category?category[0]:'',bp?'mmHg':''),
-  tile('flame','calories','Calories',balance===null?'—':(balance>0?'+':balance<0?'−':'')+Math.abs(balance).toLocaleString(),balance===null?'Log yesterday’s totals':bodyGoal==='lean'?'Daily avg vs burn · goal −'+leanDeficit:'Daily avg vs burn','data-open-date="'+yesterday+'"','',balance===null?'':'kcal',calSpark),
-  sleepTile(relative),
-  tile('streak','nutrition','Meal streak',String(streakDays),'Every meal marked done','#tracker','',streakDays===1?'day':'days'),
-  steps&&tile('steps','activity','Steps',steps.value.toLocaleString(),steps.date===today?(steps.value>=8000?'In the 8,000–10,000 range':'Aim for 8,000–10,000'):relative(steps.date)+' · paste today’s','data-paste-health','','',stepSpark),
-  heart&&tile('heart','heart','Resting heart rate',String(heart.value),relative(heart.date),'data-paste-health','','bpm')
- ].filter(Boolean);
  const fitFoot=data[0].value>0?'You’re '+data[0].value.toLocaleString()+' kcal and '+data[2].value+' g protein in. Your rings are making progress.'
   :'Mark your first meal or log a set to start closing today’s rings.';
  const stepAvgArr=rangeKeys(14,today).map(k=>healthLog[k]?.steps).filter(Number.isFinite);
  const stepAvg=stepAvgArr.length?Math.round(mean(stepAvgArr)).toLocaleString():'—';
  const wkMins=weekMinutes(mondayOf(date));
- const compactRing=r=>r.key==='calories'?r.value.toLocaleString()+'/'+r.goal.toLocaleString()+' kcal':r.key==='protein'?r.value+'/'+r.goal+' g':r.text.replace(' of ','/');
  const alertHtml=appleAlertBanner(bp,heart,sleepInfo,relative);
- const isMorning=new Date().getHours()<11;
- const insightsOrder=isMorning
-  ?appleSleepCard(sleepInfo,relative)+appleVitalsCard(vitalsInfo)+appleHeartCard(bp,category,heart,relative)
-  :appleHeartCard(bp,category,heart,relative)+appleSleepCard(sleepInfo,relative)+appleVitalsCard(vitalsInfo);
+ const pick=forYouKind(bp,hour);
+ const forYouHtml=pick==='heart'?appleHeartCard(bp,category,heart,relative)
+  :pick==='sleep'?appleSleepCard(sleepInfo,relative)
+  :appleVitalsCard(vitalsInfo);
+ const extraItems=extraLog[today]||[], [extraKcal,extraProtein]=extraSums(today);
+ const extraLabel=extraItems.length?kcalText(extraKcal)+' · '+gramsText(extraProtein):'Chai, fruit or snacks outside the plan';
+ const wkMeta=weeklyMeta();
+ const watchSummary=[steps&&steps.value.toLocaleString()+' steps',heart&&heart.value+' bpm'].filter(Boolean).join(' · ')||'Sync with iPhone Shortcut';
+ const due=backupDue();
  return applePillRail(sleepInfo,vitalsInfo,data,steps,bp,heart)+
   alertHtml+
   appleEditorialHero(part,sub,streakDays,trend,data,steps,bp)+
@@ -2853,12 +2901,16 @@ function summary(){
    return taskRow(slot,slots[slot],r.name,kcal+' kcal · '+protein+' g protein','data-recipe="'+id+'" data-today-slot="'+slot+'"'+(trims(id,trim)?' data-trim':''),entry[slot]==='done',change,id);
   }).join('')+
   taskRow(workoutSlot,'Workout',workout.name,workout.duration,'data-open-workout="'+today+'"',entry[workoutSlot]==='done')+
-  datedAddOns(today,previousPlan).map(id=>{const r=recipes[id];return taskRow(addOnSlots[id],'Add-on',r.name,r.nutrition[0]+' kcal · '+r.nutrition[1]+' g protein','data-recipe="'+id+'"',entry[addOnSlots[id]]==='done','',id)}).join('')+'</ul></section></div>'+
-  '<div class="ah-insights-grid">'+insightsOrder+'</div>'+
-  '<details class="fold checkin-card" id="checkin"'+openAttr('checkin')+'><summary>Daily check-in<small>'+checkinSummary(today)+'</small></summary><div class="fold-body">'+checkinForm(today)+'</div></details>'+
-  proteinTip(data[2])+extrasCard(today)+
-  '<p class="ah-section-label">Browse Metrics</p><div class="tile-grid" data-browse-grid>'+tiles.join('')+'</div>'+
-  '<div class="dash-pair">'+weeklyCheckin()+healthCard()+'</div>'+backupReminder()+
+  datedAddOns(today,previousPlan).map(id=>{const r=recipes[id];return taskRow(addOnSlots[id],'Add-on',r.name,r.nutrition[0]+' kcal · '+r.nutrition[1]+' g protein','data-recipe="'+id+'"',entry[addOnSlots[id]]==='done','',id)}).join('')+'</ul>'+
+  '<button type="button" class="plan-extra-row" data-today-sheet="extras"><span><strong>'+(extraItems.length?'Extras ('+extraItems.length+')':'+ Log extra')+'</strong><small>'+extraLabel+'</small></span><span class="ui-row-chev" aria-hidden="true">›</span></button></section></div>'+
+  proteinTip(data[2])+
+  '<p class="ui-group-label">For You</p><div class="ah-for-you">'+forYouHtml+'</div>'+
+  '<p class="ui-group-label">Health &amp; Check-in</p><div class="ui-list">'+
+  '<button type="button" class="ui-row" data-today-sheet="checkin"><span class="ui-row-ic tone-heart" aria-hidden="true">'+svg('heart')+'</span><span class="ui-row-body"><span class="ui-row-title">Daily check-in</span><span class="ui-row-sub">'+checkinSummary(today)+'</span></span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
+  (wkMeta?'<button type="button" class="ui-row" data-today-sheet="weekly"><span class="ui-row-ic tone-activity" aria-hidden="true">'+svg('progress')+'</span><span class="ui-row-body"><span class="ui-row-title">Last week</span><span class="ui-row-sub">'+wkMeta.lifted+' of '+wkMeta.lifting+' workouts · '+wkMeta.minutes+' min</span></span><span class="ui-row-chev" aria-hidden="true">›</span></button>':'')+
+  '<button type="button" class="ui-row" data-today-sheet="watch"><span class="ui-row-ic tone-blue" aria-hidden="true">'+svg('watch')+'</span><span class="ui-row-body"><span class="ui-row-title">Apple Watch</span><span class="ui-row-sub">'+watchSummary+'</span></span><span class="ui-row-chev" aria-hidden="true">›</span></button>'+
+  (due?'<button type="button" class="ui-row" data-backup-reminder data-export><span class="ui-row-ic tone-warn" aria-hidden="true">'+svg('cloud')+'</span><span class="ui-row-body"><span class="ui-row-title">Back up your records</span><span class="ui-row-sub" id="backup-status" role="status">'+due.message+'</span></span><span class="ui-row-val accent">Save</span></button>':'')+
+  '</div>'+
   '<p class="ah-disclaimer">Suggestions are not medical advice and may not be right for you, especially if you are experiencing symptoms or have a medical condition. Talk to your clinician before making changes.</p>';
 }
 const numberText=(value,decimals)=>value.toLocaleString(undefined,{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
@@ -3445,10 +3497,13 @@ function menuList(){
 }
 function more(){return head('More')+menuList()}
 const sheet=document.querySelector('#sheet');
-let sheetOpener=null;
+let sheetOpener=null, sheetFocusTarget=null;
 function sheetHtmlFor(meta){
  if(!meta)return null;
  const {type,arg,date,w,d}=meta;
+ if(type==='today')return todaySheet(arg);
+ if(type==='todayOptions')return todayOptionsSheet();
+ if(type==='domain')return domainDetailSheet(arg);
  if(type==='settings')return settingsSheet(arg);
  if(type==='progress')return progressDetailSheet(arg);
  if(type==='progressOptions')return progressOptionsSheet();
@@ -3463,8 +3518,35 @@ function sheetHtmlFor(meta){
  if(type==='menuDay')return menuDaySheet(w,d);
  return null;
 }
+function cancelDialogClose(dlg){
+ if(!dlg)return;
+ if(dlg._closeTimer){clearTimeout(dlg._closeTimer);dlg._closeTimer=0}
+ dlg.classList?.remove?.('is-closing');
+ dlg.style?.removeProperty?.('--sheet-drag-dim');
+ if(dlg.style){dlg.style.transform='';dlg.style.transition=''}
+}
+function animateClose(dlg,immediate=false){
+ if(!dlg||!dlg.open)return;
+ cancelDialogClose(dlg);
+ if(immediate||reduceMotion()||typeof dlg.addEventListener!=='function'||typeof window.getComputedStyle!=='function'){
+  dlg.close();
+  return;
+ }
+ dlg.classList?.add?.('is-closing');
+ let done=false;
+ const finish=()=>{
+  if(done)return;done=true;
+  if(dlg._closeTimer){clearTimeout(dlg._closeTimer);dlg._closeTimer=0}
+  dlg.classList?.remove?.('is-closing');
+  if(dlg.style){dlg.style.transform='';dlg.style.transition='';dlg.style.removeProperty?.('--sheet-drag-dim')}
+  if(dlg.open)dlg.close();
+ };
+ dlg.addEventListener('animationend',finish,{once:true});
+ dlg._closeTimer=setTimeout(finish,240);
+}
+function closeRecipe(immediate=false){animateClose(dialog,immediate)}
 function refreshOpenSheet(focus){
- if(!sheet.open||!activeSheet)return false;
+ if(!sheet.open||sheet.classList?.contains?.('is-closing')||!activeSheet)return false;
  const html=sheetHtmlFor(activeSheet);
  if(html===null)return false;
  for(const fold of sheet.querySelectorAll('details[id]'))opened.set(fold.id,fold.open);
@@ -3476,9 +3558,18 @@ function refreshOpenSheet(focus){
  return true;
 }
 function openSheet(html,opener,meta=null){
- sheetOpener=opener;
+ cancelDialogClose(sheet);
+ const swapping=Boolean(sheet.open);
+ if(!swapping)sheetOpener=opener;
  activeSheet=meta;
- document.querySelector('#sheet-content').innerHTML=html;
+ const box=document.querySelector('#sheet-content');
+ box.innerHTML=html;
+ if(swapping&&!reduceMotion()&&box.classList){
+  box.classList.remove('sheet-swap');
+  void box.offsetWidth;
+  box.classList.add('sheet-swap');
+ }
+ sheet.scrollTop=0;
  sheet.setAttribute('aria-labelledby','sheet-title');
  if(!sheet.open)sheet.showModal();
  document.body?.classList?.add('sheet-open');
@@ -3494,11 +3585,15 @@ function dockRestTimer(){
  if(sheet.open&&!bar.hidden&&bar.parentElement!==sheet)sheet.append(bar);
  else if(!sheet.open&&bar.parentElement===sheet)document.body.append(bar);
 }
-function closeSheet(){
+function closeSheet(immediate=false){
  activeSheet=null;
- if(sheet.open)sheet.close();
- document.body?.classList?.remove('sheet-open');
- dockRestTimer();
+ if(sheet.open){
+  animateClose(sheet,immediate);
+  if(immediate){document.body?.classList?.remove('sheet-open');dockRestTimer()}
+ }else{
+  document.body?.classList?.remove('sheet-open');
+  dockRestTimer();
+ }
 }
 const menuSheet=()=>'<div class="sheet-profile"><span class="avatar-large" aria-hidden="true">'+svg('person')+'</span><div><h2 id="sheet-title">My profile</h2><p class="secondary">'+(document.querySelector('#profile-summary')?.textContent||'On this device')+'</p></div></div>'+menuList();
 // Ask Claude: plain-text summaries for the person's own Claude app. Built on demand; shared only when they tap.
@@ -3628,7 +3723,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='47';
+const appVersion='48';
 function storageBytes(){
  try{
   const data=backupData().data;
@@ -4050,8 +4145,9 @@ function bindTopbar(){
  },{threshold:0});
  topbarObserver.observe(h1);
 }
+const siblingOrder={plan:0,menu:1,recipes:2,prep:3,progress:0,tracker:1};
 function render(scroll=false,focus){
- const page=route(), entering=page!==lastPage;
+ const page=route(), prevPage=lastPage, entering=page!==prevPage;
  if(entering){targetsShown=null;if(typeof releaseAllFigures==='function')releaseAllFigures()}
  lastPage=page;
  const parent=parentOf(page);
@@ -4074,15 +4170,24 @@ function render(scroll=false,focus){
   }
  }
  tabEl.style?.setProperty?.('--tab-i',String(tabIndex));
- // Once-per-day ceremonial staggered entrance per tab (sessionStorage only; never writes localStorage on load).
- let riseFirst=false;
- if(entering){
+ // Smooth iOS navigation transitions: directional micro-slide between sibling segments, calm settle between top-level tabs.
+ let riseFirst=false, transition='';
+ if(entering&&prevPage){
+  if(parentOf(prevPage)===parent&&Object.hasOwn(siblingOrder,prevPage)&&Object.hasOwn(siblingOrder,page)){
+   transition=siblingOrder[page]>siblingOrder[prevPage]?'slide-next':'slide-prev';
+  }else transition='tab';
+ }else if(entering){
   try{
    const k='ff-rise:'+page;
    if(sessionStorage.getItem(k)!==today){riseFirst=true;sessionStorage.setItem(k,today)}
   }catch{riseFirst=true}
  }
  main.setAttribute('data-enter',String(riseFirst));
+ if(transition&&!reduceMotion()){
+  main.removeAttribute?.('data-transition');
+  void main.offsetWidth;
+  main.setAttribute?.('data-transition',transition);
+ }else main.removeAttribute?.('data-transition');
  // Keep open sections open: the toggle event can arrive after a quick re-render.
  for(const fold of main.querySelectorAll('details[id]'))opened.set(fold.id,fold.open);
  if(typeof releaseAllFigures==='function')releaseAllFigures();
@@ -4104,7 +4209,10 @@ function render(scroll=false,focus){
  bindScrollAway();
  bindAppleGestures();
  const refreshed=refreshOpenSheet(focus);
- if(focus&&!refreshed)main.querySelector(focus)?.focus({preventScroll:true});
+ if(focus&&!refreshed){
+  if(sheet.open&&sheet.classList?.contains?.('is-closing'))sheetFocusTarget=focus;
+  else main.querySelector(focus)?.focus({preventScroll:true});
+ }
 }
 function bindTabScrub(tabEl){
  if(!tabEl||tabEl._scrubBound||typeof tabEl.addEventListener!=='function')return;
@@ -4392,9 +4500,11 @@ function stopCooking(){
  if(!focusSession)keepAwake(false);
 }
 function openRecipe(id,trim,trigger,cook=false,initialPortions=1){
+ cancelDialogClose(dialog);
  activeRecipe=id;activeTrim=Boolean(trim);portions=Math.max(1,Math.min(8,Number(initialPortions)||1));cooking=cook;cookTicks=new Set();cookStep=-1;
  opener=trigger;
  recipeContent();
+ dialog.scrollTop=0;
  if(!dialog.open)dialog.showModal();
  if(cook)keepAwake(true);
 }
@@ -4616,44 +4726,92 @@ dialog.addEventListener('keydown',event=>{
  event.preventDefault();
  cookGo(event.key==='ArrowRight'?1:-1);
 });
+dialog.addEventListener('cancel',e=>{e.preventDefault();closeRecipe()});
 dialog.addEventListener('click',e=>{
  if(e.target!==dialog||cooking)return;
  const r=dialog.getBoundingClientRect();
- if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)dialog.close();
+ if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)closeRecipe();
 });
+sheet.addEventListener('cancel',e=>{e.preventDefault();closeSheet()});
 sheet.addEventListener('click',e=>{
  if(e.target!==sheet)return;
  const r=sheet.getBoundingClientRect();
  if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)closeSheet();
 });
 sheet.addEventListener('close',()=>{
+ cancelDialogClose(sheet);
  activeSheet=null;
  document.body?.classList?.remove('sheet-open');
  dockRestTimer();
- sheet.style.transform='';
  if(typeof releaseAllFigures==='function'&&route()!=='gym'&&!focusSession)releaseAllFigures();
  unmountMuscleMap();
  clearPhotoUrls();
- sheetOpener?.focus();
+ const target=sheetFocusTarget?main.querySelector(sheetFocusTarget):null;
+ sheetFocusTarget=null;
+ if(target)target.focus({preventScroll:true});
+ else if(sheetOpener?.isConnected)sheetOpener.focus();
 });
-// iOS pull-to-close gesture on bottom sheets: dragging down past 72px from top dismisses smoothly.
-let sheetDrag=null;
-sheet.addEventListener('touchstart',e=>{
- if(sheet.scrollTop<=0&&e.touches.length===1)sheetDrag={y:e.touches[0].clientY,dy:0};
-},{passive:true});
-sheet.addEventListener('touchmove',e=>{
- if(!sheetDrag)return;
- const dy=e.touches[0].clientY-sheetDrag.y;
- if(dy>0&&sheet.scrollTop<=0){sheetDrag.dy=dy;sheet.style.transform='translateY('+Math.round(dy*.55)+'px)'}
- else{sheetDrag.dy=0;sheet.style.transform=''}
-},{passive:true});
-sheet.addEventListener('touchcancel',()=>{sheetDrag=null;sheet.style.transform=''},{passive:true});
-sheet.addEventListener('touchend',()=>{
- if(!sheetDrag)return;
- const dy=sheetDrag.dy;sheetDrag=null;
- if(dy>72)closeSheet();
- else sheet.style.transform='';
-},{passive:true});
+// True 1:1 iOS interactive pull-to-dismiss with velocity flick detection and dynamic backdrop dimming.
+function bindSheetPull(dlg,canPull,onDismiss){
+ if(!dlg||typeof dlg.addEventListener!=='function')return;
+ let drag=null;
+ const reset=(animate=false)=>{
+  if(!drag)return;
+  drag=null;
+  if(animate&&!reduceMotion()){
+   dlg.style.transition='transform .32s var(--ease)';
+   dlg.style.transform='';
+   dlg.style.removeProperty('--sheet-drag-dim');
+   setTimeout(()=>{if(!dlg.classList.contains('is-closing'))dlg.style.transition=''},340);
+  }else{
+   dlg.style.transition='';
+   dlg.style.transform='';
+   dlg.style.removeProperty('--sheet-drag-dim');
+  }
+ };
+ dlg.addEventListener('touchstart',e=>{
+  if(!canPull()||dlg.scrollTop>0||e.touches.length!==1)return;
+  if(e.target.closest('input[type="range"],canvas,[data-compare-stage]'))return;
+  const t=e.touches[0];
+  drag={x0:t.clientX,y0:t.clientY,prevY:t.clientY,prevT:Date.now(),dy:0,vy:0,engaged:false,locked:false};
+ },{passive:true});
+ dlg.addEventListener('touchmove',e=>{
+  if(!drag||drag.locked||e.touches.length!==1)return;
+  const t=e.touches[0], dx=t.clientX-drag.x0, dy=t.clientY-drag.y0;
+  if(!drag.engaged){
+   if(dy<0||dlg.scrollTop>0||(Math.abs(dx)>10&&Math.abs(dx)>=Math.abs(dy))){drag.locked=true;return}
+   if(dy<=8)return;
+   drag.engaged=true;
+   dlg.style.transition='none';
+  }
+  const now=Date.now(), dt=Math.max(1,now-drag.prevT);
+  drag.vy=(t.clientY-drag.prevY)/dt;
+  drag.prevY=t.clientY;drag.prevT=now;
+  drag.dy=Math.max(0,dy);
+  dlg.style.transform='translate3d(0,'+Math.round(drag.dy)+'px,0)';
+  const dim=Math.max(0.12,1-drag.dy/380);
+  dlg.style.setProperty('--sheet-drag-dim',dim.toFixed(2));
+ },{passive:true});
+ dlg.addEventListener('touchcancel',()=>reset(false),{passive:true});
+ dlg.addEventListener('touchend',()=>{
+  if(!drag)return;
+  const {engaged,dy,vy}=drag;
+  if(!engaged){drag=null;return}
+  if(dy>80||(dy>28&&vy>0.55)){
+   drag=null;
+   if(reduceMotion()){onDismiss(true);return}
+   dlg.style.transition='transform .2s cubic-bezier(.4,0,1,1)';
+   dlg.style.transform='translate3d(0,100%,0)';
+   dlg.style.setProperty('--sheet-drag-dim','0');
+   setTimeout(()=>{
+    dlg.style.transition='';dlg.style.transform='';dlg.style.removeProperty('--sheet-drag-dim');
+    onDismiss(true);
+   },200);
+  }else reset(true);
+ },{passive:true});
+}
+bindSheetPull(sheet,()=>true,immediate=>closeSheet(immediate));
+bindSheetPull(dialog,()=>!cooking,immediate=>closeRecipe(immediate));
 focusDialog.addEventListener('cancel',event=>{event.preventDefault();closeFocus()});
 let focusSwipe=null;
 focusDialog.addEventListener('touchstart',e=>{
@@ -4671,16 +4829,25 @@ focusDialog.addEventListener('touchend',e=>{
  }
 },{passive:true});
 function focusCheckin(field){
- const input=main.querySelector('#checkin [name="'+field+'"]');
+ const existing=main.querySelector('#checkin [name="'+field+'"]');
+ if(existing&&typeof existing.closest==='function'){
+  for(let fold=existing.closest('details');fold;fold=fold.parentElement?.closest('details'))fold.open=true;
+  existing.scrollIntoView?.({block:'center',behavior:reduceMotion()?'auto':'smooth'});
+  existing.focus?.({preventScroll:true});
+  return;
+ }
+ openSheet(todaySheet('checkin'),null,{type:'today',arg:'checkin'});
+ const input=sheet.querySelector('[name="'+field+'"]');
  if(!input)return;
- for(let fold=input.closest('details');fold;fold=fold.parentElement?.closest('details'))fold.open=true;
- input.scrollIntoView({block:'center',behavior:reduceMotion()?'auto':'smooth'});
- input.focus({preventScroll:true});
+ if(typeof input.closest==='function')for(let fold=input.closest('details');fold;fold=fold.parentElement?.closest('details'))fold.open=true;
+ input.scrollIntoView?.({block:'center',behavior:reduceMotion()?'auto':'smooth'});
+ input.focus?.({preventScroll:true});
 }
 document.addEventListener('toggle',e=>{if(e.target.tagName==='DETAILS'&&e.target.id)opened.set(e.target.id,e.target.open)},true);
 window.addEventListener('hashchange',()=>{
- closeSheet();
+ closeSheet(true);
  if(handleSync()){render(true);return}
+ if(handleQuickAction())return;
  render(true);
  if(pendingCheckin){focusCheckin(pendingCheckin);pendingCheckin=null}
 });
@@ -5065,16 +5232,29 @@ function backTap(e){
  return true;
 }
 document.addEventListener('click',e=>{
+ const navLink=e.target.closest?.('.tabbar a,.sidebar nav a');
+ if(navLink&&typeof navLink.getAttribute==='function'){
+  const target=navLink.getAttribute('href')?.slice(1);
+  if(target&&target===route()){
+   e.preventDefault();
+   window.scrollTo?.({top:0,behavior:reduceMotion()?'auto':'smooth'});
+   return;
+  }
+ }
+ const closeLink=e.target.closest?.('a[data-close-sheet-link]');
+ if(closeLink&&closeLink.tagName==='A'){closeSheet(true);return}
  const button=e.target.closest('button');
  if(!button){backTap(e);return}
  const ds=button.dataset;
- if(ds.recipe){if(sheet.open)closeSheet(false);openRecipe(ds.recipe,'trim'in ds,button);cookSlot=ds.todaySlot===undefined?null:Number(ds.todaySlot);return}
- if(ds.recipeBatch&&Object.hasOwn(recipes,ds.recipeBatch)){if(sheet.open)closeSheet(false);openRecipe(ds.recipeBatch,'trim'in ds,button,false,Number(ds.batchServings)||2);cookSlot=null;return}
- if(ds.cook){if(sheet.open)closeSheet(false);openRecipe(ds.cook,'trim'in ds,button,true);cookSlot=null;return}
+ if(ds.closeDialog==='sheet'){closeSheet();return}
+ if(ds.closeDialog==='recipe'){closeRecipe();return}
+ if(ds.recipe){if(sheet.open)closeSheet(true);openRecipe(ds.recipe,'trim'in ds,button);cookSlot=ds.todaySlot===undefined?null:Number(ds.todaySlot);return}
+ if(ds.recipeBatch&&Object.hasOwn(recipes,ds.recipeBatch)){if(sheet.open)closeSheet(true);openRecipe(ds.recipeBatch,'trim'in ds,button,false,Number(ds.batchServings)||2);cookSlot=null;return}
+ if(ds.cook){if(sheet.open)closeSheet(true);openRecipe(ds.cook,'trim'in ds,button,true);cookSlot=null;return}
  if('cookStart'in ds){cooking=true;cookTicks=new Set();cookStep=-1;recipeContent();keepAwake(true);dialog.scrollTop=0;dialog.querySelector('.cook-focus')?.focus({preventScroll:true});return}
  if('cookStop'in ds){stopCooking();recipeContent();dialog.querySelector('[data-cook-start]')?.focus();return}
  if(ds.cookGo){cookGo(Number(ds.cookGo));return}
- if('cookClose'in ds){dialog.close();return}
+ if('cookClose'in ds){closeRecipe();return}
  if('readAloud'in ds){
   readAloud=!readAloud;
   button.setAttribute('aria-pressed',String(readAloud));
@@ -5470,8 +5650,16 @@ document.addEventListener('click',e=>{
   for(const chip of focusDialog.querySelectorAll('[data-effort]'))chip.setAttribute('aria-pressed',String(chip.dataset.effort===focusSession.effort));
   return;
  }
+ if(ds.todaySheet&&['checkin','extras','weekly','watch'].includes(ds.todaySheet)){
+  openSheet(todaySheet(ds.todaySheet),button,{type:'today',arg:ds.todaySheet});
+  return;
+ }
+ if('todayOptions'in ds){
+  openSheet(todayOptionsSheet(),button,{type:'todayOptions'});
+  return;
+ }
  if(ds.domainSheet&&['sleep','heart','vitals'].includes(ds.domainSheet)){
-  openSheet(domainDetailSheet(ds.domainSheet),button);
+  openSheet(domainDetailSheet(ds.domainSheet),button,{type:'domain',arg:ds.domainSheet});
   return;
  }
  if(ds.longevityPillar){
@@ -5482,9 +5670,8 @@ document.addEventListener('click',e=>{
   return;
  }
  if(ds.sheetCheckin){
-  closeSheet();
-  if(route()==='today')focusCheckin(ds.sheetCheckin);
-  else{pendingCheckin=ds.sheetCheckin;location.hash='today'}
+  if(route()==='today'){focusCheckin(ds.sheetCheckin)}
+  else{closeSheet(true);pendingCheckin=ds.sheetCheckin;location.hash='today'}
   return;
  }
  if(ds.sleepBar){
@@ -5678,9 +5865,8 @@ document.addEventListener('click',e=>{
   return;
  }
  if(ds.focusCheckin){
-  if(sheet.open)closeSheet(false);
   if(route()==='today')focusCheckin(ds.focusCheckin);
-  else{pendingCheckin=ds.focusCheckin;location.hash='today'}
+  else{if(sheet.open)closeSheet(true);pendingCheckin=ds.focusCheckin;location.hash='today'}
   return;
  }
  if(ds.measure&&Object.hasOwn(measurements,ds.measure)){
@@ -5689,13 +5875,13 @@ document.addEventListener('click',e=>{
   return;
  }
  if(ds.logWorkout||ds.openDate){
-  if(sheet.open)closeSheet(false);
+  if(sheet.open)closeSheet(true);
   selectedDate=ds.logWorkout||ds.openDate;
   month=dateFrom(selectedDate);
   location.hash='tracker';
   return;
  }
- if(ds.openWorkout){if(sheet.open)closeSheet(false);openWorkout(dateFrom(ds.openWorkout));return}
+ if(ds.openWorkout){if(sheet.open)closeSheet(true);openWorkout(dateFrom(ds.openWorkout));return}
  if('workoutToday'in ds){
   closeSheet();
   gymMonday=mondayOf(dateFrom(today));
@@ -5798,7 +5984,7 @@ document.addEventListener('visibilitychange',()=>{
  if(refreshToday())render();
 });
 handleSync();
-render();
+if(!handleQuickAction())render();
 // Ask the browser to keep these records when storage runs low. Safari may decline; backups still matter.
 try{navigator.storage?.persisted?.().then(kept=>kept||navigator.storage.persist?.()).catch(()=>{})}catch{}
 if (document.documentElement.dataset.offline === 'enabled' && 'serviceWorker' in navigator) {

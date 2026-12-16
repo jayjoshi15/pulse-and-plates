@@ -15,12 +15,12 @@
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=47">
-  <script defer src="data.js?v=47"></script>
-  <script defer src="training.js?v=47"></script>
-  <script defer src="figure.js?v=47"></script>
-  <script type="module" src="athlete3d.js?v=47"></script>
-  <script defer src="app.js?v=47"></script>
+  <link rel="stylesheet" href="styles.css?v=48">
+  <script defer src="data.js?v=48"></script>
+  <script defer src="training.js?v=48"></script>
+  <script defer src="figure.js?v=48"></script>
+  <script type="module" src="athlete3d.js?v=48"></script>
+  <script defer src="app.js?v=48"></script>
 </head>
 <body>
   <header id="topbar" class="topbar" aria-hidden="true"><div class="topbar-inner"><span id="topbar-title" class="topbar-title"></span></div></header>
@@ -37,13 +37,12 @@
   </main>
   <nav id="tabbar" class="tabbar" aria-label="Tab bar"></nav>
   <dialog id="recipe">
+    <div class="sheet-chrome"><span class="grabber" aria-hidden="true"></span><button type="button" aria-label="Close recipe" class="close" data-close-dialog="recipe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     <div id="recipe-content"></div>
-    <form method="dialog"><button aria-label="Close recipe" class="close">×</button></form>
   </dialog>
   <dialog id="sheet" class="sheet">
-    <span class="grabber" aria-hidden="true"></span>
+    <div class="sheet-chrome"><span class="grabber" aria-hidden="true"></span><button type="button" aria-label="Close" class="close" data-close-dialog="sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     <div id="sheet-content"></div>
-    <form method="dialog"><button aria-label="Close" class="close">×</button></form>
   </dialog>
   <dialog id="focus" class="focus" aria-label="Focus Mode"></dialog>
   <aside id="rest-timer" class="rest-timer" hidden aria-label="Workout rest timer">

@@ -34,7 +34,8 @@ function setup(hash) {
 const home=setup('');
 assert.equal(home.run('route()'),'today');
 assert.match(home.node('#main').innerHTML,/Today’s progress/);
-assert.match(home.node('#main').innerHTML,/data-checkin="/);
+assert.match(home.node('#main').innerHTML,/data-today-sheet="checkin"/);
+assert.match(home.run("todaySheet('checkin')"),/data-checkin="/);
 // Today's meal rows carry the meal's thumbnail; the workout row doesn't.
 assert.equal((home.node('#main').innerHTML.match(/<span class="meal-thumb task-thumb"><img class="meal-photo" src="assets\/meals\/thumbs\/\w+\.webp"/g)||[]).length,3);
 assert.match(home.node('#main').innerHTML,/<button class="task-main" type="button" data-open-workout="[^"]+"><span class="task-text">/);
@@ -54,12 +55,11 @@ for(const [hash,parent,segment] of [['#recipes','plan','Recipes'],['#prep','plan
  else{assert.doesNotMatch(view.node('#tabbar').innerHTML,/aria-current/,hash);assert.match(view.node('#nav').innerHTML,/href="#settings" aria-current="page"/)}
  if(segment)assert.match(view.node('#main').innerHTML,new RegExp('aria-current="page">'+segment+'</a>'),hash);
 }
-// Long guidance stays folded, and a folded section remembers being opened.
+// Long guidance stays folded in sheets, and a folded section remembers being opened.
 assert.doesNotMatch(home.node('#main').innerHTML,/class="chart"/);
-assert.match(home.node('#main').innerHTML,/<details class="fold checkin-card" id="checkin"><summary>Daily check-in<small>/);
-home.listeners.toggle({target:{tagName:'DETAILS',id:'checkin',open:true}});
-home.run('render()');
-assert.match(home.node('#main').innerHTML,/id="checkin" open>/);
+assert.match(home.node('#main').innerHTML,/data-today-sheet="checkin"[\s\S]*Daily check-in/);
+home.listeners.toggle({target:{tagName:'DETAILS',id:'health-setup',open:true}});
+assert.match(home.run("todaySheet('watch')"),/id="health-setup" open>/);
 assert.equal(home.run("route.call(null,location.hash='#more')"),'more');
 home.run("location.hash=''");
 const app=setup('#plan');
@@ -246,9 +246,11 @@ extraDay.run("log={};extraLog={[today]:[{food:'chai'},{food:'banana',n:2},{name:
 assert.deepEqual(JSON.parse(extraDay.run("JSON.stringify(extraSums(today))")),[555,9.6]);
 assert.match(extraDay.run("JSON.stringify(ringData()[0])"),/"value":555/);
 assert.match(extraDay.run("JSON.stringify(ringData()[2])"),/"value":10/);
-assert.match(extraDay.node('#main').innerHTML,/<h2 id="extras-title-[\d-]+">Extras<\/h2><span class="fine" data-extras-total>555 kcal · 9.6 g protein/);
-assert.match(extraDay.node('#main').innerHTML,/Banana × 2<\/strong><small>210 kcal · 2.6 g protein/);
-assert.match(extraDay.node('#main').innerHTML,/data-extra-add="chai"/);
+assert.match(extraDay.node('#main').innerHTML,/data-today-sheet="extras"[\s\S]*Extras \(3\)[\s\S]*555 kcal · 9\.6 g protein/);
+const extraTodayHtml=extraDay.run("todaySheet('extras')");
+assert.match(extraTodayHtml,/<h2 id="extras-title-[\d-]+">Extras<\/h2><span class="fine" data-extras-total>555 kcal · 9.6 g protein/);
+assert.match(extraTodayHtml,/Banana × 2<\/strong><small>210 kcal · 2.6 g protein/);
+assert.match(extraTodayHtml,/data-extra-add="chai"/);
 assert.match(extraDay.run("claudeSummary(7)"),/Extras \(outside the plan\)\n- [A-Z][a-z]{2} \d+: Chai with milk and sugar, Banana × 2, Samosa \(555 kcal, 9.6 g protein\)\./);
 extraDay.run("location.hash='#tracker';selectedDate=today;render()");
 const extraCalHtml=extraDay.run("trackerDaySheet('calories')");
@@ -1118,19 +1120,20 @@ health.run("checkins={};healthLog={}");
 assert.equal(health.run("saveHealth('Steps: 8421\\nExercise: 32\\nResting HR: 61')"),true);
 assert.deepEqual(JSON.parse(storage.get('ff-health')),{[health.run('today')]:{steps:8421,restingHR:61}});
 assert.equal(health.run('checkins[today].minutes'),32);
-assert.match(health.node('#main').innerHTML,/tile-title">Steps<\/span>[\s\S]*?<strong class="tile-value">8,421<\/strong>[\s\S]*?<span class="tile-caption">In the 8,000–10,000 range/);
-assert.match(health.node('#main').innerHTML,/tile-title">Resting heart rate<\/span>[\s\S]*?<strong class="tile-value">61 <small>bpm<\/small><\/strong>[\s\S]*?<span class="tile-caption">today/);
-assert.doesNotMatch(health.node('#main').innerHTML,/Bring in steps/);
-// Yesterday's steps still show, with a nudge to paste today's.
+assert.match(health.node('#main').innerHTML,/8,421 Steps[\s\S]*61 BPM/);
+assert.match(health.node('#main').innerHTML,/data-today-sheet="watch"[\s\S]*8,421 steps · 61 bpm/);
+assert.doesNotMatch(health.run("todaySheet('watch')"),/Bring in steps/);
+// Yesterday's steps still show in the Watch summary and Fitness pill.
 health.run("healthLog={[dateKey(offset(dateFrom(today),-1))]:{steps:9100}};render()");
-assert.match(health.node('#main').innerHTML,/tile-value">9,100<\/strong>[\s\S]*?<span class="tile-caption">yesterday · paste today’s/);
-// With no Health numbers yet, the empty tiles are left out and the Apple Health card explains what it brings in.
+assert.match(health.node('#main').innerHTML,/9,100 Steps/);
+// With no Health numbers yet, the Apple Watch sheet explains what it brings in and names each Health sample.
 health.run("healthLog={};render()");
-assert.doesNotMatch(health.node('#main').innerHTML,/tile-title">(Steps|Resting heart rate)</);
-assert.match(health.node('#main').innerHTML,/Apple Watch<\/h2>[\s\S]*Bring in steps, exercise minutes, active energy, resting heart rate, HRV and sleep/);
+assert.match(health.node('#main').innerHTML,/data-today-sheet="watch"[\s\S]*Sync with iPhone Shortcut/);
+const watchSheetHtml=health.run("todaySheet('watch')");
+assert.match(watchSheetHtml,/Apple Watch<\/h2>[\s\S]*Bring in steps, exercise minutes, active energy, resting heart rate, HRV and sleep/);
 // The shortcut guide names each Health sample, the #sync link and the Wake-Up alarm automation.
 for(const text of ['Find Health Samples','Exercise Minutes','Active Energy','Resting Heart Rate','Heart Rate Variability','Sleep Analysis','#sync?steps=[Steps]&amp;ex=[Exercise]&amp;kcal=[Energy]&amp;rhr=[Resting HR]&amp;hrv=[HRV]&amp;sleep=[Sleep]','Open URLs','When my Wake-Up alarm is stopped'])
- assert.ok(health.node('#main').innerHTML.includes(text),text);
+ assert.ok(watchSheetHtml.includes(text),text);
 assert.equal(health.run("saveHealth('hello')"),false);
 for(const [value,valid] of [['{"2026-12-07":{"steps":8000,"restingHR":60}}',true],['{"2026-12-07":{"steps":-1}}',false],['{"2026-12-07":{"restingHR":300}}',false],['{"2026-12-07":{"mood":3}}',false],
  ['{"2026-12-07":{"hrv":45,"activeKcal":520}}',true],['{"2026-12-07":{"hrv":0}}',false],['{"2026-12-07":{"hrv":45.5}}',false],['{"2026-12-07":{"activeKcal":20000}}',false]])
@@ -1152,7 +1155,8 @@ assert.equal(opened.run('route()'),'today');
 assert.deepEqual(JSON.parse(storage.get('ff-health')),{'2026-12-09':{steps:9412,restingHR:58,hrv:46,activeKcal:520}});
 assert.deepEqual(JSON.parse(storage.get('ff-checkin')),{'2026-12-09':{minutes:34,sleep:7.4}});
 assert.equal(opened.node('#toast').textContent,'Synced from Apple Watch: 9,412 steps · 34 exercise minutes · 520 active kcal · resting 58 bpm · HRV 46 ms · 7.4 h sleep.');
-assert.match(opened.node('#main').innerHTML,/tile-title">Sleep<\/span>[\s\S]*?<strong class="tile-value">7\.4 <small>h<\/small><\/strong>[\s\S]*?<span class="tile-caption">In the 7–9 h range/);
+assert.match(opened.run("domainDetailSheet('sleep')"),/7\.4 h/);
+assert.match(opened.node('#main').innerHTML,/data-domain-sheet="sleep"[\s\S]*Great/);
 // A morning run with lower running totals keeps the higher same-day numbers; pasted text replaces them.
 opened.run("location.hash='#sync?steps=300&ex=2&kcal=40';handleSync()");
 assert.deepEqual(JSON.parse(storage.get('ff-health'))['2026-12-09'],{steps:9412,restingHR:58,hrv:46,activeKcal:520});
@@ -1186,8 +1190,8 @@ for(const [value,valid] of [['{"2026-12-07":{"sleep":7.5}}',true],['{"2026-12-07
  assert.equal(opened.run("parseRecord('ff-checkin',"+JSON.stringify(value)+")!==undefined"),valid,value);
 assert.equal(opened.run("checkins={[today]:{weight:75,sleep:6.8}};checkinSummary(today)"),'75.0 kg · 6.8 h sleep');
 opened.run("location.hash='#today';checkins={};render()");
-assert.match(opened.node('#main').innerHTML,/<input name="sleep" type="number" inputmode="decimal" min="0" max="24" step="0\.1" value="">/);
-assert.match(opened.node('#main').innerHTML,/class="tile tone-sleep" data-focus-checkin="sleep">[\s\S]*?tile-value">—<\/strong>[\s\S]*?<span class="tile-caption">Log last night’s sleep/);
+assert.match(opened.run("todaySheet('checkin')"),/<input name="sleep" type="number" inputmode="decimal" min="0" max="24" step="0\.1" value="">/);
+assert.match(opened.run("domainDetailSheet('sleep')"),/Log last night’s sleep/);
 // Today: three rings, the week strip, the weekly check-in and a backup reminder when records exist without a recent backup.
 const rings=setup('#today');
 rings.run("checkins={};log={};calorieLog={};workoutSets={};backupAt=null;savedRings=programStart;programStart=null;render()");
@@ -1199,19 +1203,20 @@ assert.match(rings.node('#main').innerHTML,/class="strip-day is-today"[^>]*><sma
 assert.doesNotMatch(rings.node('#main').innerHTML,/strip-day[^>]*aria-label/);
 // Today: every meal not yet ticked has a change button for today's menu week and day.
 assert.equal((rings.node('#main').innerHTML.match(/class="icon-button task-change" data-swap-(meal="[13]"|breakfast) data-w="\d" data-d="\d" aria-label="Choose a different (breakfast|lunch|dinner)"/g)||[]).length,3);
-// The daily check-in comes straight after the plan, before the tiles.
-assert.ok(rings.node('#main').innerHTML.indexOf('id="checkin"')<rings.node('#main').innerHTML.indexOf('class="tile-grid"'));
-assert.match(rings.node('#main').innerHTML,/<span id="weekly-title">Last week<\/span><small>\d+ of \d+ workouts · \d+ min<\/small>/);
+// The Health & Check-in list comes after Today's plan and the contextual For You card.
+assert.ok(rings.node('#main').innerHTML.indexOf('data-today-sheet="checkin"')>rings.node('#main').innerHTML.indexOf('class="ah-for-you"'));
+assert.match(rings.node('#main').innerHTML,/data-today-sheet="weekly"[\s\S]*Last week[\s\S]*\d+ of \d+ workouts · \d+ min/);
 // Last week's review leaves out days before the program and hides when the program starts this week.
 rings.run("programStart=dateKey(offset(mondayOf(dateFrom(today)),-3));render()");
-assert.match(rings.node('#main').innerHTML,/Workouts<\/dt><dd>0 of 1</);
-assert.match(rings.node('#main').innerHTML,/Meals done<\/dt><dd>0 of 9</);
-assert.match(rings.node('#main').innerHTML,/Aim for every lifting day this week\./);
+const wkSheet1=rings.run("todaySheet('weekly')");
+assert.match(wkSheet1,/Workouts<\/dt><dd>0 of 1</);
+assert.match(wkSheet1,/Meals done<\/dt><dd>0 of 9</);
+assert.match(wkSheet1,/Aim for every lifting day this week\./);
 // Walking advice: within 10 minutes of 150 counts as met; otherwise the gap is rounded up to 5 minutes.
 rings.run("var savedMinutes=weekMinutes;weekMinutes=()=>149;log={[programStart]:{[workoutSlot]:'done'}};render()");
-assert.match(rings.node('#main').innerHTML,/Strong week\. Keep the same plan\./);
+assert.match(rings.run("todaySheet('weekly')"),/Strong week\. Keep the same plan\./);
 rings.run("weekMinutes=()=>97;render()");
-assert.match(rings.node('#main').innerHTML,/Add about 55 minutes of brisk walking this week\./);
+assert.match(rings.run("todaySheet('weekly')"),/Add about 55 minutes of brisk walking this week\./);
 rings.run("weekMinutes=savedMinutes;log={};render()");
 // Charts: every axis label sits inside the chart, and target lines are labelled on the axis, away from the latest reading.
 const minutesSvg=rings.run("minutesChart([['2026-11-02',40],['2026-11-09',120],['2026-11-16',210],['2026-11-23',90],['2026-11-30',160],['2026-12-07',30]])");
@@ -1242,9 +1247,9 @@ assert.doesNotMatch(rings.node('#main').innerHTML,/Choose a different breakfast/
 // A few days of records don't need a backup nudge yet; a week of them does.
 assert.doesNotMatch(rings.node('#main').innerHTML,/data-backup-reminder/);
 rings.run("log={[dateKey(offset(dateFrom(today),-7))]:{scheduleVersion:2,0:'done'},[today]:{scheduleVersion:2,0:'done'}};render()");
-assert.match(rings.node('#main').innerHTML,/data-backup-reminder[\s\S]*You haven’t saved a backup yet/);
-// The backup nudge sits at the end of Today, after the daily check-in.
-assert.ok(rings.node('#main').innerHTML.indexOf('data-backup-reminder')>rings.node('#main').innerHTML.indexOf('id="checkin"'));
+assert.match(rings.node('#main').innerHTML,/data-backup-reminder[\s\S]*No backup saved yet/);
+// The backup nudge sits at the end of Today, after the daily check-in row.
+assert.ok(rings.node('#main').innerHTML.indexOf('data-backup-reminder')>rings.node('#main').innerHTML.indexOf('data-today-sheet="checkin"'));
 assert.match(rings.node('#main').innerHTML,/class="ring-fill ring-calories"/);
 rings.run("backupAt=dateKey(offset(dateFrom(today),-3));render()");
 assert.doesNotMatch(rings.node('#main').innerHTML,/data-backup-reminder/);
@@ -1483,7 +1488,7 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeBrowse:'all-browse'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v47<\/strong>/);
+assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v48<\/strong>/);
 
 // v45: Expert nutrition review upgrades — Eno sodium, paneer B12, masoor/chana yields, flax+berries dahibowl, Calcium UL & 38g fibre / 2000mg Na watchlist.
 {
@@ -1511,7 +1516,7 @@ assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v47<
  assert.ok(Number.isInteger(r.score)&&r.score>=8&&r.score<=10,JSON.stringify(r));
  assert.equal(r.label,'Go for it');
  assert.match(v44.node('#main').innerHTML,/class="readiness-score"[\s\S]*\/10/);
- assert.match(v44.node('#main').innerHTML,/tile-grid" data-browse-grid/);
+ assert.match(v44.node('#main').innerHTML,/class="ah-for-you"/);
  const lon=JSON.parse(v44.run('JSON.stringify(longevityData())'));
  assert.equal(lon.pillars.length,6);
  assert.ok(lon.overall>=70&&lon.overall<=100,JSON.stringify(lon));
@@ -1552,9 +1557,9 @@ assert.doesNotMatch(st.node('#main').innerHTML,/Wikimedia Commons/);
  const h=ah.node('#main').innerHTML;
  assert.match(h,/class="ah-pill-rail"/);
  assert.match(h,/HIGH BLOOD PRESSURE NOTICE/);
- assert.match(h,/id="ah-sleep"[\s\S]*ah-sleep-ring[\s\S]*ah-sleep-bars/);
- assert.match(h,/id="ah-vitals"[\s\S]*ah-vitals-band[\s\S]*ah-v-typical/);
  assert.match(h,/id="ah-heart"[\s\S]*ah-heart-art/);
+ assert.match(ah.run("domainDetailSheet('sleep')"),/ah-sleep-ring[\s\S]*ah-sleep-bars/);
+ assert.match(ah.run("domainDetailSheet('vitals')"),/ah-vitals-band[\s\S]*ah-v-typical/);
  assert.match(h,/ah-disclaimer/);
  ah.click({dismissAlert:'bp:2026-12-15'});
  assert.doesNotMatch(ah.node('#main').innerHTML,/HIGH BLOOD PRESSURE NOTICE/);
@@ -1740,7 +1745,45 @@ assert.match(bp.node('#main').innerHTML,/grocery-card/);
  calm.run("location.hash='#supplements';render()");
  calm.click({suppGuides:''});
  assert.match(calm.node('#sheet-content').innerHTML,/Safety &amp; nutrient guides/);
- calm.run('closeSheet(false)');
+ calm.run('closeSheet(true)');
+}
+
+// v48: Calm Today (contextual For You card, Today sheets, quick-action deep links & smooth dialog close).
+{
+ const v48=setup('#today');
+ // Contextual "For You" selection: clinical BP priority -> Heart; morning (<11) -> Sleep; afternoon/evening -> Vitals.
+ assert.equal(v48.run("forYouKind({entry:{systolic:148,diastolic:94}},9)"),'heart');
+ assert.equal(v48.run("forYouKind({entry:{systolic:118,diastolic:76}},8)"),'sleep');
+ assert.equal(v48.run("forYouKind({entry:{systolic:118,diastolic:76}},16)"),'vitals');
+ // Browse Metrics redundant grid is removed; only ONE For You card sits on Today.
+ assert.doesNotMatch(v48.node('#main').innerHTML,/data-browse-grid/);
+ assert.equal((v48.node('#main').innerHTML.match(/class="ah-for-you"/g)||[]).length,1);
+ // Every Today sheet section opens cleanly and carries its exact controls.
+ for(const [sec,rx] of [['checkin',/data-checkin="/],['extras',/class="card extras-card"/],['weekly',/Last week/],['watch',/id="health-form"/]]){
+  v48.click({todaySheet:sec});
+  assert.equal(v48.node('#sheet').open,true,sec);
+  assert.match(v48.node('#sheet-content').innerHTML,rx,sec);
+ }
+ v48.click({todayOptions:''});
+ assert.match(v48.node('#sheet-content').innerHTML,/Today options/);
+ // Top pill rail opens domain sheets with embedded Apple Health visuals.
+ for(const dom of ['sleep','heart','vitals']){
+  v48.click({domainSheet:dom});
+  assert.equal(v48.node('#sheet').open,true,dom);
+  assert.match(v48.node('#sheet-content').innerHTML,/class="card ah-card ah-/,dom);
+ }
+ v48.click({closeDialog:'sheet'});
+ assert.equal(v48.node('#sheet').open,false);
+ // Quick-action deep links (#checkin, #quick-add, #cook).
+ const qaCheckin=setup('#checkin');
+ assert.equal(qaCheckin.node('#sheet').open,true);
+ assert.match(qaCheckin.node('#sheet-content').innerHTML,/Daily check-in/);
+ const qaQuick=setup('#quick-add');
+ assert.equal(qaQuick.node('#sheet').open,true);
+ assert.match(qaQuick.node('#sheet-content').innerHTML,/Quick add/);
+ const qaCook=setup('#cook');
+ assert.equal(qaCook.node('#recipe').open,true);
+ assert.match(qaCook.node('#recipe-content').innerHTML,/cook-mode/);
 }
 
 // An installed app that resumes on a later day moves "today" forward.

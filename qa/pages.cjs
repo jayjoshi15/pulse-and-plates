@@ -132,9 +132,8 @@ async function main() {
 
   // A check-in saved on Today persists, appears on the calendar date and in the trends.
   await page.goto(root + '#today');
-  const checkin = page.locator('#checkin');
-  assert.equal(await checkin.getByLabel('Weight (kg)').isVisible(), false);
-  await checkin.locator('summary').first().click();
+  await page.locator('[data-today-sheet="checkin"]').click();
+  const checkin = page.locator('#sheet #checkin');
   await checkin.getByLabel('Weight (kg)').fill('70.4');
   await checkin.getByLabel('Top (systolic)').fill('121');
   await checkin.getByLabel('Bottom (diastolic)').fill('79');
@@ -143,11 +142,14 @@ async function main() {
   await checkin.getByLabel('Left upper arm (cm)', {exact:true}).fill('31');
   await checkin.getByLabel('Right upper arm (cm)', {exact:true}).fill('31.5');
   await checkin.getByRole('button', {name: 'Save check-in'}).click();
-  await page.waitForFunction(() => /Check-in saved\. Elevated/.test(document.querySelector('#checkin [role="status"]').textContent));
+  await page.waitForFunction(() => /Check-in saved\. Elevated/.test(document.querySelector('#sheet #checkin [role="status"]').textContent));
   assert.equal(await checkin.locator('.checkin-status').isVisible(), true);
   await page.reload();
-  assert.equal(await page.locator('#checkin').getByLabel('Weight (kg)').inputValue(), '70.4');
-  assert.match(await page.locator('#checkin summary').first().innerText(), /70\.4 kg · 121\/79 mm Hg/);
+  assert.match(await page.locator('[data-today-sheet="checkin"]').innerText(), /70\.4 kg · 121\/79 mm Hg/);
+  await page.locator('[data-today-sheet="checkin"]').click();
+  assert.equal(await page.locator('#sheet #checkin').getByLabel('Weight (kg)').inputValue(), '70.4');
+  await page.keyboard.press('Escape');
+  await page.locator('#sheet').waitFor({state: 'hidden'});
   await page.locator('#tabbar a[href="#progress"]').click();
   await page.locator('[data-progress-sheet="bp"]').click();
   assert.match(await page.locator('#sheet .chart-plot[aria-label^="Blood pressure"]').getAttribute('aria-label'), /Top 121, Bottom 79 mm Hg/);

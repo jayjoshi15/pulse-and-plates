@@ -14,17 +14,14 @@ Four tabs keep each screen calm and focused: **Today**, **Meals** (Plan, My menu
 
 ### Today
 
-- See three rings: calories eaten against your target, today's workout sets (or 30 minutes of movement on a rest day), and protein against your goal.
-- Check off meals, add-ons and the workout. Each meal shows a small photo. A week strip marks days with every meal done or a workout logged.
-- Get a protein tip when the meals left today won't reach your goal.
-- Log the daily check-in straight below the plan. Tiles show the 7-day average weight, blood pressure, calories against your burn and the meal streak; steps and resting heart rate appear once you paste them from Apple Health.
-- Open **Last week**, folded to one line, for a review of workouts, active minutes, weight and meals with one thing to change.
-- Get a reminder to save a backup once you have a week of records and no backup from the last 7 days.
-- Text follows the iPhone's Text Size setting, up to 25% larger, and every control has a 44-point tap area.
-- See a **Push**, **Steady** or **Recover** readiness pill when the Apple Watch has synced sleep, resting heart rate or HRV, or you've logged blood pressure. It compares last night with your own 14-day baseline and suggests a lighter session on poor-sleep or high-reading days.
-- Log sleep in the check-in; a purple **Sleep** tile shows last night and your 7-day average.
-- Tap **+250 ml** or **+500 ml** on the water pill toward 2.5 L, with a creatine reminder if you take it.
-- The app opens in **Dark OLED** (true black). Choose **Light** or **System** under Settings, Appearance.
+- A sticky Liquid Glass pill rail gives one-tap access to **Fitness**, **Sleep**, **Heart** and **Vitals** detail sheets (plus the profile menu).
+- See three rings: calories eaten against your target, today's workout sets (or 30 minutes of movement on a rest day), and protein against your goal, alongside a 7-day week strip and quick **+250 ml** / **+500 ml** water logging (with creatine when enabled).
+- Check off meals, add-ons and the workout in **Today's plan**, swap any open meal, or tap **+ Log extra** for chai, fruit or snacks outside the plan.
+- One contextual **For You** insight card highlights Heart when blood pressure is elevated, Sleep in the morning, and Daily Vitals the rest of the day, while every domain stays one tap away in the top rail.
+- A calm **Health & Check-in** inset grouped list opens bottom sheets for **Daily check-in**, **Last week** review, **Apple Watch** sync and conditional **Backup** reminders.
+- Quick-action deep links (`#cook`, `#quick-add`, `#checkin`, `#start-workout`) jump straight into Cook Mode, Quick Add, Daily check-in or Focus Mode from iPhone Shortcuts or bookmarks.
+- Text follows the iPhone's Text Size setting, up to 25% larger, every control meets 44-point tap ergonomics, and sheets support smooth open/close transitions, sticky close chrome, backdrop dismiss and 1:1 interactive pull-to-dismiss.
+- The app opens in **Dark OLED** (true black). Choose **Light** or **System** under Settings, Display, glass & audio.
 
 ### Meals
 
