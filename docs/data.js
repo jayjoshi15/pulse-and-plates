@@ -118,7 +118,8 @@ const dryGrams=(key,g)=>{
 const extraFoods={
  chai:['Chai with milk and sugar','1 cup, 150 ml',85,2.5],
  banana:['Banana','1 medium, about 120 g',105,1.3],
- coffee:['Coffee with a splash of milk','1 mug, no sugar',20,1]
+ coffee:['Coffee with a splash of milk','1 mug, no sugar',20,1],
+ proteinmilk:['High-protein milk shake','1 bottle, 473 ml',230,38]
 };
 const addOnPlans={none:[],nuts:['nutstopup'],milk:['milktopup'],both:['nutstopup','milktopup'],bowl:['dahibowl'],bowlnuts:['dahibowl','nutstopup']};
 // Mains offered only as swaps, not on a set menu.

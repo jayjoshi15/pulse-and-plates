@@ -259,6 +259,10 @@ const extraTodayHtml=extraDay.run("todaySheet('extras')");
 assert.match(extraTodayHtml,/<h2 id="extras-title-[\d-]+">Extras<\/h2><span class="fine" data-extras-total>555 kcal · 9.6 g protein/);
 assert.match(extraTodayHtml,/Banana × 2<\/strong><small>210 kcal · 2.6 g protein/);
 assert.match(extraTodayHtml,/data-extra-add="chai"/);
+assert.match(extraTodayHtml,/data-extra-add="proteinmilk"/);
+extraDay.click({extraAdd:'proteinmilk',extraDate:extraDay.run('today')});
+assert.match(extraDay.run("todaySheet('extras')"),/High-protein milk shake<\/strong><small>230 kcal · 38 g protein/);
+extraDay.run("extraLog={[today]:[{food:'chai'},{food:'banana',n:2},{name:'Samosa',kcal:260,protein:4.5}]};render()");
 assert.match(extraDay.run("claudeSummary(7)"),/Extras \(outside the plan\)\n- [A-Z][a-z]{2} \d+: Chai with milk and sugar, Banana × 2, Samosa \(555 kcal, 9.6 g protein\)\./);
 extraDay.run("location.hash='#tracker';selectedDate=today;render()");
 const extraCalHtml=extraDay.run("trackerDaySheet('calories')");
@@ -1510,7 +1514,7 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeBrowse:'all-browse'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v56<\/strong>/);
+assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v57<\/strong>/);
 
 // v45: Expert nutrition review upgrades — Eno sodium, paneer B12, masoor/chana yields, flax+berries dahibowl, Calcium UL & 38g fibre / 2000mg Na watchlist.
 {
