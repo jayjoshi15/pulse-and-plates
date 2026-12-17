@@ -1,7 +1,7 @@
 // Bump version together with the ?v= query strings in index.html whenever an asset changes.
 // Static media (meal photos, figure posters, 3D model & vendor bundles) live in a separate persistent
 // cache so code-only updates activate in ~240 KB instead of re-downloading ~8.4 MB every release.
-const version = '55';
+const version = '56';
 const mediaVersion = '1';
 const cachePrefix = 'pulse-and-plates:' + self.registration.scope + ':';
 const cacheName = cachePrefix + version;

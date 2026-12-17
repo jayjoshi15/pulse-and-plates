@@ -1770,12 +1770,18 @@ function gymDayInfo(){
  const next=keys.findIndex((key,i)=>loggedSets(dateId,key).length<sets[i]);
  return {dateId,session,keys,sets,next,index:pickedIndex('gym',dateId,Math.max(0,next),keys.length)};
 }
+// Mark workout done, and once done, the same button undoes it. Undo removes only the done mark: logged sets stay.
+function finishButton(date,done,primary=false){
+ const cls='button'+(primary?' primary':'');
+ return done?'<button type="button" class="'+cls+'" data-undo-finish="'+date+'" aria-label="Workout done. Undo">'+svg('check')+'Done · Undo</button>'
+  :'<button type="button" class="'+cls+'" data-finish-workout="'+date+'">Mark workout done</button>';
+}
 function gymPanel(info=gymDayInfo()){
  const {dateId,keys,sets,next,index}=info, key=keys[index], logged=loggedSets(dateId,key).length, done=log[dateId]?.[workoutSlot]==='done';
  const picked=heroPick.gym?.key===dateId, allLogged=next<0;
  const label=allLogged&&!picked?'See summary':logged>=sets[index]?'Add another set':index===next?(setCount(dateId)?'Continue workout':'Start workout'):logged?'Continue this exercise':'Start this exercise';
  return '<p class="visually-hidden">'+lifts[key].name+'</p><div class="ui-hero-actions"><button type="button" class="button primary" data-focus-start="'+dateId+'"'+(allLogged&&!picked?'':' data-focus-lift="'+key+'"')+'>'+svg('play')+label+'</button>'+
-  '<button type="button" class="button" data-finish-workout="'+dateId+'"'+(done?' disabled':'')+'>'+(done?'Workout done':'Mark workout done')+'</button></div>';
+  finishButton(dateId,done)+'</div>';
 }
 function gym(){
  const date=offset(gymMonday,gymDay), dateId=dateKey(date), plan=sessionPlan(dateId), {workout,keys,sets,originals,week12}=plan;
@@ -2070,7 +2076,7 @@ function focusSummary(){
  (session.bests.length?'<h3>'+svg('trophy')+'New bests</h3><ul class="best-list">'+session.bests.map(text=>'<li>'+text+'</li>').join('')+'</ul>':'')+
  sessionFeelHtml(date)+breathHtml()+
  '<section class="cooldown"><span class="cooldown-icon" aria-hidden="true">'+svg('walk')+'</span><div><h3>Cool down</h3><p>Finish with a 10-minute easy walk.</p></div><button type="button" class="button" data-add-minutes="10" data-date="'+date+'">Log 10 min</button></section>'+
- '<div class="actions"><button type="button" class="button primary" data-finish-workout="'+date+'"'+(done?' disabled':'')+'>'+(done?'Workout done':'Mark workout done')+'</button><button type="button" class="button" data-share-session-card>'+svg('share')+'Share PNG card</button><button type="button" class="button" data-focus-close>Close</button></div></div>';
+ '<div class="actions">'+finishButton(date,done,true)+'<button type="button" class="button" data-share-session-card>'+svg('share')+'Share PNG card</button><button type="button" class="button" data-focus-close>Close</button></div></div>';
 }
 function renderFocus(){
  if(!focusSession)return;
@@ -3976,7 +3982,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='55';
+const appVersion='56';
 function storageBytes(){
  try{
   const data=backupData().data;
@@ -4845,6 +4851,16 @@ function recordStatus(date,task,status){
   return false;
  }
  log=next;
+ return true;
+}
+// Saves the workout mark for a date and swaps the button in place, keeping keyboard focus on it.
+function setWorkoutDone(button,date,done){
+ if(!recordStatus(date,workoutSlot,done?'done':null))return false;
+ if(button?.isConnected!==false&&button?.outerHTML!==undefined){
+  const holder=document.createElement('div');holder.innerHTML=finishButton(date,done,button.classList?.contains('primary'));
+  const next=holder.firstElementChild;
+  if(next&&button.replaceWith){button.replaceWith(next);next.focus?.()}
+ }
  return true;
 }
 function saveSets(detail,date,key,sets){
@@ -6214,11 +6230,10 @@ document.addEventListener('click',e=>{
   render(false,'[data-gym="'+gymDay+'"]');
   return;
  }
- if(ds.finishWorkout){
-  if(recordStatus(ds.finishWorkout,workoutSlot,'done')){
-   button.disabled=true;
-   button.textContent='Workout done';
-  }
+ if(ds.finishWorkout||ds.undoFinish){
+  const date=ds.finishWorkout||ds.undoFinish, done=Boolean(ds.finishWorkout);
+  if(setWorkoutDone(button,date,done))toast(done?'Workout marked done':'Workout no longer marked done',
+   {icon:done?'check':'history',subtitle:done?'Tapped by mistake? Undo it here.':'Your logged sets are kept.',action:done?'Undo':undefined,onAction:()=>setWorkoutDone(document.querySelector('[data-undo-finish="'+date+'"]'),date,false)});
   return;
  }
  if(ds.startRest&&lifts[ds.startRest]){startRest(ds.startRest);return}

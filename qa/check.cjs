@@ -1510,7 +1510,7 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeBrowse:'all-browse'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
 const st=setup('#settings');
-assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v55<\/strong>/);
+assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v56<\/strong>/);
 
 // v45: Expert nutrition review upgrades — Eno sodium, paneer B12, masoor/chana yields, flax+berries dahibowl, Calcium UL & 38g fibre / 2000mg Na watchlist.
 {
@@ -1889,6 +1889,23 @@ assert.match(bp.node('#main').innerHTML,/grocery-card/);
  legs.run("checkins['2027-01-19']={systolic:142,diastolic:88}");
  assert.equal(legs.run("setsFor('splitSquat','2027-01-20',5)+','+setsFor('legPress','2027-01-22',5)"),'2,2');
  for(const [d,date] of [[2,'2026-12-23'],[4,'2026-12-25']])assert.equal(JSON.parse(legs.run(`JSON.stringify(expressPick(training[${d}].lifts,training[${d}].lifts,'${date}'))`)).length,4);
+}
+// Mark workout done, then Undo: the same button switches between the two, and undo keeps the logged sets.
+{
+ const undo=setup('#gym');
+ const D=undo.run('gymDayInfo().dateId'), esc=D.replace(/-/g,'\\-');
+ undo.run("workoutSets['"+D+"']={squat:[{reps:10,kg:20}]};log={}");
+ assert.match(undo.run("gymPanel()"),new RegExp('data-finish-workout="'+esc+'">Mark workout done<'));
+ undo.click({finishWorkout:D});
+ assert.equal(undo.run("log['"+D+"'][workoutSlot]"),'done');
+ assert.match(storage.get('ff-log'),new RegExp('"'+esc+'":\\{[^}]*"done"'));
+ assert.match(undo.run("gymPanel()"),new RegExp('data-undo-finish="'+esc+'" aria-label="Workout done\\. Undo">.*Done · Undo<'));
+ assert.doesNotMatch(undo.run("gymPanel()"),/ disabled/);
+ undo.click({undoFinish:D});
+ assert.equal(undo.run("log['"+D+"']?.[workoutSlot]??'none'"),'none');
+ assert.equal(undo.run("workoutSets['"+D+"'].squat.length"),1);
+ assert.match(undo.run("gymPanel()"),new RegExp('data-finish-workout="'+esc+'">Mark workout done<'));
+ assert.match(undo.run("finishButton('"+D+"',true,true)"),/class="button primary" data-undo-finish/);
 }
 // An installed app that resumes on a later day moves "today" forward.
 const resumed=setup('#gym');
