@@ -1,11 +1,11 @@
 # Meal photos
 
-All 42 recipes in Pulse & Plates use a cohesive overhead dark-wood editorial WebP photo set:
+All 43 recipes in Pulse & Plates use a cohesive overhead dark-wood editorial WebP photo set:
 
 - Full card and recipe photos: `docs/assets/meals/<slug>.webp` (800 × 800 px)
 - Square list and picker thumbnails: `docs/assets/meals/thumbs/<slug>.webp` (192 × 192 px)
 
-All 42 full photos and 42 thumbnails are precached by `docs/sw.js` for offline use.
+All 43 full photos and 43 thumbnails are precached by `docs/sw.js` for offline use.
 
 | Recipe | Recipe ID | File |
 | --- | --- | --- |
@@ -51,3 +51,4 @@ All 42 full photos and 42 thumbnails are precached by `docs/sw.js` for offline u
 | Lemon-chilli tofu & edamame stir-fry | `tawa` | `tawa.webp` |
 | Tandoori paneer & chana bowl | `tikka` | `tikka.webp` |
 | Toor dal paneer chilla | `toorchilla` | `toorchilla.webp` |
+| Whey protein shake | `wheyshake` | `wheyshake.webp` (cropped from `milknuts.webp`) |

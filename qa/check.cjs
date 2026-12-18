@@ -68,7 +68,7 @@ assert.match(home.run("todaySheet('watch')"),/id="health-setup" open>/);
 assert.equal(home.run("route.call(null,location.hash='#more')"),'more');
 home.run("location.hash=''");
 const app=setup('#plan');
-assert.equal(app.run('Object.keys(recipes).length'),42);
+assert.equal(app.run('Object.keys(recipes).length'),43);
 assert.equal(app.run('Object.values(recipes).filter(r=>r.ready&&!r.addon).length'),3);
 assert.equal(app.run('breakfastRecipes.length'),8);
 app.run(`
@@ -197,6 +197,11 @@ assert.equal(lean.run('addOn'),'bowl');
 assert.equal(JSON.stringify(lean.run("recipes.lemonquinoa.items.filter(([key])=>['quinoa','oil','paneer','masoor'].includes(key))")),'[["masoor",190],["paneer",65],["quinoa",95],["oil",7]]');
 assert.equal(JSON.stringify(lean.run('recipes.nutsdahi.nutrition')),'[537,35,212]');
 assert.equal(JSON.stringify(lean.run('recipes.dahibowl.nutrition')),'[309,25,81]');
+// The whey shake add-on: one 30 g scoop, its own calendar slot, and offered while leaning out.
+assert.equal(JSON.stringify(lean.run('recipes.wheyshake.nutrition')),'[111,26,60]');
+assert.equal(lean.run("JSON.stringify([addOnPlans.shake,addOnPlans.bowlshake,addOnSlots.wheyshake])"),'[["wheyshake"],["dahibowl","wheyshake"],8]');
+assert.equal(lean.run("[validCalendarField('8','done'),validCalendarField('9','done')].join()"),'true,false');
+assert.equal(lean.run("leanAddOn(['wheyshake'])&&leanAddOn(['dahibowl'])&&!leanAddOn(['nutstopup'])"),true);
 const leanDays=JSON.parse(lean.run("const leanTotals=[];for(let w=0;w<4;w++)for(let d=0;d<7;d++)leanTotals.push(sums(menus[w].sets[cycle[d]].concat(addOnIds())));JSON.stringify(leanTotals)"));
 assert.ok(leanDays.every(([kcal,protein])=>kcal>=1900&&kcal<=2450&&protein>=135&&protein<=170),JSON.stringify(leanDays));
 assert.match(lean.run("settingsSheet('goal')"),/<option value="lean" selected>Lean out<\/option>[\s\S]*Lose about 0\.5 kg a week/);
@@ -936,9 +941,9 @@ const groceryTrim=trim.run("const trimmed=groceryTotals(0,3);trimMode='off';cons
 assert.deepEqual(JSON.parse(groceryTrim),[495,640,34,47]);
 // The protein gap names the add-on that closes it for the fewest calories.
 trim.run("bodyGoal='steady';addOn='none';profile={weight:80,height:null}");
-assert.match(trim.run("proteinGap(dayMenu(0,0,null),proteinGoal())"),/16 g short of your 128 g protein goal\. The protein dahi bowl add-on adds 25 g protein and 309 kcal\. <button type="button" class="link-button" data-set-addon="bowl">Use it<\/button>/);
-trim.click({setAddon:'bowl'});
-assert.equal(storage.get('ff-addon'),'"bowl"');
+assert.match(trim.run("proteinGap(dayMenu(0,0,null),proteinGoal())"),/16 g short of your 128 g protein goal\. The whey protein shake add-on adds 26 g protein and 111 kcal\. <button type="button" class="link-button" data-set-addon="shake">Use it<\/button>/);
+trim.click({setAddon:'shake'});
+assert.equal(storage.get('ff-addon'),'"shake"');
 assert.match(trim.run("proteinGap(dayMenu(0,0,null),proteinGoal())"),/covers your 128 g protein goal/);
 trim.run("bodyGoal='lean';profile={weight:null,height:null};calorieLog={}");
 // Lunch and dinner swap from a sheet; choosing the planned meal again clears the swap.
@@ -1286,9 +1291,9 @@ const scope='https://example.test/pulse-and-plates/';
 const worker=vm.createContext({self:{registration:{scope},addEventListener(){}},URL});
 vm.runInContext(fs.readFileSync(path.join(docs,'sw.js'),'utf8'),worker);
 const cached=vm.runInContext('Array.from(assets)',worker);
-// Every exercise poster and all 42 meal photos + thumbnails exist and are cached for offline use.
+// Every exercise poster and all 43 meal photos + thumbnails exist and are cached for offline use.
 const images=JSON.parse(app.run("JSON.stringify(Object.keys(lifts).map(key=>'assets/figures/'+key+'.webp').concat(Object.keys(mealPhotos).map(id=>'assets/meals/'+(mealPhotos[id].file||id)+'.webp')))"));
-assert.equal(images.length,app.run('Object.keys(lifts).length')+42);
+assert.equal(images.length,app.run('Object.keys(lifts).length')+43);
 assert.equal(app.run("Object.keys(recipes).every(id=>mealPhotos[id]&&mealPhotos[id].alt&&mealPhotos[id].width===800&&mealPhotos[id].height===800)"),true);
 assert.equal(app.run("Object.keys(mealPhotos).every(id=>Boolean(recipes[id]))"),true);
 assert.equal(app.run("photoCredit('palak')"),'');
@@ -1512,9 +1517,9 @@ rec.click({recipeFilter:'fav'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,1);
 assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeBrowse:'all-browse'});
-assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,42);
+assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,43);
 const st=setup('#settings');
-assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v57<\/strong>/);
+assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v58<\/strong>/);
 
 // v45: Expert nutrition review upgrades — Eno sodium, paneer B12, masoor/chana yields, flax+berries dahibowl, Calcium UL & 38g fibre / 2000mg Na watchlist.
 {

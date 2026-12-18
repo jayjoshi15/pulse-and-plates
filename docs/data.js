@@ -3,7 +3,7 @@ const foods = {
  paneer:['Paneer',238,14.6,35], tofu:['Firm plain tofu',144,17,14], dahi:['Plain strained dahi',73,8,36], milk:['Plain low-fat milk',46,3.4,45],
  chana:['Cooked chickpeas, unsalted',164,8.9,7], rajma:['Cooked kidney beans, unsalted',127,8.7,1], lobia:['Cooked black-eyed peas, unsalted',116,7.7,4], masoor:['Cooked masoor dal, unsalted',116,9,2], mag:['Cooked whole moong (mag), unsalted',105,7,2], jaggery:['Jaggery',383,.4,30], eno:['Fruit salt (Eno)',0,0,17050], mixdal:['Cooked mixed dal (toor, moong, masoor, chana), unsalted',120,7.8,3], edamame:['Cooked shelled edamame, unsalted',121,12,6],
  rice:['Cooked brown rice, unsalted',123,2.7,4], quinoa:['Cooked quinoa, unsalted',120,4.4,7], onion:['Onion',40,1.1,4], tomato:['Tomato',18,.9,5], cucumber:['Cucumber',15,.7,2], spinach:['Spinach',23,2.9,79], pepper:['Bell pepper',31,1,4], carrot:['Carrot',41,.9,69], cabbage:['Cabbage',25,1.3,18], peas:['Green peas',81,5.4,5], mango:['Mango',60,.8,1], apple:['Apple',52,.3,1], banana:['Banana',89,1.1,1], berries:['Mixed berries',57,.7,1],
- almond:['Unsalted almonds',579,21,1], walnut:['Unsalted walnuts',654,15,2], cashew:['Unsalted cashews',553,18,12], dryedamame:['Unsalted roasted edamame',440,44,10], flax:['Ground flaxseed',534,18.3,30],
+ almond:['Unsalted almonds',579,21,1], walnut:['Unsalted walnuts',654,15,2], cashew:['Unsalted cashews',553,18,12], dryedamame:['Unsalted roasted edamame',440,44,10], flax:['Ground flaxseed',534,18.3,30], whey:['Unflavoured whey protein isolate',370,85,200],
  peanut:['Unsalted roasted peanuts',587,24,6], pumpkin:['Unsalted pumpkin seeds',559,30,7], oil:['Neutral oil',884,0,0], lemon:['Lemon or lime juice',25,.4,1], ginger:['Fresh ginger',80,1.8,13], garlic:['Garlic',149,6.4,17], chilli:['Fresh green chilli',40,2,7], cumin:['Ground cumin',375,18,168], turmeric:['Ground turmeric',312,10,27], paprika:['Kashmiri chilli powder',282,14,68], coriander:['Ground coriander',298,12,35], garam:['Salt-free garam masala',350,12,50], mint:['Fresh mint',44,3.3,30], cilantro:['Fresh coriander leaves',23,2.1,46], tamarind:['Unsalted tamarind pulp',239,2.8,28], cinnamon:['Ground cinnamon',247,4,10], cardamom:['Ground cardamom',311,11,18], cocoa:['Unsweetened cocoa',228,20,21], sesame:['Unsalted sesame seeds',573,18,11], mustard:['Mustard seeds',508,26,13]
 };
 // Generic values per 100 g: [name, kcal, protein g, sodium mg]. Packaged and homemade foods vary, so
@@ -90,7 +90,8 @@ recipes.khaman.breakfast=recipes.bhurji.breakfast=true;
 add('nutstopup','Nuts & banana top-up',2,'almond8 walnut8 cashew8 banana110','Weigh 24 g of unsalted almonds, walnuts and cashews into a small dry container.|Eat them with the banana alongside breakfast, at work or after training. A 150 g apple works instead of the banana.',true);
 add('milktopup','Milk & measured nuts top-up',2,'milk250 almond8 walnut8 cashew8','Pour a 250 ml glass of chilled plain milk.|Have it with 24 g of unsalted almonds, walnuts and cashews. Keep the milk cold until you drink it.',true);
 add('dahibowl','Jeera dahi protein bowl',3,'dahi200 dryedamame15 flax8 cucumber80 berries60 cumin1 mint3 lemon8 chilli2','Spoon strained dahi or 0% plain Greek yogurt into a bowl. Stir in ground flaxseed, lemon juice, chopped mint, green chilli and roasted cumin.|Top with diced cucumber and roasted edamame, and have the berries alongside. Have it as an afternoon snack or after training.',true);
-recipes.nutstopup.addon=recipes.milktopup.addon=recipes.dahibowl.addon=true;
+add('wheyshake','Whey protein shake',1,'whey30','Add 1 level scoop (30 g) of unflavoured whey protein isolate to a shaker with 300 ml of cold water.|Shake for 20 seconds and drink it after training or as an afternoon snack. Check your tub: most scoops are 25–35 g, so weigh it once.',true);
+recipes.nutstopup.addon=recipes.milktopup.addon=recipes.dahibowl.addon=recipes.wheyshake.addon=true;
 // Uncooked weights for foods listed cooked. Each entry is [dry kcal per 100 g, name, optional USDA yield ratio],
 // so dry grams = cooked grams ÷ yield (or cooked kcal ÷ dry kcal). Frozen edamame and peas are weighed as they are.
 // Micronutrients per 100 g for the watchlist, from USDA FoodData Central, CNF and IFCT 2017:
@@ -101,7 +102,7 @@ const micros={
  chana:[7.6,2.9,49,0], rajma:[6.4,2.2,28,0], lobia:[6.5,2.5,24,0], masoor:[7.9,3.3,19,0], mag:[7.6,1.4,27,0], jaggery:[0,11,80,0], eno:[0,0,0,0], mixdal:[6,2.2,30,0],
  edamame:[5.2,2.3,63,0], rice:[1.8,.6,10,0], quinoa:[2.8,1.5,17,0], onion:[1.7,.2,23,0], tomato:[1.2,.3,10,0], cucumber:[.5,.3,16,0], spinach:[2.2,2.7,99,0],
  pepper:[2.1,.4,7,0], carrot:[2.8,.3,33,0], cabbage:[2.5,.5,40,0], peas:[5.7,1.5,25,0], mango:[1.6,.2,11,0], apple:[2.4,.1,6,0], banana:[2.6,.3,5,0], berries:[4,.6,20,0],
- almond:[12.5,3.7,269,0], walnut:[6.7,2.9,98,0], cashew:[3.3,6.7,37,0], dryedamame:[20,5.5,140,0], flax:[27.3,5.7,255,0], peanut:[8.4,2.3,61,0], pumpkin:[6,8.8,46,0], oil:[0,0,0,0],
+ almond:[12.5,3.7,269,0], walnut:[6.7,2.9,98,0], cashew:[3.3,6.7,37,0], dryedamame:[20,5.5,140,0], flax:[27.3,5.7,255,0], whey:[0,.5,400,.5], peanut:[8.4,2.3,61,0], pumpkin:[6,8.8,46,0], oil:[0,0,0,0],
  lemon:[.3,.1,6,0], ginger:[2,.6,16,0], garlic:[2.1,1.7,181,0], chilli:[1.5,1.2,18,0], cumin:[10.5,66,931,0], turmeric:[22.7,55,168,0], paprika:[34.8,17,330,0],
  coriander:[41.9,16.3,709,0], garam:[30,20,500,0], mint:[6.8,5,243,0], cilantro:[2.8,1.8,67,0], tamarind:[5.1,2.8,74,0], cinnamon:[53,8.3,1002,0],
  cardamom:[28,14,383,0], cocoa:[37,13.9,128,0], sesame:[11.8,14.6,975,0], mustard:[12.2,9.2,266,0]
@@ -121,7 +122,7 @@ const extraFoods={
  coffee:['Coffee with a splash of milk','1 mug, no sugar',20,1],
  proteinmilk:['High-protein milk shake','1 bottle, 473 ml',230,38]
 };
-const addOnPlans={none:[],nuts:['nutstopup'],milk:['milktopup'],both:['nutstopup','milktopup'],bowl:['dahibowl'],bowlnuts:['dahibowl','nutstopup']};
+const addOnPlans={none:[],nuts:['nutstopup'],milk:['milktopup'],both:['nutstopup','milktopup'],bowl:['dahibowl'],bowlnuts:['dahibowl','nutstopup'],shake:['wheyshake'],bowlshake:['dahibowl','wheyshake']};
 // Mains offered only as swaps, not on a set menu.
 const swapOnlyMains=['mixeddal'];
 // Menus from 2026-12-14: two Gujarati weeks, and a Gujarati day in each of the other two. Each menu has three
@@ -151,7 +152,7 @@ const earlierMenus=[
   sets:[['chanadahi','rajma','gingerquinoa'],['edamamedahi','mintquinoa','palak'],['nutsdahi','lemonquinoa','crispquinoa']],
   previousSets:[['paratha','rajma','chaat','kadhi'],['ragi','palak','cocoa','kadai'],['chilla','crispy','chaased','peas']]}
 ];
-// Cohesive overhead editorial meal photos (800 x 800 WebP) and 192 x 192 square thumbnails for all 42 recipes.
+// Cohesive overhead editorial meal photos (800 x 800 WebP) and 192 x 192 square thumbnails for all 43 recipes.
 const mealPhotos={
  bhurji:{alt:'Spicy paneer bhurji with tawa roti and dahi',width:800,height:800},
  chaased:{alt:'Chilled mint chaas alongside spiced edamame',width:800,height:800},
@@ -163,6 +164,7 @@ const mealPhotos={
  crispquinoa:{alt:'Air-fried achari tofu with quinoa, chana and vegetables',width:800,height:800},
  crispy:{file:'acharitofu',alt:'Air-fried achari tofu cubes with bell peppers, red onion and lime in a dark bowl',width:800,height:800},
  dahibowl:{alt:'Jeera dahi protein bowl with cucumber and roasted edamame',width:800,height:800},
+ wheyshake:{alt:'Glass of whey protein shake on a wooden table',width:800,height:800},
  dalpaneer:{alt:'Gujarati tuvar dal over brown rice with chilli paneer',width:800,height:800},
  edamamedahi:{alt:'Roasted edamame and mint dahi bowl with cucumber',width:800,height:800},
  gingerquinoa:{alt:'Chilli tofu and vegetable stir-fry over quinoa',width:800,height:800},

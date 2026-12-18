@@ -4,7 +4,9 @@ const shortDate=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric'})
 const slots=['Breakfast','Lunch','Snack','Dinner'];
 const plannedSlots=[0,1,3];
 const workoutSlot=4;
-const addOnSlots={nutstopup:5,milktopup:6,dahibowl:7};
+const addOnSlots={nutstopup:5,milktopup:6,dahibowl:7,wheyshake:8};
+// Add-ons that keep protein high while leaning out.
+const leanAddOn=list=>list.includes('dahibowl')||list.includes('wheyshake');
 // Lean out: trimmed grain and oil, the protein bowl and a calorie target below burn. Hold steady: full portions.
 const goals={lean:'Lean out',steady:'Hold weight steady'};
 const leanDeficit=500;
@@ -117,7 +119,7 @@ function validCalendarField(field,value){
  if(field==='scheduleVersion')return value===2;
  if(field==='breakfastId')return validBreakfast(value);
  if(field==='lunchId'||field==='dinnerId')return validMain(value);
- return /^[0-7]$/.test(field)&&(value==='done'||value==='missed');
+ return /^[0-8]$/.test(field)&&(value==='done'||value==='missed');
 }
 const healthRanges={steps:[0,100000],restingHR:[25,220],hrv:[1,300],activeKcal:[0,10000]};
 const validHealth=entry=>isRecord(entry)&&Object.keys(entry).length>0&&Object.entries(entry).every(([key,value])=>
@@ -346,7 +348,7 @@ function idsFor(w,d,earlier=earlierEra(today)){
  return [validBreakfast(swap)?swap:breakfast,main(1,lunch),main(3,dinner)];
 }
 const sums=ids=>[0,1,2].map(i=>ids.reduce((sum,id)=>sum+recipes[id].nutrition[i],0));
-const addOnLabels={none:'None',nuts:'Nuts & banana',milk:'Milk & nuts',both:'Nuts, banana & milk',bowl:'Protein dahi bowl',bowlnuts:'Protein bowl & nuts'};
+const addOnLabels={none:'None',nuts:'Nuts & banana',milk:'Milk & nuts',both:'Nuts, banana & milk',bowl:'Protein dahi bowl',bowlnuts:'Protein bowl & nuts',shake:'Whey protein shake',bowlshake:'Protein bowl & shake'};
 const kcalText=value=>value.toLocaleString()+' kcal';
 // Auto trim: when a day's plan is more than 150 kcal over the calorie target, cooked grain and oil drop to half
 // at lunch and dinner. If the day is still over, an almond dahi breakfast becomes the lighter roasted edamame dahi.
@@ -538,8 +540,8 @@ function planCalories(ids,kcal){
  const link='<a href="#tracker">Log calories in the calendar</a>.';
  if(!goal)return trend+'<p>Compare your planned intake with completed days from Apple Fitness. '+link+'</p>';
  const lean=bodyGoal==='lean', target=goal.target;
- // While leaning out, only suggest add-ons that keep the protein bowl.
- const choices=Object.entries(addOnPlans).filter(([,extras])=>!lean||extras.includes('dahibowl')).map(([id,extras])=>({id,total:sums(ids.concat(extras))[0]}));
+ // While leaning out, only suggest add-ons that keep the protein bowl or shake.
+ const choices=Object.entries(addOnPlans).filter(([,extras])=>!lean||leanAddOn(extras)).map(([id,extras])=>({id,total:sums(ids.concat(extras))[0]}));
  const closest=choices.reduce((best,choice)=>Math.abs(choice.total-target)<Math.abs(best.total-target)?choice:best);
  const suggestion=closest.id===addOn?'':(closest.id==='none'?' The three meals alone':' The '+addOnLabels[closest.id].toLowerCase()+' add-on')+' gets closest at '+kcalText(closest.total)+'.';
  const gap=kcal-target;
@@ -617,7 +619,7 @@ function proteinGap(menu,goal){
  const short=goal-menu.totals[1];
  if(short<=5)return '<p class="hint hint-good" data-protein-gap>This plan covers your '+goal+' g protein goal.</p>';
  const current=sums(addOnIds()), lean=bodyGoal==='lean';
- const options=Object.entries(addOnPlans).filter(([id,list])=>id!==addOn&&(!lean||list.includes('dahibowl')))
+ const options=Object.entries(addOnPlans).filter(([id,list])=>id!==addOn&&(!lean||leanAddOn(list)))
   .map(([id,list])=>{const extra=sums(list);return {id,gain:extra[1]-current[1],kcal:extra[0]-current[0]}}).filter(option=>option.gain>0);
  const best=options.filter(option=>option.gain>=short).sort((a,b)=>a.kcal-b.kcal)[0]||options.sort((a,b)=>b.gain-a.gain)[0];
  const text=short+' g short of your '+goal+' g protein goal.';
@@ -973,14 +975,14 @@ function weekBreakfastSheet(w){
 }
 function recipeFilterSheet(){
  const favCount=Object.keys(favRecipes).length;
- const chips=[['all','All 42 recipes'],['fav','★ Favorites ('+favCount+')'],...pickFilters.map(([key,label])=>[key,label])];
+ const chips=[['all','All '+Object.keys(recipes).length+' recipes'],['fav','★ Favorites ('+favCount+')'],...pickFilters.map(([key,label])=>[key,label])];
  return '<h2 id="sheet-title">Filter recipes</h2><div class="option-list">'+
   chips.map(([key,label])=>'<button type="button" class="option" data-recipe-filter="'+key+'" aria-pressed="'+(recipeFilter===key)+'"><span><strong>'+label+'</strong></span></button>').join('')+'</div>';
 }
 function library(){
  const activeLabel=recipeFilter==='all'?'Filter':recipeFilter==='fav'?'★ Favorites':(pickFilters.find(([k])=>k===recipeFilter)?.[1]||'Filter');
  return head('Meals',segments('plan'),moreButton('data-quick-add','Quick add extra'))+
-  '<div class="ui-search-bar"><input id="search" class="filter" type="search" aria-label="Find a recipe or ingredient" placeholder="Search 42 recipes">'+
+  '<div class="ui-search-bar"><input id="search" class="filter" type="search" aria-label="Find a recipe or ingredient" placeholder="Search '+Object.keys(recipes).length+' recipes">'+
   '<button type="button" class="ui-filter-btn" data-recipe-filter-sheet aria-pressed="'+(recipeFilter!=='all')+'">'+activeLabel+chevDown+'</button></div>'+
   '<div id="recipe-results" aria-live="polite"></div>';
 }
@@ -2231,7 +2233,7 @@ function trackerDaySheet(kind){
  const planned=sums(ids.concat(addOns))[0]+extraSums(selectedDate)[0];
  if(kind==='meals'){
   const tasks=[...ids.map((id,i)=>[mealSlots[i],slots[mealSlots[i]],recipes[id].name]),[workoutSlot,'Workout',workoutForDate(date).name],
-   ...addOns.map(id=>[addOnSlots[id],addOnLabels[{nutstopup:'nuts',milktopup:'milk',dahibowl:'bowl'}[id]]+' add-on',recipes[id].name])];
+   ...addOns.map(id=>[addOnSlots[id],addOnLabels[{nutstopup:'nuts',milktopup:'milk',dahibowl:'bowl',wheyshake:'shake'}[id]]+' add-on',recipes[id].name])];
   const doneN=tasks.filter(([i])=>current[i]==='done').length, missN=tasks.filter(([i])=>current[i]==='missed').length;
   return '<h2 id="sheet-title">'+dayDate.format(date)+'</h2><p class="secondary">'+doneN+' done · '+missN+' missed</p><div class="tracker-items">'+
    tasks.map(([i,slot,title])=>'<div class="tracker-item"><div><small class="secondary">'+slot+'</small><strong>'+title+'</strong></div><div class="actions"><button class="status" data-task="'+i+'" data-status="done" aria-label="Mark '+slot.toLowerCase()+' done" aria-pressed="'+(current[i]==='done')+'">Done</button><button class="status" data-task="'+i+'" data-status="missed" aria-label="Mark '+slot.toLowerCase()+' missed" aria-pressed="'+(current[i]==='missed')+'">Missed</button></div></div>').join('')+'</div>'+
@@ -3982,7 +3984,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='57';
+const appVersion='58';
 function storageBytes(){
  try{
   const data=backupData().data;
@@ -5253,7 +5255,7 @@ document.addEventListener('change',e=>{
    applyPortions(bodyGoal==='lean');
    applyLabelValues(labelValues);
    // Leaning out starts with the protein bowl; the add-on can still be changed on the meal plan.
-   if(bodyGoal==='lean'&&!addOnIds().includes('dahibowl')&&save('ff-addon','bowl'))addOn='bowl';
+   if(bodyGoal==='lean'&&!leanAddOn(addOnIds())&&save('ff-addon','bowl'))addOn='bowl';
   }else warn('Your browser could not save your goal.');
   render(false,'#goal-select');
   if(saved)document.querySelector('#goal-status').textContent=bodyGoal==='lean'?'Lean-out portions and the protein dahi bowl are on. Meal totals and groceries use them now.':'Full portions are back. Your daily add-on stays as you chose it.';

@@ -26,7 +26,8 @@ const server = http.createServer((request, response) => {
  const url = new URL(request.url, 'http://localhost');
  if (!url.pathname.startsWith(prefix)) { response.writeHead(404).end(); return; }
  const rel = decodeURIComponent(url.pathname.slice(prefix.length)) || 'index.html';
- if (trackUpgrade && /^assets\/(meals|figures)\/.*\.webp$/.test(rel)) upgradePhotoFetches.push(rel);
+ // Photos new in this build have to be downloaded; ones the old build already had must come from the cache.
+ if (trackUpgrade && /^assets\/(meals|figures)\/.*\.webp$/.test(rel) && fs.existsSync(path.join(previous, 'docs', rel))) upgradePhotoFetches.push(rel);
  const file = path.resolve(docs, rel);
  if (!file.startsWith(docs + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { response.writeHead(404).end(); return; }
  response.writeHead(200, {'content-type': types[path.extname(file)] || 'application/octet-stream'});

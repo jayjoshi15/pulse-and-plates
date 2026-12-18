@@ -1,7 +1,7 @@
 // Bump version together with the ?v= query strings in index.html whenever an asset changes.
 // Static media (meal photos, figure posters, 3D model & vendor bundles) live in a separate persistent
 // cache so code-only updates activate in ~240 KB instead of re-downloading ~8.4 MB every release.
-const version = '57';
+const version = '58';
 const mediaVersion = '1';
 const cachePrefix = 'pulse-and-plates:' + self.registration.scope + ':';
 const cacheName = cachePrefix + version;
@@ -60,6 +60,7 @@ const mediaAssets = toUrls([
   './assets/meals/thumbs/cocoa.webp',
   './assets/meals/thumbs/crispquinoa.webp',
   './assets/meals/thumbs/dahibowl.webp',
+  './assets/meals/thumbs/wheyshake.webp',
   './assets/meals/thumbs/dalpaneer.webp',
   './assets/meals/thumbs/edamamedahi.webp',
   './assets/meals/thumbs/gingerquinoa.webp',
@@ -107,6 +108,7 @@ const mediaAssets = toUrls([
   './assets/meals/cocoa.webp',
   './assets/meals/crispquinoa.webp',
   './assets/meals/dahibowl.webp',
+  './assets/meals/wheyshake.webp',
   './assets/meals/dalpaneer.webp',
   './assets/meals/edamamedahi.webp',
   './assets/meals/gingerquinoa.webp',
