@@ -7,18 +7,20 @@ Personal fitness and vegetarian meal-planning PWA, served by GitHub Pages from `
 Buildless: plain HTML, CSS and JavaScript. No framework, bundler or package.json. Edit files in `docs/` directly.
 
 - `docs/index.html`: shell, loads the scripts below with `?v=N`
-- `docs/data.js`: foods (per 100 g), recipes (grams), menus, meal photos, extras
+- `docs/data.js`: foods (per 100 g, with carbs and fat in `carbsAndFat` and fibre in `micros`), recipes (grams), menus, meal photos, extras
 - `docs/training.js`: lifts and the weekly routine
+- `docs/coach.js`: goals, calorie estimate, macro targets, food search and the goal check; loads before app.js
 - `docs/app.js`: every view, state, saved records, event handlers (`const pages={...}` maps routes to views)
 - `docs/styles.css`: all styles; dark is default, light is `:root[data-theme=light]`
 - `docs/figure.js`, `docs/athlete3d.js`, `docs/vendor/` (Three.js), `docs/assets/athlete.glb`: exercise figures
+- `DESIGN.md`: colour meanings, type, spacing and glass rules
 - `docs/sw.js`: service worker and offline cache
 - `docs/assets/meals/` (+ `thumbs/`), `docs/assets/figures/`: images
 - `qa/`: test suites and `results.md` (release verification log)
 
 ## Rules (breaking these breaks installed apps or loses data)
 
-1. **Cache version:** any change under `docs/` bumps the number in all three places together: `const version` in `docs/sw.js`, every `?v=N` in `docs/index.html`, and `appVersion` in `docs/app.js`. Update the matching assertion in `qa/check.cjs`. New files that must work offline go in the `sw.js` asset lists. Photos, posters, the 3D model and `docs/vendor/` sit in a separate cache: when you change one of those files without renaming it, also bump `mediaVersion` in `docs/sw.js`, or installed phones keep the old copy.
+1. **Cache version:** any change under `docs/` bumps the number in all three places together: `const version` in `docs/sw.js`, every `?v=N` in `docs/index.html`, and `appVersion` in `docs/app.js`. Update the matching assertion in `qa/check.cjs`. New files that must work offline go in the `sw.js` asset lists. Photos, posters, the 3D model and `docs/vendor/` sit in a separate cache: when you change one of those files without renaming it, also bump `mediaVersion` in `docs/sw.js` and list the file in `redrawn`, or installed phones keep the old copy.
 2. **Saved records:** user data lives in `localStorage` under `ff-*` keys, validated by `recordChecks` in `docs/app.js`. Never rename or drop a key or change its shape incompatibly. New keys need a validator in `recordChecks`, which also puts them in backup/restore.
 3. **Accessibility:** text contrast at least 4.5:1 on the real card backgrounds in both Dark and Light; tap targets at least 44 × 44 px; respect Reduce Motion and Reduce Transparency; no sideways scroll at 320 px.
 4. **Privacy:** the repo is public. Keep README, screenshots, sample data and commit messages generic. Never commit the owner's personal health details (weight, blood pressure, medication, diet specifics).
@@ -26,6 +28,9 @@ Buildless: plain HTML, CSS and JavaScript. No framework, bundler or package.json
 6. **Health logic:** keep the blood pressure safety limits (skip lifting above 160/100, skip exercise above 180/110, emergency guidance above 180/120) and the 1,500 kcal floor.
 7. **Menu history:** past calendar days must keep the menu they had. When changing `menus` in `docs/data.js`, move the old menus into the history (`earlierMenus` / `menuChange`) with the date the new ones start, instead of editing them in place.
 8. **Workout history:** past dates keep the routine they had. When changing `training` in `docs/training.js`, keep the old array and add a dated switch in `scheduleFor`, as `fiveDayChange` does.
+
+9. **Honest data:** a missing reading is never zero and never filled with a typical value. Label estimates, and keep each Health reading's source and time (`ff-health-meta`).
+10. **Security policy:** the page only loads from its own site. If the inline script in `docs/index.html` changes, update its hash in the policy.
 
 ## Testing
 
@@ -49,9 +54,9 @@ node qa/upgrade.cjs <commit>   # updating from <commit> keeps every saved record
 - Adding a food the owner reports eating: add it to `extraFoods` in `docs/data.js` with calories and protein.
 - Keep the UI minimal: one job per screen, secondary details one tap away.
 
-## Known issues (as of v48)
+## Known issues (as of v60)
 
 - v45 changed the menus in place without moving the start date (`menuChange` is still 2026-12-14), so Dec 14–16, 2026 show the new menus instead of what was planned then.
-- The in-app credits still say exercise figures are drawn by the app's own renderer; they now use a Microsoft Rocketbox avatar (MIT) with Three.js, and the meal photos have no stated source.
-- `docs/vendor/LICENSE.txt` names the MIT licences but doesn't include their full text and copyright notices.
+- The source of the meal photos isn't recorded.
+- At very large text sizes on a 320 px screen, the calendar's month name is cut short.
 - `qa/browser.cjs` has timed out before while screenshotting an animated exercise figure; it passed on v48.

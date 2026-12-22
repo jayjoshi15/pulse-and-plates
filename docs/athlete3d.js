@@ -282,6 +282,8 @@ window.createAthlete3D = function createAthlete3D(canvas, { quality = 0, onReady
     const wa = Math.abs(u.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3().crossVectors(u, upY).normalize();
     const th = new THREE.Vector3().crossVectors(wa, u).normalize();
     if (th.y + 0.3 * th.z < 0) th.negate();
+    // The box is symmetric, so flip one axis when needed: a mirrored basis has no valid rotation.
+    if (new THREE.Vector3().crossVectors(th, u).dot(wa) < 0) wa.negate();
     const thick = k === 1 ? 0.036 : 0.019;
     const c = new THREE.Vector3().addVectors(av, bv).multiplyScalar(0.5).addScaledVector(th, -thick);
     const box = new THREE.Mesh(unitBox, k === 1 ? mats.leather : mats.frame);
@@ -310,7 +312,7 @@ window.createAthlete3D = function createAthlete3D(canvas, { quality = 0, onReady
     const len = u.length();
     if (len < 1e-4) continue;
     u.divideScalar(len);
-    const wa = new THREE.Vector3().crossVectors(u, upY).normalize();
+    const wa = new THREE.Vector3().crossVectors(upY, u).normalize();
     const c = new THREE.Vector3().addVectors(av, bv).multiplyScalar(0.5);
     c.y = 0.008;
     const matMesh = new THREE.Mesh(unitBox, mats.mat);

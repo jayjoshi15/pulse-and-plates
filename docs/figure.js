@@ -461,6 +461,95 @@ function kneeRaise() {
  };
 }
 
+// High pulleys: the hands sweep down and in to the waist, which leans on the lower chest.
+function lowFly() {
+ const model=cableFly();
+ const pose=(elbows,hands)=>({...model.from,elbows,hands});
+ return {...model,
+  from:pose(sides.map(s=>[s*.45,1.36,.1]),sides.map(s=>[s*.63,1.46,.27])),
+  to:pose(sides.map(s=>[s*.28,1.12,.27]),sides.map(s=>[s*.09,.95,.4])),
+  anchors:sides.map(s=>[s*.92,1.84,-.2])
+ };
+}
+
+// Sitting back on a steep incline lets the upper arms hang behind the body, which stretches the long head.
+function inclineCurl() {
+ const pose=athlete([0,.6,-.13],[0,.98,-.42]);
+ pose.knees=sides.map(s=>[s*.2,.52,.28]);
+ pose.feet=sides.map(s=>[s*.21,.08,.34]);
+ pose.toes=sides.map(s=>[s*.22,.03,.48]);
+ pose.elbows=sides.map(s=>[s*.27,.71,-.47]);
+ pose.hands=sides.map(s=>[s*.29,.46,-.41]);
+ return {from:pose,to:{...pose,hands:sides.map(s=>[s*.25,.92,-.26])},view:62,elev:12,weight:'pair',gear:[
+  [[0,.5,.12],[0,.5,-.18],.27,'pad'],
+  [[0,.52,-.2],[0,1.1,-.62],.27,'pad'],
+  [[0,.45,.06],[0,.03,.06],.06],
+  [[0,.62,-.42],[0,.03,-.56],.06],
+  [[0,.03,-.62],[0,.03,.2],.07]
+ ]};
+}
+
+// Kneeling under a high pulley, the ribs curl toward the hips while the hips stay put.
+function cableCrunch() {
+ const kneel=(hip,chest,elbows,hands)=>{
+  const pose=athlete(hip,chest);
+  pose.knees=sides.map(s=>[s*.13,.07,.12]);
+  pose.feet=sides.map(s=>[s*.13,.09,-.32]);
+  pose.toes=sides.map(s=>[s*.13,.03,-.44]);
+  pose.elbows=elbows;
+  pose.hands=hands;
+  return pose;
+ };
+ return {
+  from:kneel([0,.52,-.02],[0,.98,.1],sides.map(s=>[s*.2,1.0,.38]),sides.map(s=>[s*.1,1.24,.27])),
+  to:kneel([0,.5,-.1],[0,.74,.3],sides.map(s=>[s*.2,.5,.42]),sides.map(s=>[s*.1,.66,.6])),
+  view:66,elev:14,handle:'rope',anchor:[0,1.84,.56],gear:[
+   [[0,.04,.66],[0,1.92,.66],.08],
+   [[0,1.84,.66],[0,1.84,.58],.05],
+   [[0,.012,-.55],[0,.012,.4],.5,'mat']
+  ]
+ };
+}
+
+// Side-on to a pulley at chest height, both hands press straight out while the trunk resists the turn.
+function pallof() {
+ const stand=(elbows,hands)=>{
+  const pose=athlete([0,.92,0],[0,1.4,0]);
+  pose.knees=sides.map(s=>[s*.17,.5,.07]);
+  pose.feet=sides.map(s=>[s*.2,.08,-.02]);
+  pose.toes=sides.map(s=>[s*.22,.03,.13]);
+  pose.elbows=elbows;
+  pose.hands=hands;
+  return pose;
+ };
+ return {
+  from:stand(sides.map(s=>[s*.3,1.17,.06]),sides.map(s=>[s*.035,1.25,.18])),
+  to:stand(sides.map(s=>[s*.17,1.25,.25]),sides.map(s=>[s*.035,1.27,.5])),
+  view:-38,elev:14,handle:'rope',anchor:[-.86,1.26,.2],gear:[
+   [[-.92,.04,.2],[-.92,1.9,.2],.08],
+   [[-.92,1.26,.2],[-.86,1.26,.2],.05]
+  ]
+ };
+}
+
+// One forearm holds the body in a straight side line. The hips start low and lift into the hold.
+function sidePlank() {
+ const hold=(hip,chest)=>{
+  const pose=athlete(hip,chest), axis=v3.norm(v3.sub(chest,hip)), up=v3.norm([-axis[1],axis[0],0]);
+  const stack=[up[0]<0||up[1]<0?-1:1][0];
+  pose.shoulders=[-1,1].map(s=>v3.add(chest,v3.mul(up,s*.2*stack)));
+  const low=pose.shoulders[0], high=pose.shoulders[1];
+  pose.elbows=[[low[0]-.02,.05,.02],v3.add(high,v3.add(v3.mul(axis,-.28),[0,.03,.02]))];
+  pose.hands=[[low[0]-.02,.04,.28],v3.add(hip,v3.add(v3.mul(up,.14),[0,0,.06]))];
+  const feet=[1.0,.1,0];
+  pose.knees=[-1,1].map(s=>v3.add(mixPoint(hip,feet,.5),[0,s*.05,.02]));
+  pose.feet=[-1,1].map(s=>[feet[0],feet[1]+s*.045,0]);
+  pose.toes=[-1,1].map(s=>[feet[0]+.02,feet[1]+s*.045,.14]);
+  return pose;
+ };
+ return {from:hold([.12,.14,0],[-.35,.26,0]),to:hold([.12,.25,0],[-.35,.35,0]),view:14,elev:14,gear:[[[-.75,.012,0],[1.15,.012,0],.62,'mat']]};
+}
+
 const figureModels = {
  press:()=>benchPress(false,false), row:supportedRow, pulldown:()=>seated('pulldown'),
  fly:()=>benchPress(false,true), curl:()=>curl(false), squat, hinge, calf, birdDog,
@@ -469,7 +558,7 @@ const figureModels = {
  lateral:lateralRaise, pushdown,
  overhead:overheadExtension, cableCurl, crunch, legRaise, rearFly, pushUp, pullUp,
  pecDeck, seatedLateral, reverseFly, legPress, splitSquat, gluteBridge, plank,
- smithPress, cableFly, kneeRaise
+ smithPress, cableFly, kneeRaise, lowFly, inclineCurl, cableCrunch, pallof, sidePlank
 };
 
 // The order matches the shader's muscle slots.
@@ -512,7 +601,12 @@ const liftMuscles = {
  crunch:[['abs'],['obliques']],
  legRaise:[['abs'],['obliques','quads']],
  kneeRaise:[['abs'],['obliques','quads']],
- plank:[['abs'],['obliques','frontDelts','glutes']]
+ plank:[['abs'],['obliques','frontDelts','glutes']],
+ lowFly:[['chest'],['frontDelts']],
+ inclineCurl:[['biceps'],['forearms']],
+ cableCrunch:[['abs'],['obliques']],
+ pallof:[['obliques'],['abs','glutes']],
+ sidePlank:[['obliques'],['abs','glutes','sideDelts']]
 };
 
 // Spherical direction interpolation so arms swing along anatomical arcs instead of cutting straight chords.

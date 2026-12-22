@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 
 const docs = path.join(__dirname,'../docs');
 const storage = new Map([['ff-anchor',JSON.stringify('2026-12-07')]]);
-const source = ['data.js','training.js','figure.js','app.js'].map(file=>fs.readFileSync(path.join(docs,file),'utf8')).join('\n');
+const source = ['data.js','training.js','figure.js','coach.js','app.js'].map(file=>fs.readFileSync(path.join(docs,file),'utf8')).join('\n');
 function setup(hash) {
  const listeners = {};
  const nodes = new Map();
@@ -89,7 +89,7 @@ app.run(`
  if(!['overhead','cableCurl','lateral','crunch'].every(key=>decemberTraining[2].lifts.includes(key)))throw Error('December legs day');
  if(!['squat','hinge','splitSquat','calf','overhead','cableCurl','crunch','plank'].every(key=>threeDayTraining[2].lifts.includes(key))||!threeDayTraining[4].lifts.includes('rearFly')||!threeDayTraining[0].lifts.includes('legRaise'))throw Error('Arms, shoulders and abs');
  for(const key of new Set(training.concat(threeDayTraining,decemberTraining,previousTraining).flatMap(day=>day.lifts).concat(Object.keys(lifts)))){
-  if(!lifts[key]?.guide||!figureModels[key]||!liftMuscles[key]?.[0].length||!liftMuscles[key][0].every(group=>muscleNames[group]))throw Error('Missing exercise guide '+key);
+  if(lifts[key]?.steps?.length!==3||!figureModels[key]||!liftMuscles[key]?.[0].length||!liftMuscles[key][0].every(group=>muscleNames[group]))throw Error('Missing exercise guide '+key);
   const motion=figureModels[key]();
   if(JSON.stringify(motion.from)===JSON.stringify(motion.to))throw Error('Movement has identical poses');
  }
@@ -109,7 +109,7 @@ assert.equal(app.run("decemberTraining[4].lifts.join()"),'pullUp,incline,cable,s
 assert.equal(app.run("threeDayTraining[4].lifts.join()"),'pullUp,incline,cable,smithPress,lateral,rearFly,hammer,legPress');
 assert.equal(app.run("previousTraining[4].lifts.includes('machinePress')&&!training.some(day=>day.lifts.includes('machinePress'))"),true);
 assert.equal(app.run("equipmentOf('smithPress')+','+equipmentOf('cableFly')+','+equipmentOf('kneeRaise')"),'smith,cable,bodyweight');
-assert.equal(app.run("swapOptions('smithPress').join()+' / '+swapOptions('fly').join()+' / '+swapOptions('legRaise').join()"),'press,incline,machinePress,pushUp / pecDeck,cableFly / crunch,plank,kneeRaise');
+assert.equal(app.run("swapOptions('smithPress').join()+' / '+swapOptions('fly').join()+' / '+swapOptions('legRaise').join()"),'press,incline,machinePress,pushUp / pecDeck,cableFly,lowFly / crunch,plank,kneeRaise,cableCrunch');
 assert.match(app.run("liftSwapSheet('smithPress','2026-12-11')"),/Smith machine bench press<\/strong><small>Chest · Smith machine · Planned/);
 assert.match(app.run("liftSwapSheet('legRaise','2026-12-07')"),/Captain’s chair knee raise<\/strong><small>Lower abs · Body weight/);
 assert.match(app.run("threeDayTraining[4].note"),/With no assisted pull-up machine, choose Band or Slow lowering once and later weeks keep it/);
@@ -932,7 +932,7 @@ trim.run("today='2026-12-08';checkins={};calorieLog={};for(let i=1;i<=10;i++)cal
 assert.equal(trim.run("JSON.stringify((({target,tdee,source})=>[target,tdee,source])(calorieTarget()))"),'[1800,2300,"burn"]');
 const trimmedPlan=trim.run('planNutritionSheet()');
 assert.match(trimmedPlan,/<small>Target<\/small><strong>1,695<\/strong><span>kcal<\/span>/);
-assert.match(trimmedPlan,/data-cycle>Walk or rest day: 105 kcal below your daily average\. The week still adds up to your lean out target\./);
+assert.match(trimmedPlan,/data-cycle>Walk or rest day: 105 kcal below your daily average\. The week still adds up to your average target\./);
 assert.deepEqual(JSON.parse(trim.run("JSON.stringify([0,1,2,3,4,5,6].map(d=>dayMenu(0,d).target))")),[1940,1695,1940,1695,1940,1695,1695]);
 assert.equal(trim.run("[0,1,2,3,4,5,6].reduce((sum,d)=>sum+dayTarget(1800,d),0)"),1800*7);
 assert.equal(trim.run("dayTarget(1550,0)"),1550);
@@ -1000,7 +1000,7 @@ target.run("for(const key of Object.keys(checkins))checkins[key].weight=Math.rou
 assert.equal(target.run("JSON.stringify((({target,tdee,fast})=>[target,tdee,fast])(calorieTarget()))"),'[3100,3350,true]');
 target.run("calorieLog={};checkins={}");
 assert.equal(target.run('calorieTarget()'),null);
-assert.match(target.run('targetText(null)'),/Log/);
+assert.match(target.run('targetText(null)'),/About you in Settings/);
 target.run("bodyGoal='steady'");
 // Legs move to three sets from week 5 unless blood pressure or week-4 reps say to wait.
 const legs=setup('#gym');
@@ -1143,9 +1143,11 @@ assert.equal(health.run('checkins[today].minutes'),32);
 assert.match(health.node('#main').innerHTML,/8,421 Steps[\s\S]*61 BPM/);
 assert.match(health.node('#main').innerHTML,/data-today-sheet="watch"[\s\S]*8,421 steps · 61 bpm/);
 assert.doesNotMatch(health.run("todaySheet('watch')"),/Bring in steps/);
-// Yesterday's steps still show in the Watch summary and Fitness pill.
+// Yesterday's steps never pass as today's. The Apple Watch sheet shows them with their date.
 health.run("healthLog={[dateKey(offset(dateFrom(today),-1))]:{steps:9100}};render()");
-assert.match(health.node('#main').innerHTML,/9,100 Steps/);
+assert.doesNotMatch(health.node('#main').innerHTML,/9,100/);
+assert.match(health.node('#main').innerHTML,/data-today-sheet="watch"[\s\S]*Not synced today/);
+assert.match(health.run("todaySheet('watch')"),/<strong>Steps<\/strong><small>Not updated today · last 9,100 on Dec 8/);
 // With no Health numbers yet, the Apple Watch sheet explains what it brings in and names each Health sample.
 health.run("healthLog={};render()");
 assert.match(health.node('#main').innerHTML,/data-today-sheet="watch"[\s\S]*Sync with iPhone Shortcut/);
@@ -1320,10 +1322,10 @@ for(const file of fs.readdirSync(path.join(docs,'assets/meals/thumbs')))assert.o
 const version=vm.runInContext('version',worker);
 const html=fs.readFileSync(path.join(docs,'index.html'),'utf8');
 const queries=[...html.matchAll(/\?v=(\w+)/g)].map(match=>match[1]);
-assert.equal(queries.length,5);
+assert.equal(queries.length,6);
 assert.ok(queries.every(query=>query===version),'index.html ?v= must match the service worker version');
 assert.doesNotMatch(html,/athlete3d\.js/,'index.html must not eagerly load athlete3d.js');
-for(const file of ['data','training','figure','athlete3d','app'])assert.ok(cached.includes(scope+file+'.js?v='+version));
+for(const file of ['data','training','figure','athlete3d','coach','app'])assert.ok(cached.includes(scope+file+'.js?v='+version));
 assert.ok(cached.includes(scope+'assets/athlete.glb'));
 assert.ok(cached.includes(scope+'styles.css?v='+version));
 
@@ -1436,7 +1438,7 @@ ex.run("reschedule={}");storage.delete('ff-reschedule');storage.delete('ff-expre
 // Sets per muscle this week: logged sets count for the main muscle and half for helpers, and swaps move the bars.
 ex.run("expressLog={};reschedule={};liftSwaps={};workoutSets={'2026-12-07':{press:[{reps:10,kg:16},{reps:10,kg:16}],curl:[{reps:12,kg:8}]}}");
 const muscles=JSON.parse(ex.run('JSON.stringify(muscleSets(dateFrom("2026-12-07")))'));
-assert.deepEqual(muscles.done,{Chest:2,Back:0,Legs:0,Shoulders:1,Arms:2,Core:0});
+assert.deepEqual(muscles.done,{Chest:2,Back:0,Legs:0,Shoulders:1,Biceps:1,Triceps:1,Core:0});
 assert.equal(muscles.planned.Chest,10);
 ex.run("liftSwaps={'2026-12-07':{fly:'pecDeck'}}");
 assert.equal(JSON.parse(ex.run('JSON.stringify(muscleSets(dateFrom("2026-12-07")))')).planned.Chest,10);
@@ -1519,7 +1521,7 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeBrowse:'all-browse'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,43);
 const st=setup('#settings');
-assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v59<\/strong>/);
+assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v60<\/strong>/);
 
 // v45: Expert nutrition review upgrades — Eno sodium, paneer B12, masoor/chana yields, flax+berries dahibowl, Calcium UL & 38g fibre / 2000mg Na watchlist.
 {
@@ -1576,7 +1578,7 @@ assert.doesNotMatch(st.node('#main').innerHTML,/Wikimedia Commons/);
  const html=v43.node('#main').innerHTML;
  assert.match(html,/Take It Easy/);
  assert.match(v43.run("goToDate(today);render(false);document.querySelector('#main').innerHTML"),/2 Outliers/);
- for(const [view,rx] of [['sleep',/A Short Night/],['heart',/Blood Pressure Is High/],['vitals',/2 Vitals Are Outside the Usual Range/]]){
+ for(const [view,rx] of [['sleep',/A Short Night/],['heart',/Blood Pressure Is High/],['vitals',/2 Vitals Are Outside the Range/]]){
   v43.click({todayView:view});
   assert.match(v43.node('#main').innerHTML,rx,view);
  }
@@ -1923,11 +1925,15 @@ assert.equal(resumed.run('selectedDate'),resumed.run('today'));
  const on=date=>five.run("workoutForDate(dateFrom('"+date+"')).name");
  assert.equal(five.run("workoutForDate(dateFrom('2026-12-27'))===threeDayTraining[6]&&workoutForDate(dateFrom('2026-12-28'))===training[0]"),true);
  assert.deepEqual(['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03'].map(on),
-  ['Chest & triceps','Back & biceps','Legs & core','Recovery','Shoulders & arms','Legs & back, lighter','Recovery']);
- // Weekly sets per muscle group stay within three of the three-day plan.
+  ['Chest, triceps & abs','Back & biceps','Legs & core','Recovery','Upper chest, shoulders & arms','Legs, back & core, lighter','Recovery']);
+ // The goal muscles get 10 or more weekly sets on at least two days, and nothing else falls below its earlier plan by more than two.
  five.run("programStart='2026-12-07';workoutSets={};log={};reschedule={};expressLog={};tuesdayStarts=[]");
- const [before,after]=['2026-12-21','2026-12-28'].map(monday=>JSON.parse(five.run("JSON.stringify(muscleSets(dateFrom('"+monday+"')).planned)")));
- for(const group of Object.keys(before))assert.ok(Math.abs(after[group]-before[group])<=3,group+' '+before[group]+' to '+after[group]);
+ const [before,after]=['2026-12-21','2027-01-25'].map(monday=>JSON.parse(five.run("JSON.stringify(muscleSets(dateFrom('"+monday+"')).planned)")));
+ for(const group of Object.keys(before))assert.ok(after[group]>=before[group]-2,group+' '+before[group]+' to '+after[group]);
+ for(const group of ['Chest','Biceps','Triceps','Core']){
+  assert.ok(after[group]>=10&&after[group]<=20,group+' '+after[group]);
+  assert.ok(five.run("training.filter(day=>day.lifts.some(key=>(muscleWork[key]||{})['"+group+"']>=.5)).length")>=2,group+' frequency');
+ }
  // Every exercise is known, no day has more than six, and Express still picks four.
  for(const d of [0,1,2,4,5]){
   assert.ok(five.run("training["+d+"].lifts.every(key=>lifts[key])&&training["+d+"].lifts.length<=6"));
@@ -1954,8 +1960,8 @@ assert.equal(resumed.run('selectedDate'),resumed.run('today'));
  // A Tuesday start keeps all five workouts by using Thursday's recovery day.
  five.run("reschedule={};tuesdayStarts=['2027-01-05'];today='2027-01-05'");
  assert.deepEqual(['2027-01-04','2027-01-05','2027-01-06','2027-01-07','2027-01-08','2027-01-09','2027-01-10'].map(on),
-  ['Day off','Chest & triceps','Back & biceps','Legs & core','Shoulders & arms','Legs & back, lighter','Recovery']);
- assert.match(five.run("workoutForDate(dateFrom('2027-01-04')).detail"),/starts tomorrow with Chest & triceps\./);
+  ['Day off','Chest, triceps & abs','Back & biceps','Legs & core','Upper chest, shoulders & arms','Legs, back & core, lighter','Recovery']);
+ assert.match(five.run("workoutForDate(dateFrom('2027-01-04')).detail"),/starts tomorrow with Chest, triceps & abs\./);
  // Longevity compares lifting days with what the schedule planned: 12 in 28 days before, 20 once five days have run for four weeks.
  five.run("tuesdayStarts=[];today='2026-12-27';log={'2026-12-23':{scheduleVersion:2,4:'done'}}");
  assert.match(five.run('JSON.stringify(longevityData())'),/goal 12\)/);
@@ -2002,7 +2008,7 @@ assert.equal(resumed.run('selectedDate'),resumed.run('today'));
  }
  // The chosen date follows from page to page, and Today always opens on today.
  go('gym');c.click({calDate:'2027-01-01',calKind:'gym'});
- assert.match(html(),/id="workout-title">Shoulders & arms/);
+ assert.match(html(),/id="workout-title">Upper chest, shoulders & arms/);
  go('plan');
  assert.match(html(),/Friday, January 1/);
  assert.match(html(),new RegExp(c.run("recipes[dayPlan('2027-01-01').ids[1]].name").replace(/[()+&]/g,'.')));
@@ -2010,7 +2016,7 @@ assert.equal(resumed.run('selectedDate'),resumed.run('today'));
  go('today');assert.equal(c.run('viewDate'),'2026-12-29');
  // Tapping a day in Week opens it, and in Month shows it under the grid.
  go('gym');c.click({calScope:'week',calKind:'gym'});
- assert.match(html(),/Chest & triceps[\s\S]*Flat dumbbell chest press[\s\S]*Recovery/);
+ assert.match(html(),/Chest, triceps & abs[\s\S]*Flat dumbbell chest press[\s\S]*Recovery/);
  c.click({calDate:'2026-12-30',calKind:'gym',calOpen:''});
  assert.match(html(),/id="workout-title">Legs & core/);
  c.click({calScope:'month',calKind:'gym'});c.click({calDate:'2026-12-28',calKind:'gym'});
@@ -2040,4 +2046,123 @@ assert.equal(resumed.run('selectedDate'),resumed.run('today'));
  c.click({calDate:'2026-02-30',calKind:'gym'});c.click({calScope:'decade',calKind:'gym'});
  assert.equal(c.run('viewDate'),'2026-12-31');
 }
-console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, the lean-out goal, the weekly set volume and schedule change, push-ups and assisted pull-ups, the full-sets start week, ongoing program weeks, workout details, offline assets, legacy logs, the Ask Claude summary, auto trim and grocery scaling, meal and lift swaps, flip cards, credited meal photos, the adaptive calorie target, legs at three sets, light weeks, double progression, warm-ups, personal bests, pull-up types that carry forward, kg and lb loads, the gym plan with Smith press and new swaps, Focus Mode, Health paste, the Today rings, choosing meals, the My menu week planner, step-by-step cook mode and the four-tab layout with folded guidance.');
+// v60: food values, goals, estimates, food search, honest health readings, muscle groups and the goal check.
+{
+ storage.clear();
+ const a=setup('#today'), json=code=>JSON.parse(a.run('JSON.stringify('+code+')'));
+ // Every food has carbohydrate, fat and fibre, and 4-4-9 energy agrees with its calories once fibre is allowed for.
+ for(const key of json('Object.keys(foods)')){
+  const [kcal,protein,carbs,fat,fiber]=json("[foods['"+key+"'][1],foods['"+key+"'][2],...carbsAndFat['"+key+"'],micros['"+key+"'][0]]");
+  for(const value of [carbs,fat,fiber])assert.ok(Number.isFinite(value)&&value>=0&&value<=100,key);
+  assert.ok(fiber<=carbs+.01,key+' fibre is part of carbohydrate');
+ }
+ for(const id of json('Object.keys(recipes)')){
+  const [kcal,protein]=json("recipes['"+id+"'].nutrition"), [carbs,fat,fiber]=json("mealMacros('"+id+"',false)"), share=(protein*4+carbs*4+fat*9)/kcal;
+  assert.ok(share>.94&&share<1.12,id+' energy '+share);assert.ok(fiber<=carbs,id);
+ }
+ // Every day of the four menus, trimmed or not: day totals equal the sum of the meals shown.
+ for(let w=0;w<4;w++)for(let d=0;d<7;d++)for(const target of ['null','1700']){
+  const day=json('(()=>{const m=dayMenu('+w+','+d+','+target+',false);return {totals:m.totals,macros:macroSums(m.ids,m.trim),meals:m.ids.map(id=>[...mealNutrition(id,m.trim),...mealMacros(id,m.trim)])}})()');
+  for(let i=0;i<3;i++)assert.equal(day.totals[i],day.meals.reduce((sum,meal)=>sum+meal[i],0));
+  for(let i=0;i<3;i++)assert.equal(day.macros[i],day.meals.reduce((sum,meal)=>sum+meal[3+i],0));
+ }
+ // Goals and the labelled estimate. 80 kg, 180 cm, born 1996, male, moderate: 10×80+6.25×180−5×30+5 = 1,780; ×1.7 = 3,026, shown as 3,050.
+ assert.equal(a.run('calorieTarget()'),null);
+ a.run("profile={weight:80,height:180};about={birthYear:1996,sex:'male',activity:'moderate'};checkins={};calorieLog={}");
+ assert.deepEqual(json('estimateMaintenance()'),{kcal:3050,method:'Mifflin–St Jeor'});
+ assert.deepEqual(json("Object.keys(goals).map(key=>{bodyGoal=key;const t=calorieTarget();return [key,t.target,t.source,proteinGoal()]})"),[['build',2850,'estimate',160],['gain',3250,'estimate',144],['lean',2550,'estimate',152],['steady',3050,'estimate',128]]);
+ a.run("bodyGoal='build'");
+ assert.match(a.run('targetText(calorieTarget())'),/^Estimate: you burn about 3,050 kcal a day[\s\S]*200 kcal below it/);
+ a.run("about={...about,bodyFat:20}");assert.deepEqual(json('estimateMaintenance()'),{kcal:3000,method:'Katch–McArdle'});
+ a.run("about={activity:'low'}");assert.equal(a.run('estimateMaintenance()'),null);assert.deepEqual(json('aboutMissing()'),['birth year','sex']);
+ // No deficit under 18 or with a low weight for height, and never a target under 1,500.
+ a.run("about={birthYear:2010,sex:'male',activity:'low'}");assert.equal(a.run('calorieTarget().offset'),0);assert.match(a.run('targetText(calorieTarget())'),/under 18/);
+ a.run("about={birthYear:1990,sex:'female',activity:'low'};profile={weight:48,height:170};bodyGoal='lean'");assert.equal(a.run('calorieTarget().offset'),0);assert.match(a.run('coachAdvice().text'),/low for your height/);
+ a.run("profile={weight:50,height:150}");assert.equal(a.run('calorieTarget().target'),1500);
+ // Macro targets add back up to the calorie target, inside the adult ranges for protein (10–35%) and fat (20–35%).
+ a.run("profile={weight:75,height:175};bodyGoal='build'");
+ for(const kcal of [1500,1800,2200,2600,3200]){
+  const t=json('macroTargets('+kcal+')'), energy=t.protein*4+t.carbs*4+t.fat*9;
+  assert.ok(Math.abs(energy-kcal)<=10,kcal+' '+energy);assert.ok(t.fat*9/kcal>=.2&&t.fat*9/kcal<=.35);if(kcal>=1800)assert.ok(t.protein*4/kcal<=.35);
+ }
+ assert.deepEqual(json("[{},{sex:'female',birthYear:1990},{sex:'female',birthYear:1960},{sex:'male',birthYear:1960}].map(x=>{about=x;return fiberTarget()})"),[38,25,21,30]);
+ // Food flags.
+ a.run("about={avoid:['nuts','soy']}");
+ assert.deepEqual(json("[avoidsIn('nutsdahi'),avoidsIn('rajma'),avoidsIn('crispy')]"),[['tree nuts'],[],['soy']]);
+ assert.match(a.run("mealSwapSheet(1,0,0)"),/Contains soy/);
+ assert.ok(a.run("mealSwapSheet(1,0,0).indexOf('data-choose-meal=\"rajma\"')<mealSwapSheet(1,0,0).indexOf('data-choose-meal=\"crispquinoa\"')"));
+ for(const group of json('Object.keys(avoidGroups)'))for(const key of json("avoidGroups['"+group+"'][1]"))assert.ok(a.run("Object.hasOwn(foods,'"+key+"')"),key);
+ a.run('about={}');
+ // Food search, portions and saved foods.
+ assert.equal(json("searchFoods('greek yogurt')")[0],'i:dahi');assert.equal(json("searchFoods('paneer')")[0],'i:paneer');assert.deepEqual(json("searchFoods('zzz')"),[]);assert.deepEqual(json("searchFoods('')"),[]);
+ assert.deepEqual(json("foodPortion('i:paneer',50)"),{name:'Paneer, 50 g',kcal:119,protein:7.3,carbs:2,fat:9.1,fiber:0});
+ assert.equal(a.run("validExtra(foodPortion('i:paneer',50))"),true);
+ a.run("savedFoods={f1:{name:'<b>Bar</b>',kcal:200,protein:20}}");
+ assert.doesNotMatch(a.run("foodResults('bar')+foodSheet('m:f1')"),/<b>Bar/);
+ assert.equal(a.run("foodEntry('i:constructor')"),null);
+ for(const [ok,value] of [[true,{f1:{name:'x',kcal:1,protein:0}}],[false,{bad:{name:'x',kcal:1,protein:0}}],[false,{f1:{name:'x',kcal:-1,protein:0}}],[false,{f1:{name:'x',kcal:1}}],[false,{f1:{name:'x',kcal:1,protein:0,evil:1}}]])assert.equal(a.run('validSavedFoods('+JSON.stringify(value)+')'),ok);
+ // Extras without carbs or fat are reported as unknown, never as zero.
+ a.run("extraLog={[today]:[{name:'Mystery',kcal:300,protein:5},{food:'chai',n:2}]}");
+ assert.deepEqual(json('extraMacros(today)'),{carbs:24,fat:6,fiber:0,unknown:1});assert.match(a.run('unknownNote(extraMacros(today).unknown)'),/1 extra has no carb or fat value/);
+ a.run('extraLog={}');assert.equal(a.run('eatenOn(today).logged'),false);
+ // Apple Health: kilojoules convert, blanks are not zeros, zeros are kept, and each reading has a source and time.
+ for(const [text,kcal] of [['2,092 kJ',500],['2092kj',500],['520',520],['520 kcal',520],['520 Cal',520]])assert.equal(json("parseSync('sync?kcal="+encodeURIComponent(text)+"')").activeKcal,kcal,text);
+ assert.equal(json("parseHealth('Active Energy: 2092 kJ')").activeKcal,500);
+ a.run("healthLog={};checkins={};healthMeta={};lastSync=null;location.hash='#sync?steps=0&hrv=&rhr=58';handleSync()");
+ assert.deepEqual(json("Object.keys(syncedFields).map(field=>[field,syncState(field).state])"),[['steps','zero'],['minutes','none'],['activeKcal','none'],['restingHR','today'],['hrv','blank'],['sleep','none']]);
+ assert.deepEqual(json('Object.keys(healthMeta[today])'),['steps','restingHR']);assert.equal(a.run('healthMeta[today].steps.from'),'shortcut');
+ assert.match(a.run("syncState('restingHR').note"),/^Today · Shortcut, /);
+ a.run("healthLog={'2026-12-02':{steps:9000}};healthMeta={};lastSync=null");assert.equal(a.run("syncState('steps').state"),'old');
+ assert.equal(a.run("recordChecks['ff-health-meta']({'2026-12-09':{steps:{at:1,from:'nowhere'}}})"),false);
+ a.run("saveHealth('Steps: 5000')");assert.equal(a.run('healthMeta[today].steps.from'),'paste');
+ // The heart score uses only what was logged.
+ assert.deepEqual(json("[{r:90},{b:[115,75]},{r:90,b:[115,75]}].map(x=>{healthLog=x.r?{[today]:{restingHR:x.r}}:{};checkins=x.b?{[today]:{systolic:x.b[0],diastolic:x.b[1]}}:{};return longevityData().pillars[0].score})"),[52,95,74]);
+ // Vitals: your own range after seven readings, a named general range before, and unfinished daily totals are never flagged.
+ a.run("checkins={};healthLog={};for(let i=1;i<=10;i++)healthLog[dateKey(offset(dateFrom(today),-i))]={restingHR:58+i%3};healthLog[today]={restingHR:72,steps:300};waterLog={[today]:{ml:250}}");
+ const vit=()=>json("vitalsData(null,latestHealth('restingHR'),null,sleepScoreData(),{date:today,value:300})");
+ assert.deepEqual(vit().outliers.map(item=>item.key),['hr']);assert.match(vit().items[0].detail,/Your usual 54–64/);
+ a.run("for(const key of Object.keys(healthLog))if(key!==today)delete healthLog[key]");
+ assert.equal(vit().outliers.length,0);assert.match(vit().items[0].detail,/General range 50–85/);
+ // Sleep: a short night never grades as Great.
+ for(const [hours,grade] of [[5.5,'Low'],[6.6,'OK'],[7.6,'Great']]){a.run("checkins={};for(let i=0;i<7;i++)checkins[dateKey(offset(dateFrom(today),-i))]={sleep:"+hours+"}");assert.equal(a.run('sleepScoreData().grade'),grade,hours+' h')}
+ // The Muscles pill and its page count the same week.
+ a.run("today='2026-12-09';checkins={};workoutSets={'2026-12-07':{press:[{reps:10,kg:20},{reps:10,kg:20}]},'2026-12-09':{curl:[{reps:10,kg:8}]}};programStart=null;reschedule={}");
+ const pill=a.run('progressRail()').match(/data-progress-view="muscle"[\s\S]*?<strong>(\d+) of (\d+) sets/), page=a.run("progressPage('muscle')").match(/<strong>(\d+)<\/strong><small>of (\d+) sets/);
+ assert.deepEqual(pill.slice(1),page.slice(1));
+ // Muscle goals saved for Arms still count, shared between biceps and triceps.
+ a.run("muscleGoals={Arms:16}");assert.deepEqual(json("['Biceps','Triceps','Chest'].map(muscleGoal)"),[8,8,12]);assert.equal(a.run("recordChecks['ff-muscle-goals']({Arms:16})"),true);a.run('muscleGoals={}');
+ // Strength index: each lift against its own start, and a new exercise joins at the current level without moving it.
+ a.run("today='2026-12-29';workoutSets={'2026-12-01':{curl:[{reps:10,kg:10}]},'2026-12-08':{curl:[{reps:10,kg:11}]},'2026-12-15':{inclineCurl:[{reps:10,kg:6}]},'2026-12-22':{inclineCurl:[{reps:10,kg:6.6}]}}");
+ assert.deepEqual(json("strengthIndex('Biceps')"),[['2026-12-01',100],['2026-12-08',110],['2026-12-15',110],['2026-12-22',115.5]]);
+ assert.deepEqual(json("strengthIndex('Chest')"),[]);
+ // Verdicts tell muscle gain from weight loss, and need real data.
+ const say=()=>a.run('goalVerdict().key');
+ a.run("checkins={};workoutSets={}");assert.equal(say(),'none');
+ const build=(lift,waist,arm,weight)=>a.run("checkins={};workoutSets={};bodyGoal='build';for(let w=0;w<10;w++){const key=dateKey(offset(dateFrom('2026-10-24'),w*7));checkins[key]={weight:75+("+weight+")*w,waist:86+("+waist+")*w,leftArm:33+("+arm+")*w,rightArm:33+("+arm+")*w,chest:98};workoutSets[key]={press:[{reps:10,kg:20*(1+("+lift+")*w)}],curl:[{reps:10,kg:10*(1+("+lift+")*w)}],pushdown:[{reps:10,kg:20*(1+("+lift+")*w)}]}}");
+ for(const [args,key] of [[[.02,-.3,.1,-.05],'both'],[[.02,.3,.1,.2],'waist'],[[.02,0,.1,0],'muscle'],[[0,-.3,0,-.5],'loss'],[[0,0,0,0],'steady']]){build(...args);assert.equal(say(),key,args.join())}
+ // Advice puts blood pressure first and explains itself.
+ build(.02,-.3,.1,-.05);a.run("checkins['2026-12-29']={systolic:170,diastolic:95}");assert.equal(a.run('coachAdvice().title'),'Blood pressure first');
+ build(.02,-.3,.1,-1);a.run("log={};programStart='2026-12-28';extraLog={}");assert.equal(a.run('coachAdvice().title'),'Eat a little more');assert.match(a.run('coachAdvice().why'),/losing 1\.5% of your weight a week/);
+ for(const goal of json('Object.keys(goals)')){a.run("bodyGoal='"+goal+"';progressView='goal';location.hash='#progress'");a.run('render()');assert.doesNotMatch(a.node('#main').innerHTML,/undefined|NaN|\[object/,goal)}
+ a.click({goalGroup:'Core'});assert.equal(a.run('goalGroup'),'Core');a.click({goalGroup:'Nope'});assert.equal(a.run('goalGroup'),'Core');
+ // CSV: body-weight sets and warm-ups survive a round trip, a second import adds nothing, and unclear names are skipped.
+ assert.deepEqual(json(`csvCells('a,"b, ""c""",,d')`),['a','b, "c"','','d']);
+ assert.deepEqual(json("['Push-up','Bench Press (Barbell)','row','Dumbbell biceps curl','curl','Press','Leg press'].map(csvLift)"),['pushUp',null,'row','curl','curl','press','legPress']);
+ // The plan pairs cable curls with pushdowns on Friday and keeps the older pairs.
+ a.run("programStart='2026-11-02';workoutSets={};expressLog={};reschedule={}");
+ assert.deepEqual(json("sessionPlan('2027-01-01').mates"),[null,2,1,4,3]);assert.deepEqual(json("sessionPlan('2026-12-09').mates.filter(x=>x!==null).length"),2);
+ // New exercises have figures, posters, cache entries and working progression.
+ const worker=fs.readFileSync(path.join(docs,'sw.js'),'utf8');
+ for(const key of ['lowFly','inclineCurl','cableCrunch','pallof','sidePlank']){
+  assert.ok(fs.existsSync(path.join(docs,'assets/figures',key+'.webp')));assert.ok(worker.includes('/figures/'+key+'.webp'));
+  assert.equal(a.run("liftAdvice('"+key+"','2027-01-08').reason"),key==='sidePlank'?'time':'first');
+ }
+ // The page may only load from and send to its own site, and the one inline script matches its hash.
+ {
+  const page=fs.readFileSync(path.join(docs,'index.html'),'utf8'), policy=page.match(/Content-Security-Policy" content="([^"]+)"/)[1], inline=page.match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.ok(policy.includes("'sha256-"+require('node:crypto').createHash('sha256').update(inline).digest('base64')+"'"),'Update the script hash in index.html');
+  assert.doesNotMatch(policy,/https?:|\*|unsafe-eval'(?<!wasm-unsafe-eval')/);assert.match(policy,/form-action 'none'/);
+ }
+ storage.clear();
+}
+console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, the lean-out goal, the weekly set volume and schedule change, push-ups and assisted pull-ups, the full-sets start week, ongoing program weeks, workout details, offline assets, legacy logs, the Ask Claude summary, auto trim and grocery scaling, meal and lift swaps, flip cards, credited meal photos, the adaptive calorie target, legs at three sets, light weeks, double progression, warm-ups, personal bests, pull-up types that carry forward, kg and lb loads, the gym plan with Smith press and new swaps, Focus Mode, Health paste, the Today rings, choosing meals, the My menu week planner, step-by-step cook mode the four-tab layout with folded guidance, and food values, goals, estimates, food search, honest health readings and the goal check.');

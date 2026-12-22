@@ -1,8 +1,10 @@
 // Bump version together with the ?v= query strings in index.html whenever an asset changes.
 // Static media (meal photos, figure posters, 3D model & vendor bundles) live in a separate persistent
 // cache so code-only updates activate in ~240 KB instead of re-downloading ~8.4 MB every release.
-const version = '59';
-const mediaVersion = '1';
+const version = '60';
+const mediaVersion = '2';
+// Files redrawn under the same name in this media version. Install fetches these again and copies everything else from the old cache.
+const redrawn = ['incline', 'kneeRaise', 'legPress', 'machinePress', 'pecDeck'].map(name => '/assets/figures/' + name + '.webp');
 const cachePrefix = 'pulse-and-plates:' + self.registration.scope + ':';
 const cacheName = cachePrefix + version;
 const mediaCacheName = cachePrefix + 'media:' + mediaVersion;
@@ -12,7 +14,7 @@ const toUrls = list => list.map(file => new URL(file, root).href);
 // App shell (~240 KB): cached atomically on install so updates finish quickly even on weak gym signal.
 const coreAssets = toUrls([
   './', './index.html',
-  ...['styles.css', 'data.js', 'training.js', 'figure.js', 'athlete3d.js', 'app.js'].map(file => './' + file + '?v=' + version),
+  ...['styles.css', 'data.js', 'training.js', 'figure.js', 'athlete3d.js', 'coach.js', 'app.js'].map(file => './' + file + '?v=' + version),
   './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png',
 ]);
 
@@ -22,6 +24,11 @@ const mediaAssets = toUrls([
   './assets/figures/cable.webp',
   './assets/figures/cableCurl.webp',
   './assets/figures/cableFly.webp',
+  './assets/figures/sidePlank.webp',
+  './assets/figures/pallof.webp',
+  './assets/figures/lowFly.webp',
+  './assets/figures/inclineCurl.webp',
+  './assets/figures/cableCrunch.webp',
   './assets/figures/calf.webp',
   './assets/figures/crunch.webp',
   './assets/figures/curl.webp',
@@ -150,7 +157,7 @@ async function warmBatch(cache, urls) {
   for (let i = 0; i < urls.length; i += 6) {
     await Promise.allSettled(urls.slice(i, i + 6).map(async url => {
       if (await cache.match(url)) return;
-      const existing = await caches.match(url);
+      const existing = redrawn.some(name => url.endsWith(name)) ? null : await caches.match(url);
       if (existing) { await cache.put(url, existing.clone()); return; }
       const response = await fetch(new Request(url, { cache: 'reload' }));
       if (response.ok) await cache.put(url, response);

@@ -218,7 +218,7 @@ async function main() {
    ...fs.readdirSync(path.join(docs, 'assets', 'meals', 'thumbs')).filter(name => name.endsWith('.webp')).map(name => 'assets/meals/thumbs/' + name),
   ];
   const offlineImages = await page.evaluate(async files => Promise.all(files.map(file => fetch(file).then(response => response.ok, () => false))), offlineFiles);
-  assert.equal(offlineFiles.length, 118);
+  assert.equal(offlineFiles.length, 123);
   assert.ok(offlineImages.every(Boolean), JSON.stringify(offlineImages));
   await context.setOffline(false);
 

@@ -286,37 +286,81 @@ const lifts = {
    'Inhale as you lower your legs slowly without swinging. When every set reaches 15 reps, straighten your legs a little more.'
   ],
   guide:'https://wger.de/en/exercise/2674/view/'
+ },
+ lowFly: {
+  name:'High-to-low cable fly', focus:'Lower chest', reps:'3 × 10–15', rest:'60–90 sec',
+  steps:[
+   'Set both pulleys above head height with single handles. Stand in the middle with one foot a little forward and lean slightly forward.',
+   'Start with your arms open at shoulder height and your elbows softly bent. Exhale as you sweep the handles down and together in front of your waist.',
+   'Inhale as you let your arms open slowly to a comfortable stretch. Log the weight on one stack.'
+  ]
+ },
+ inclineCurl: {
+  name:'Incline dumbbell curl', focus:'Biceps, long head', reps:'3 × 8–12', rest:'60–90 sec',
+  steps:[
+   'Set the bench to about 55–65 degrees and sit back with your shoulders on the pad. Let your arms hang straight down behind your body, palms forward.',
+   'Exhale as you curl the dumbbells. Keep your elbows pointing at the floor so only your forearms move.',
+   'Inhale as you lower all the way to straight arms. Use less weight than a standing curl.'
+  ],
+  guide:'https://liftosaur.com/exercises/dumbbell-incline-curl'
+ },
+ cableCrunch: {
+  name:'Kneeling cable crunch', focus:'Abs, weighted', reps:'3 × 10–15', rest:'60–90 sec',
+  steps:[
+   'Set a rope at the top of a cable stack. Kneel facing it and hold the rope beside your head.',
+   'Exhale as you curl your ribs down toward your hips. Keep your hips still and let your abs do the work, not your arms.',
+   'Inhale as you rise slowly until your abs are stretched. Add weight once every set reaches 15 reps.'
+  ],
+  guide:'https://workoutlabs.com/exercise-guide/kneeling-cable-crunches/'
+ },
+ pallof: {
+  name:'Pallof press', focus:'Obliques & deep core', reps:'3 × 8–12 per side', rest:'60 sec after both sides',
+  steps:[
+   'Set a pulley at chest height and stand side-on to the stack. Hold the handle at your chest with both hands and step away until the cable pulls.',
+   'Exhale as you press your hands straight out. Don’t let the cable turn your hips or shoulders. Pause for a second.',
+   'Inhale as you bring your hands back to your chest. Finish the set, then face the other way.'
+  ],
+  guide:'https://www.strengthlog.com/pallof-press/'
+ },
+ sidePlank: {
+  name:'Side plank', focus:'Obliques', reps:'2 × 15–40 sec per side', rest:'60 sec after both sides',
+  steps:[
+   'Lie on your side with your elbow under your shoulder and your legs straight. Bend your knees for an easier version.',
+   'Exhale and lift your hips until your body forms one straight line. Keep breathing; never hold your breath.',
+   'Hold for the time shown on each side and log the seconds as reps.'
+  ]
  }
 };
 
 // Same-muscle alternatives offered by Swap during a session. Sets log under the exercise actually done.
 const swapGroups = [
  ['press','incline','machinePress','pushUp','smithPress'],
- ['fly','pecDeck','cableFly'],
+ ['fly','pecDeck','cableFly','lowFly'],
  ['row','cable'],
  ['pulldown','pullUp'],
- ['curl','hammer','cableCurl'],
+ ['curl','hammer','cableCurl','inclineCurl'],
  ['pushdown','overhead'],
  ['lateral','seatedLateral'],
  ['rearFly','reverseFly'],
  ['squat','legPress','splitSquat'],
  ['hinge','gluteBridge'],
- ['crunch','legRaise','plank','kneeRaise'],
+ ['crunch','legRaise','plank','kneeRaise','cableCrunch'],
  ['calf'],
- ['birdDog','plank']
+ ['birdDog','plank'],
+ ['pallof','sidePlank']
 ];
 function swapOptions(key) {
  return [...new Set(swapGroups.filter(group=>group.includes(key)).flat())].filter(other=>other!==key);
 }
 
 // Pairs done as supersets: one set of each, then rest.
-const supersets = [['curl','pushdown'],['overhead','cableCurl'],['lateral','rearFly']];
+const supersets = [['curl','pushdown'],['overhead','cableCurl'],['lateral','rearFly'],['cableCurl','pushdown']];
 
 // Load steps used to suggest the next weight. Bodyweight moves progress by reps.
 const equipmentTypes = {
- dumbbell:['press','row','fly','curl','squat','hinge','incline','hammer','lateral','seatedLateral','reverseFly','splitSquat','gluteBridge'],
+ dumbbell:['press','row','fly','curl','squat','hinge','incline','hammer','lateral','seatedLateral','reverseFly','splitSquat','gluteBridge','inclineCurl'],
  machine:['pulldown','machinePress','pecDeck','legPress','cable','pullUp'],
- cable:['pushdown','overhead','cableCurl','rearFly','cableFly'],
+ cable:['pushdown','overhead','cableCurl','rearFly','cableFly','lowFly','cableCrunch','pallof'],
  smith:['smithPress']
 };
 const equipmentSteps = {dumbbell:2, machine:5, cable:2.5, smith:2.5};
@@ -328,7 +372,7 @@ function equipmentOf(key) {
 const legLifts = ['squat','hinge','legPress','splitSquat','gluteBridge'];
 const firstPush = ['press','incline','machinePress','smithPress','squat','legPress','splitSquat'];
 const firstPull = ['row','cable','pulldown','hinge','gluteBridge'];
-const timedLifts = ['plank'];
+const timedLifts = ['plank','sidePlank'];
 
 const walk = {
  name:'Brisk walk', label:'Walk', duration:'25–35 min', lifts:[],
@@ -368,17 +412,19 @@ const threeDayTraining = [
  walk,
  decemberTraining[6]
 ];
-// From fiveDayChange: five shorter strength days, with recovery on Thursday and Sunday. The weekly sets per muscle stay
-// close to the three-day plan, so the work is spread out instead of nearly doubled.
+// From fiveDayChange: five strength days, with recovery on Thursday and Sunday, built around chest, biceps, triceps and
+// abs. Each of those is trained on two days, with about 10–15 weekly sets counting assisting work at half. The chest gets
+// flat, incline and high-to-low work, the biceps and triceps get stretched and shortened positions, and the core gets
+// loaded crunches, leg raises, side planks and a Pallof press. Back, shoulders and legs keep enough work for balance.
 const fiveDayChange = '2026-12-28';
 const recoveryWalk = 'Take an easy 35–40 minute walk, or split it in two, and spend a few minutes moving your shoulders, hips and ankles. Keep the effort comfortable.';
 const training = [
- {name:'Chest & triceps', label:'Chest & triceps', duration:'40–50 min', lifts:['press','smithPress','fly','pushUp','overhead','crunch'], note:'Do push-ups on a bench if the floor is too hard. Stop each set with 2–3 reps left. Finish with a 15-minute brisk walk.'},
- {name:'Back & biceps', label:'Back & biceps', duration:'40–50 min', lifts:['pullUp','cable','row','cableCurl','hammer'], note:'Start with pull-ups while you are fresh. With no assisted pull-up machine, choose Band or Slow lowering once and later weeks keep it. Rest after both sides on rows. Finish with a 15-minute brisk walk.'},
- {name:'Legs & core', label:'Legs & core', duration:'40–50 min', lifts:['squat','hinge','splitSquat','calf','legRaise','plank'], note:'Squats, Romanian deadlifts and split squats stay at two sets through week 4, and move to three from week 5 if every week-4 leg set reached 8 reps and your blood pressure allows. Breathe out as you push, and never hold your breath. Finish with a 15-minute easy walk.'},
+ {name:'Chest, triceps & abs', label:'Chest & triceps', duration:'50–60 min', lifts:['press','smithPress','lowFly','pushUp','overhead','cableCrunch'], note:'Do push-ups on a bench if the floor is too hard. Stop each set with 2–3 reps left. Finish with a 10–15 minute brisk walk.'},
+ {name:'Back & biceps', label:'Back & biceps', duration:'45–55 min', lifts:['pullUp','cable','row','inclineCurl','hammer'], note:'Start with pull-ups while you are fresh. With no assisted pull-up machine, choose Band or Slow lowering once and later weeks keep it. Rest after both sides on rows. Finish with a 15-minute brisk walk.'},
+ {name:'Legs & core', label:'Legs & core', duration:'45–55 min', lifts:['squat','hinge','splitSquat','calf','legRaise','sidePlank'], note:'Squats, Romanian deadlifts and split squats stay at two sets through week 4, and move to three from week 5 if every week-4 leg set reached 8 reps and your blood pressure allows. Breathe out as you push, keep breathing in side planks, and never hold your breath. Finish with a 15-minute easy walk.'},
  {name:'Recovery', label:'Recovery', duration:'35–40 min', lifts:[], detail:recoveryWalk},
- {name:'Shoulders & arms', label:'Shoulders & arms', duration:'40–50 min', lifts:['incline','lateral','rearFly','curl','pushdown'], note:'Pair lateral raises with rear delt flies, and curls with pushdowns: one set of each, then rest. Finish with a 15-minute brisk walk.'},
- {name:'Legs & back, lighter', label:'Legs & back', duration:'35–45 min', lifts:['legPress','gluteBridge','pulldown','reverseFly','birdDog'], note:'Keep this day easy, with 3–4 reps left on every set. New to five days? Skip it for the first two weeks. Finish with a 15-minute brisk walk.'},
+ {name:'Upper chest, shoulders & arms', label:'Shoulders & arms', duration:'45–55 min', lifts:['incline','lateral','rearFly','cableCurl','pushdown'], note:'Pair lateral raises with rear delt flies, and cable curls with pushdowns: one set of each, then rest. Finish with a 15-minute brisk walk.'},
+ {name:'Legs, back & core, lighter', label:'Legs & back', duration:'40–50 min', lifts:['legPress','gluteBridge','pulldown','seatedLateral','pallof'], note:'Keep this day easy, with 3–4 reps left on every set. New to five days? Skip it for the first two weeks. Finish with a 15-minute brisk walk.'},
  {name:'Recovery', label:'Recovery', duration:'35–40 min', lifts:[], detail:recoveryWalk+' This is a good day to batch-cook and to take your weekly waist measurement.'}
 ];
 // Legs hold a steady load. Squats and Romanian deadlifts move from two to three sets in week 5 (legSets in app.js).

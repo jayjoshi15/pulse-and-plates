@@ -48,6 +48,10 @@ Four tabs keep each screen calm and focused: **Today**, **Meals** (Plan, My menu
 
 - Log calories eaten and total daily burn on the Progress calendar.
 - With 14 or more days of logged intake and weigh-ins spread over at least 14 days in the last 3 weeks, your burn is estimated from your weight trend. Before that, it uses the average burn from your wrist device.
+- **Build muscle, show abs** aims about 200 kcal below your burn with about 2 g of protein per kg. **Gain muscle faster** aims about 200 kcal above it with about 1.8 g per kg.
+- Fill in **Settings → About you** for a first, labelled calorie estimate and to flag foods you avoid. No calorie deficit is set for anyone under 18 or with a low weight for their height.
+- Every meal and day shows protein, carbs, fat and fibre. All food values are estimates from standard food tables.
+- Search foods, weigh a portion and save your own foods from **+ → Extra food**.
 - **Hold weight steady** aims for about your estimated burn. **Lean out** aims 500 kcal below it, eases to 250 kcal below if you lose more than 1% of your weight a week, and never suggests less than 1,500 kcal. Lean out also trims grain and oil, adds a jeera dahi protein bowl and raises protein to about 1.9 g per kg.
 - Lifting days get 60 kcal more and the two recovery days 150 kcal less, so the weekly total stays the same (weeks before December 28, 2026 keep three lifting days at +140 and −105). The cycle is skipped when it would take a day below 1,500 kcal.
 
@@ -71,6 +75,7 @@ Four tabs keep each screen calm and focused: **Today**, **Meals** (Plan, My menu
 ### Progress and Health
 
 - **Gym** opens with a 7-day strip, one workout hero with **Start workout** (Focus Mode), and collapsed exercise rows with set-progress dots. Tap any exercise to log sets, view warm-ups and progression hints, swap equipment, or orbit the 3D form guide. Open **···** for kg/lb units, Express (25 min), Travel bodyweight, Gym places, calculators, calendar link and the training guide.
+- **Progress → Goal** compares strength by muscle, arm, chest and waist measurements, weight, protein and training, then suggests one change and explains why.
 - **Progress** pairs the 28-day Longevity Vitality hero with a 6-row inset grouped list (**Weight & body**, **Blood pressure**, **Strength & lifts**, **3D Muscle atlas**, **Consistency & milestones**, **Calorie target**) that drills into interactive charts, tables and the 12-week heatmap. **Calendar** uses a compact week strip, a **Month ▾** sheet, and three summary rows per day (**Meals & workout**, **Calories & extras**, **Daily check-in**).
 - **Settings** and **Supplements** use inset grouped lists with detail sheets and full `44 × 44 pt` tap targets.
 

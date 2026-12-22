@@ -608,7 +608,7 @@ async function todayFlow(browser){
  assert.match(await page.locator('[data-today-sheet="watch"]').innerText(),/9,412 steps · 61 bpm/);
  // Charts live inside Progress detail sheets and answer both pointer and keyboard, with a table view.
  await page.locator('#tabbar').getByRole('link',{name:'Progress',exact:true}).click();
- await page.locator('.ah-pill[data-progress-view="longevity"][aria-pressed="true"]').waitFor();
+ await page.locator('.ah-pill[data-progress-view="goal"][aria-pressed="true"]').waitFor();
  await page.locator('.ah-pill[data-progress-view="body"]').click();
  const weight=page.locator('main .chart-plot[aria-label^="Weight"]');
  await weight.scrollIntoViewIfNeeded();
@@ -913,6 +913,104 @@ async function v50AuditFlow(browser){
 }
 
 // v51: drafts never overwrite newer records or change units, a real new best is announced, and the first Play rep uses the 3D athlete.
+// v60: food search and saved foods, About you, the goal check, sync states, the CSV round trip and the content security policy.
+async function v60Flow(browser){
+ for(const [width,theme] of [[320,'dark'],[393,'light'],[430,'dark']]){
+  const page=await open(browser,{viewport:{width,height:852},isMobile:true,hasTouch:true});
+  page.setDefaultTimeout(9000);
+  const blocked=[];
+  page.on('console',message=>{if(/Content Security Policy/i.test(message.text()))blocked.push(message.text())});
+  const errors=await load(page,'#today',{'ff-theme':JSON.stringify(theme)});
+  const saved=key=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key), sheet=page.locator('#sheet');
+  // Colour contrast of every visible text node against the solid colour behind it.
+  const faint=()=>page.evaluate(theme=>{
+   const parse=text=>{const n=text.match(/[\d.]+/g).map(Number);return [n[0],n[1],n[2],n[3]??1]}, mix=(top,under)=>top.slice(0,3).map((v,i)=>v*top[3]+under[i]*(1-top[3])).concat(1);
+   const lum=c=>{const [r,g,b]=c.map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
+   const out=new Set(), scope=document.querySelector('dialog[open]')||document.querySelector('main');
+   for(const el of scope.querySelectorAll('.macros *,.avoid-note *,.sync-list *,.coach-card *,.goal-groups *,.food-results *,.food-kcal,.avoid-fields *,.hp-p-goal .ui-row *')){
+    if(!el.offsetParent||![...el.childNodes].some(node=>node.nodeType===3&&node.data.trim()))continue;
+    const layers=[];for(let at=el;at;at=at.parentElement){const style=getComputedStyle(at);if(style.backgroundImage!=='none'&&!/^(BODY|HTML)$/.test(at.tagName))break;layers.push(parse(style.backgroundColor))}
+    let under=theme==='light'?[242,242,247,1]:[0,0,0,1];
+    for(const layer of layers.reverse())under=mix(layer,under);
+    const text=mix(parse(getComputedStyle(el).color),under), a=lum(text), b=lum(under), ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    if(ratio<4.5)out.add(el.className+' '+el.textContent.trim().slice(0,24)+' '+ratio.toFixed(2));
+   }
+   return [...out];
+  },theme);
+  const small=()=>page.evaluate(()=>[...document.querySelectorAll('#sheet :is(button,input:not([type=checkbox]),select,.check-row)')].filter(el=>el.offsetParent&&!el.closest('.visually-hidden,.close,.ruler-wrap')&&!el.matches('.dial-toggle')).filter(el=>el.getBoundingClientRect().height<43.5).map(el=>el.outerHTML.slice(0,80)));
+  // About you: an estimate appears, foods to avoid are flagged, and both survive a reload.
+  await page.evaluate(()=>{location.hash='settings'});
+  await page.locator('[data-settings-sheet="profile"]').click();
+  await sheet.getByLabel('Weight in kg').fill('80');await sheet.getByLabel('Height in cm').fill('180');await sheet.getByLabel('Birth year').fill('1996');
+  await sheet.getByLabel('Sex, for the formula').selectOption('male');await sheet.getByLabel('Usual day, with training').selectOption('moderate');await sheet.getByLabel('Soy').check();
+  assert.deepEqual(await small(),[]);
+  await sheet.getByRole('button',{name:'Save profile'}).click();
+  await sheet.locator('[data-estimate]',{hasText:'about 3,050 kcal'}).waitFor();
+  assert.deepEqual(await saved('ff-about'),{birthYear:1996,sex:'male',activity:'moderate',avoid:['soy']});
+  assert.deepEqual(await faint(),[]);
+  await page.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});
+  // The goal: choosing it changes the target straight away.
+  await page.locator('[data-settings-sheet="goal"]').click();
+  await sheet.getByLabel('Goal',{exact:true}).selectOption('build');
+  await page.waitForFunction(()=>calorieTarget().target===2850);
+  await page.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});
+  // Search, weigh, add and undo a food, all from the + button.
+  await page.locator('#log-button').click();await sheet.locator('[data-quick-add]').click();
+  await sheet.getByLabel('Find a food').fill('greek yog');
+  await sheet.locator('[data-food-pick="i:dahi"]').click();
+  await sheet.getByLabel('Grams',{exact:true}).fill('200');
+  await sheet.locator('.food-kcal',{hasText:'146'}).waitFor();
+  assert.deepEqual(await faint(),[]);
+  await sheet.getByRole('button',{name:'Add to today'}).click();
+  assert.deepEqual(Object.values(await saved('ff-extras'))[0],[{name:'Plain strained dahi, 200 g',kcal:146,protein:16,carbs:9,fat:5,fiber:0}]);
+  await page.locator('#log-button').click();await sheet.locator('[data-quick-add]').click();
+  const form=sheet.locator('[data-quick-form]');
+  await form.getByLabel('Calories (kcal)').fill('210');await form.getByLabel('Protein (g)').fill('20');await form.getByLabel('Name').fill('Protein bar');await form.getByLabel('Save to my foods').check();
+  assert.deepEqual(await small(),[]);
+  await form.getByRole('button',{name:'Add'}).click();
+  await page.locator('#log-button').click();await sheet.locator('[data-quick-add]').click();
+  await sheet.locator('[data-food-pick^="m:"]',{hasText:'Protein bar'}).waitFor();
+  await page.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});
+  await page.evaluate(()=>{location.hash='today'});
+  await page.locator('[data-today-sheet="extras"]').click();
+  await sheet.locator('[data-extra-remove="0"]').click();
+  await page.locator('[data-toast-action]').click();
+  assert.equal(Object.values(await saved('ff-extras'))[0].length,2);
+  await page.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});
+  // Meals show all four macros and the flag, and nothing scrolls sideways.
+  await page.evaluate(()=>{location.hash='plan'});
+  await page.locator('main .macros').first().waitFor();
+  assert.equal(await page.locator('main .hp-plan .macros').first().locator('li').count(),4);
+  assert.equal(await fits(page),true,'Meals '+width);assert.deepEqual(await faint(),[]);
+  // A sync with a blank and a zero says so, reading by reading.
+  await page.evaluate(()=>{location.hash='sync?steps=0&kcal=2092%20kJ&hrv=&rhr=60'});
+  await page.waitForFunction(()=>lastSync?.got.length===3);
+  await page.evaluate(()=>openSheet(todaySheet('watch'),null));
+  assert.deepEqual(await page.locator('#sheet [data-sync-state]').evaluateAll(list=>list.map(el=>el.dataset.syncState)),['zero','none','today','today','blank','none']);
+  assert.match(await page.locator('#sheet .sync-list').innerText(),/500 kcal/);assert.deepEqual(await faint(),[]);
+  await page.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});
+  // Goal page: every muscle opens its own charts, and the charts answer the keyboard.
+  await page.evaluate(()=>{workoutSets={};for(let w=0;w<6;w++)workoutSets[dateKey(offset(dateFrom(today),-7*w-1))]={press:[{reps:10,kg:30-w}],curl:[{reps:10,kg:12-w*.5}],cableCrunch:[{reps:12,kg:30-w}]};progressView='goal';location.hash='progress'});
+  await page.locator('.hp-p-goal').waitFor();
+  for(const group of ['Biceps','Triceps','Core','Back','Shoulders','Legs','Chest']){
+   await page.locator('.goal-groups [data-goal-group="'+group+'"]').click();
+   await page.locator('main .chart-plot[aria-label^="'+group+' sets"]').waitFor();
+  }
+  await page.locator('main .chart-plot[aria-label^="Chest strength"]').focus();
+  assert.match(await page.locator('main .chart-plot[aria-label^="Chest strength"] .chart-tip').innerText(),/\d/);
+  assert.equal(await fits(page),true,'Goal '+width);assert.deepEqual(await faint(),[]);
+  // The workout CSV comes back exactly as it was, twice.
+  const trip=await page.evaluate(async()=>{
+   const before={'2026-11-02':{pushUp:[{reps:12,kg:null},{reps:10,kg:null}],press:[{reps:10,kg:20,kind:'w'},{reps:9,kg:22}]},'2026-11-04':{sidePlank:[{reps:30,kg:null}]}};
+   workoutSets=structuredClone(before);let csv='';const Real=Blob;window.Blob=function(parts,options){csv=parts[0];return new Real(parts,options)};exportWorkoutCsv();window.Blob=Real;
+   workoutSets={};const run=()=>importWorkoutCsv({files:[{text:async()=>csv}],value:''});await run();await run();
+   return JSON.stringify(workoutSets)===JSON.stringify(before);
+  });
+  assert.equal(trip,true);
+  assert.deepEqual(blocked,[]);assert.deepEqual(errors,[]);
+  await page.close();
+ }
+}
 // v59: everything can be logged from the + button on any page, and the five-day plan runs in a real browser.
 async function v59Flow(browser){
  for(const [width,theme] of [[320,'dark'],[390,'light'],[430,'dark'],[1280,'light']]){
@@ -997,7 +1095,7 @@ async function v59Flow(browser){
   // The five-day week in the calendar strip.
   await page.evaluate(()=>{gymMonday=dateFrom('2026-12-28');gymDay=0;render()});
   assert.equal(await page.locator('.workout-week .has-lift').count(),5);
-  for(const [d,name,count] of [[0,'Chest & triceps',6],[1,'Back & biceps',5],[2,'Legs & core',6],[3,'Recovery',0],[4,'Shoulders & arms',5],[5,'Legs & back, lighter',5],[6,'Recovery',0]]){
+  for(const [d,name,count] of [[0,'Chest, triceps & abs',6],[1,'Back & biceps',5],[2,'Legs & core',6],[3,'Recovery',0],[4,'Upper chest, shoulders & arms',5],[5,'Legs, back & core, lighter',5],[6,'Recovery',0]]){
    await page.locator('[data-gym="'+d+'"]').click();
    assert.equal(await page.locator('#workout-title').innerText(),name);
    assert.equal(await page.locator('[data-pick-lift]').count(),count);
@@ -1123,7 +1221,7 @@ async function v52Flow(browser){
   assert.equal(await fits(page),true);
   // Progress pills switch in place; every page has one title and stays within the screen.
   await page.evaluate(()=>{location.hash='progress'});
-  for(const view of ['body','bp','lifts','muscle','streak','target','longevity']){
+  for(const view of ['body','bp','lifts','muscle','streak','target','longevity','goal']){
    await page.locator('.ah-pill[data-progress-view="'+view+'"]').click();
    await page.locator('.ah-pill[data-progress-view="'+view+'"][aria-pressed="true"]').waitFor();
    assert.equal(await page.locator('main .hp-title').count(),1,view);
@@ -1133,7 +1231,7 @@ async function v52Flow(browser){
   // Tapping Progress again returns to its first page; Calendar is in the same row.
   await page.locator('.ah-pill[data-progress-view="bp"]').click();
   await page.locator('#tabbar').getByRole('link',{name:'Progress',exact:true}).click();
-  await page.locator('.ah-pill[data-progress-view="longevity"][aria-pressed="true"]').waitFor();
+  await page.locator('.ah-pill[data-progress-view="goal"][aria-pressed="true"]').waitFor();
   await page.locator('.ah-pill[data-progress-view="calendar"]').click();
   await page.locator('.cal[data-cal="tracker"]').waitFor();
   await page.locator('.ah-pill[data-progress-view="streak"]').click();
@@ -1254,6 +1352,7 @@ async function main(){
   await v50AuditFlow(browser);
   await v51Flow(browser);
   await v59Flow(browser);
+  await v60Flow(browser);
   await v52Flow(browser);
   await screenshots(browser);
   console.log('PASS: Chromium Today rings, week strip, task toggles, check-in, Health paste, chart readouts, heatmap, four-tab bar and profile menu, meal cards with photos, flip, breakfast and lunch pickers with filter chips, choosing from Today, the My menu week planner with same breakfast, repeat and reset, step-by-step cook mode with arrow keys and Mark as eaten, list view, add-ons, recipes, groceries with pantry, schedule, live 3D figures and posters, set logging in kg and lb, rest timer, calendar navigation, profile, label values, backup export, Ask Claude share and copy, and 320–1280 px layouts.');

@@ -90,7 +90,14 @@ async function main() {
   const newCaches = (await page.evaluate(() => caches.keys())).sort();
   assert.deepEqual(newCaches, expectedCaches);
   assert.ok(!oldCaches.some(upgraded), 'The base build must use an older cache version');
-  assert.deepEqual(upgradePhotoFetches, [], 'Upgrade must reuse unchanged cached photos instead of re-downloading: ' + upgradePhotoFetches.join(', '));
+  // Only pictures that are new or redrawn since the old release may download again, and a redrawn one must replace the old copy.
+  const changed = file => !fs.existsSync(path.join(previous, 'docs', file)) || !fs.readFileSync(path.join(previous, 'docs', file)).equals(fs.readFileSync(path.join(current, file)));
+  const refetched = upgradePhotoFetches;
+  assert.deepEqual(refetched.filter(file => !changed(file)), [], 'Upgrade must reuse unchanged cached photos instead of re-downloading');
+  for (const file of fs.readdirSync(path.join(current, 'assets/figures')).map(name => 'assets/figures/' + name).filter(changed)) {
+   const size = await page.evaluate(async url => { for (let i = 0; i < 40; i++) { const hit = await caches.match(url); if (hit) return (await hit.arrayBuffer()).byteLength; await new Promise(resolve => setTimeout(resolve, 250)); } return 0; }, root + file);
+   assert.equal(size, fs.statSync(path.join(current, file)).size, file + ' still shows the old picture after the update');
+  }
   trackUpgrade = false;
 
   await page.goto(root + '#settings');
