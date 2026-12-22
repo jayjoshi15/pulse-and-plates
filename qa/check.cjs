@@ -101,8 +101,8 @@ assert.deepEqual(weeklySets,{chest:13,back:12,biceps:9,triceps:6,'side delts':3,
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-02'))===previousTraining[2]"),true);
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-09'))===decemberTraining[2]"),true);
 // From trainingChange (2026-12-21) the new plan applies: legs twice a week and more core work. Earlier days keep theirs.
-assert.equal(app.run("workoutForDate(dateFrom('2026-12-16'))===decemberTraining[2]&&workoutForDate(dateFrom('2026-12-23'))===threeDayTraining[2]"),true);
-assert.equal(app.run("workoutForDate(dateFrom('2026-12-25')).lifts.at(-1)"),'legPress');
+assert.equal(app.run("workoutForDate(dateFrom('2026-12-16'))===decemberTraining[2]&&workoutForDate(dateFrom('2026-12-21'))===threeDayTraining[0]"),true);
+assert.equal(app.run("workoutForDate(dateFrom('2026-12-22'))===training[1]&&workoutForDate(dateFrom('2026-12-23'))===training[2]&&workoutForDate(dateFrom('2026-12-25'))===training[4]"),true);
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-07')).lifts.includes('legRaise')"),false);
 // The gym plan: a Smith machine press replaces the machine chest press. Cable fly and captain's chair knee raises are swaps.
 assert.equal(app.run("decemberTraining[4].lifts.join()"),'pullUp,incline,cable,smithPress,lateral,rearFly,hammer');
@@ -1521,7 +1521,7 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeBrowse:'all-browse'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,43);
 const st=setup('#settings');
-assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v60<\/strong>/);
+assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v61<\/strong>/);
 
 // v45: Expert nutrition review upgrades — Eno sodium, paneer B12, masoor/chana yields, flax+berries dahibowl, Calcium UL & 38g fibre / 2000mg Na watchlist.
 {
@@ -1919,16 +1919,16 @@ resumed.run("today='2026-12-01';selectedDate=today;document.visibilityState='vis
 resumed.listeners.visibilitychange();
 assert.equal(resumed.run('today'),resumed.run('dateKey(new Date())'));
 assert.equal(resumed.run('selectedDate'),resumed.run('today'));
-// v59: five strength days from 2026-12-28, with recovery on Thursday and Sunday.
+// v61: five strength days from Tuesday 2026-12-22, with recovery on Thursday and Sunday.
 {
  const five=setup('#gym');
  const on=date=>five.run("workoutForDate(dateFrom('"+date+"')).name");
- assert.equal(five.run("workoutForDate(dateFrom('2026-12-27'))===threeDayTraining[6]&&workoutForDate(dateFrom('2026-12-28'))===training[0]"),true);
+ assert.equal(five.run("workoutForDate(dateFrom('2026-12-21'))===threeDayTraining[0]&&workoutForDate(dateFrom('2026-12-22'))===training[1]&&workoutForDate(dateFrom('2026-12-28'))===training[0]"),true);
  assert.deepEqual(['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03'].map(on),
   ['Chest, triceps & abs','Back & biceps','Legs & core','Recovery','Upper chest, shoulders & arms','Legs, back & core, lighter','Recovery']);
  // The goal muscles get 10 or more weekly sets on at least two days, and nothing else falls below its earlier plan by more than two.
  five.run("programStart='2026-12-07';workoutSets={};log={};reschedule={};expressLog={};tuesdayStarts=[]");
- const [before,after]=['2026-12-21','2027-01-25'].map(monday=>JSON.parse(five.run("JSON.stringify(muscleSets(dateFrom('"+monday+"')).planned)")));
+ const before={Chest:13,Shoulders:11.5,Triceps:11.5,Back:13.5,Biceps:15,Core:10,Legs:10}, [after]=['2027-01-25'].map(monday=>JSON.parse(five.run("JSON.stringify(muscleSets(dateFrom('"+monday+"')).planned)")));
  for(const group of Object.keys(before))assert.ok(after[group]>=before[group]-2,group+' '+before[group]+' to '+after[group]);
  for(const group of ['Chest','Biceps','Triceps','Core']){
   assert.ok(after[group]>=10&&after[group]<=20,group+' '+after[group]);
@@ -1940,20 +1940,23 @@ assert.equal(resumed.run('selectedDate'),resumed.run('today'));
   assert.equal(five.run("expressPick(training["+d+"].lifts,training["+d+"].lifts,'2027-01-01').length"),4,'express '+d);
  }
  // Calories: three-day weeks keep +140/-105, five-day weeks use +60/-150, both add up to the flat target, and no day drops below 1,500.
- for(const [now,cycle] of [['2026-12-22',[140,-105]],['2026-12-29',[60,-150]]]){
+ for(const [now,cycle] of [['2026-12-15',[140,-105]],['2026-12-22',[60,-150]],['2026-12-29',[60,-150]]]){
   five.run("today='"+now+"'");
   assert.deepEqual(JSON.parse(five.run('JSON.stringify(cycleOffsets())')),cycle);
   assert.equal(five.run('[0,1,2,3,4,5,6].reduce((sum,d)=>sum+dayTarget(2200,d),0)'),2200*7);
   assert.ok(five.run('[1500,1550,1604,1605,1649,1650,1700].every(t=>[0,1,2,3,4,5,6].every(d=>dayTarget(t,d)>=1500))'));
  }
  // Next week's menu already plans for five days while this week keeps three.
- five.run("today='2026-12-22'");
+ five.run("today='2026-12-15'");
+ // The week that changes on its Tuesday: five strength days, and a missed Monday moves to Tuesday with the rest in order.
+ assert.equal(five.run("[0,1,2,3,4,5,6].filter(i=>workoutForDate(offset(dateFrom('2026-12-21'),i)).lifts.length).length"),5);
  assert.equal(five.run('liftingWeekday(1,weekOf(dateFrom(today)))+"/"+liftingWeekday(1,(weekOf(dateFrom(today))+1)%4)'),'false/true');
  // Shift week keeps the workouts in order through Saturday and Sunday as recovery.
  const shift=(now,missed,state='{}')=>{five.run("today='"+now+"';reschedule="+state+";shiftWeek('"+missed+"')");return JSON.parse(five.run('JSON.stringify(reschedule)'))};
  assert.deepEqual(shift('2026-12-29','2026-12-28'),{'2026-12-28':'moved','2026-12-29':0,'2026-12-30':1,'2026-12-31':2,'2027-01-01':4,'2027-01-02':5,'2027-01-03':6});
  assert.deepEqual(shift('2026-12-31','2026-12-30'),{'2026-12-30':'moved','2026-12-31':2,'2027-01-01':4,'2027-01-02':5,'2027-01-03':6});
  assert.deepEqual(shift('2027-01-03','2027-01-02'),{'2027-01-02':'moved','2027-01-03':5});
+ assert.deepEqual(shift('2026-12-22','2026-12-21'),{'2026-12-21':'moved','2026-12-22':0,'2026-12-23':1,'2026-12-24':2,'2026-12-25':4,'2026-12-26':5,'2026-12-27':6});
  // A second miss in a shifted week carries on from the shifted order.
  const twice=shift('2026-12-30','2026-12-29',JSON.stringify(shift('2026-12-29','2026-12-28')));
  assert.deepEqual([twice['2026-12-30'],twice['2026-12-31'],twice['2027-01-01'],twice['2027-01-02'],twice['2027-01-03']],[0,1,2,4,6]);
@@ -1964,7 +1967,7 @@ assert.equal(resumed.run('selectedDate'),resumed.run('today'));
  assert.match(five.run("workoutForDate(dateFrom('2027-01-04')).detail"),/starts tomorrow with Chest, triceps & abs\./);
  // Longevity compares lifting days with what the schedule planned: 12 in 28 days before, 20 once five days have run for four weeks.
  five.run("tuesdayStarts=[];today='2026-12-27';log={'2026-12-23':{scheduleVersion:2,4:'done'}}");
- assert.match(five.run('JSON.stringify(longevityData())'),/goal 12\)/);
+ assert.match(five.run('JSON.stringify(longevityData())'),/goal 14\)/);
  five.run("today='2027-01-24';log={'2027-01-22':{scheduleVersion:2,4:'done'}}");
  assert.match(five.run('JSON.stringify(longevityData())'),/goal 20\)/);
 }

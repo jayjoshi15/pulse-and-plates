@@ -1,7 +1,7 @@
 // Bump version together with the ?v= query strings in index.html whenever an asset changes.
 // Static media (meal photos, figure posters, 3D model & vendor bundles) live in a separate persistent
 // cache so code-only updates activate in ~240 KB instead of re-downloading ~8.4 MB every release.
-const version = '60';
+const version = '61';
 const mediaVersion = '2';
 // Files redrawn under the same name in this media version. Install fetches these again and copies everything else from the old cache.
 const redrawn = ['incline', 'kneeRaise', 'legPress', 'machinePress', 'pecDeck'].map(name => '/assets/figures/' + name + '.webp');

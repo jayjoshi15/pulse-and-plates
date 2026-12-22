@@ -377,7 +377,8 @@ const menuSums=(ids,trim)=>[0,1,2].map(i=>ids.reduce((sum,id)=>sum+mealNutrition
 // Calorie cycling: lifting days get more and the other days less, so the week adds up to the same total: +140 and −105
 // with three lifting days, +60 and −150 with five. Near the 1,500 kcal floor the target stays flat.
 // w is a menu week: the current one, or the next time it comes round.
-const cycleSchedule=(w=weekOf(dateFrom(today)))=>scheduleFor(offset(mondayOf(dateFrom(today)),((w-weekOf(dateFrom(today))+4)%4)*7));
+// A week is read from its Sunday, so a plan that starts midweek counts for that whole week.
+const cycleSchedule=(w=weekOf(dateFrom(today)))=>scheduleFor(offset(mondayOf(dateFrom(today)),((w-weekOf(dateFrom(today))+4)%4)*7+6));
 const liftingWeekday=(d,w)=>cycleSchedule(w)[d].lifts.length>0;
 const cycleOffsets=w=>cycleSchedule(w).filter(item=>item.lifts.length).length===5?[60,-150]:[140,-105];
 const cycleOffset=(d,w)=>cycleOffsets(w)[liftingWeekday(d,w)?0:1];
@@ -4147,7 +4148,7 @@ function labelField(key,index,unit){
  const value=labelValues[key]?.[index];
  return '<label>'+unit+'<input name="'+key+'-'+index+'" type="number" inputmode="decimal" min="0" step="any" placeholder="'+defaultFoods[key][index]+'" value="'+(nonnegative(value)?value:'')+'"></label>';
 }
-const appVersion='60';
+const appVersion='61';
 function storageBytes(){
  try{
   const data=backupData().data;

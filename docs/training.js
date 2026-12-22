@@ -412,11 +412,12 @@ const threeDayTraining = [
  walk,
  decemberTraining[6]
 ];
-// From fiveDayChange: five strength days, with recovery on Thursday and Sunday, built around chest, biceps, triceps and
+// From fiveDayChange, a Tuesday: that week keeps Monday's three-day session and goes on with these from Tuesday.
+// Five strength days, with recovery on Thursday and Sunday, built around chest, biceps, triceps and
 // abs. Each of those is trained on two days, with about 10–15 weekly sets counting assisting work at half. The chest gets
 // flat, incline and high-to-low work, the biceps and triceps get stretched and shortened positions, and the core gets
 // loaded crunches, leg raises, side planks and a Pallof press. Back, shoulders and legs keep enough work for balance.
-const fiveDayChange = '2026-12-28';
+const fiveDayChange = '2026-12-22';
 const recoveryWalk = 'Take an easy 35–40 minute walk, or split it in two, and spend a few minutes moving your shoulders, hips and ankles. Keep the effort comfortable.';
 const training = [
  {name:'Chest, triceps & abs', label:'Chest & triceps', duration:'50–60 min', lifts:['press','smithPress','lowFly','pushUp','overhead','cableCrunch'], note:'Do push-ups on a bench if the floor is too hard. Stop each set with 2–3 reps left. Finish with a 10–15 minute brisk walk.'},
