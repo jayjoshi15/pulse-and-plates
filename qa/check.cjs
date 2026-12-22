@@ -84,11 +84,11 @@ app.run(`
    }
   }
  }
- if(training.length!==7||training.filter(day=>day.lifts.length).length!==3)throw Error('Weekly schedule');
- if(!training[0].lifts.includes('pushdown')||!training[4].lifts.includes('lateral'))throw Error('Arm and shoulder work');
+ if(training.length!==7||training.filter(day=>day.lifts.length).length!==5||threeDayTraining.filter(day=>day.lifts.length).length!==3)throw Error('Weekly schedule');
+ if(!threeDayTraining[0].lifts.includes('pushdown')||!threeDayTraining[4].lifts.includes('lateral'))throw Error('Arm and shoulder work');
  if(!['overhead','cableCurl','lateral','crunch'].every(key=>decemberTraining[2].lifts.includes(key)))throw Error('December legs day');
- if(!['squat','hinge','splitSquat','calf','overhead','cableCurl','crunch','plank'].every(key=>training[2].lifts.includes(key))||!training[4].lifts.includes('rearFly')||!training[0].lifts.includes('legRaise'))throw Error('Arms, shoulders and abs');
- for(const key of new Set(training.concat(decemberTraining,previousTraining).flatMap(day=>day.lifts).concat(Object.keys(lifts)))){
+ if(!['squat','hinge','splitSquat','calf','overhead','cableCurl','crunch','plank'].every(key=>threeDayTraining[2].lifts.includes(key))||!threeDayTraining[4].lifts.includes('rearFly')||!threeDayTraining[0].lifts.includes('legRaise'))throw Error('Arms, shoulders and abs');
+ for(const key of new Set(training.concat(threeDayTraining,decemberTraining,previousTraining).flatMap(day=>day.lifts).concat(Object.keys(lifts)))){
   if(!lifts[key]?.guide||!figureModels[key]||!liftMuscles[key]?.[0].length||!liftMuscles[key][0].every(group=>muscleNames[group]))throw Error('Missing exercise guide '+key);
   const motion=figureModels[key]();
   if(JSON.stringify(motion.from)===JSON.stringify(motion.to))throw Error('Movement has identical poses');
@@ -96,23 +96,23 @@ app.run(`
  if(!maintenanceLifts.every(key=>lifts[key].reps.startsWith('2 ×')))throw Error('Maintenance sets');
  if(Object.values(lifts).some(lift=>!/^[23] × \\d+–\\d+/.test(lift.reps)))throw Error('Set counts');
 `);
-const weeklySets=JSON.parse(app.run(`const sets={};for(const day of training)for(const key of day.lifts){const group={press:'chest',fly:'chest',incline:'chest',machinePress:'chest',smithPress:'chest',cableFly:'chest',kneeRaise:'abs',row:'back',pulldown:'back',cable:'back',curl:'biceps',cableCurl:'biceps',hammer:'biceps',pushUp:'chest',pullUp:'back',pushdown:'triceps',overhead:'triceps',lateral:'side delts',rearFly:'rear delts',crunch:'abs',legRaise:'abs',squat:'legs',hinge:'legs',splitSquat:'legs',legPress:'legs',calf:'calves',plank:'abs'}[key];sets[group]=(sets[group]||0)+Number(lifts[key].reps[0])}JSON.stringify(sets)`));
+const weeklySets=JSON.parse(app.run(`const sets={};for(const day of threeDayTraining)for(const key of day.lifts){const group={press:'chest',fly:'chest',incline:'chest',machinePress:'chest',smithPress:'chest',cableFly:'chest',kneeRaise:'abs',row:'back',pulldown:'back',cable:'back',curl:'biceps',cableCurl:'biceps',hammer:'biceps',pushUp:'chest',pullUp:'back',pushdown:'triceps',overhead:'triceps',lateral:'side delts',rearFly:'rear delts',crunch:'abs',legRaise:'abs',squat:'legs',hinge:'legs',splitSquat:'legs',legPress:'legs',calf:'calves',plank:'abs'}[key];sets[group]=(sets[group]||0)+Number(lifts[key].reps[0])}JSON.stringify(sets)`));
 assert.deepEqual(weeklySets,{chest:13,back:12,biceps:9,triceps:6,'side delts':3,'rear delts':3,abs:9,legs:8,calves:2});
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-02'))===previousTraining[2]"),true);
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-09'))===decemberTraining[2]"),true);
 // From trainingChange (2026-12-21) the new plan applies: legs twice a week and more core work. Earlier days keep theirs.
-assert.equal(app.run("workoutForDate(dateFrom('2026-12-16'))===decemberTraining[2]&&workoutForDate(dateFrom('2026-12-23'))===training[2]"),true);
+assert.equal(app.run("workoutForDate(dateFrom('2026-12-16'))===decemberTraining[2]&&workoutForDate(dateFrom('2026-12-23'))===threeDayTraining[2]"),true);
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-25')).lifts.at(-1)"),'legPress');
 assert.equal(app.run("workoutForDate(dateFrom('2026-12-07')).lifts.includes('legRaise')"),false);
 // The gym plan: a Smith machine press replaces the machine chest press. Cable fly and captain's chair knee raises are swaps.
 assert.equal(app.run("decemberTraining[4].lifts.join()"),'pullUp,incline,cable,smithPress,lateral,rearFly,hammer');
-assert.equal(app.run("training[4].lifts.join()"),'pullUp,incline,cable,smithPress,lateral,rearFly,hammer,legPress');
+assert.equal(app.run("threeDayTraining[4].lifts.join()"),'pullUp,incline,cable,smithPress,lateral,rearFly,hammer,legPress');
 assert.equal(app.run("previousTraining[4].lifts.includes('machinePress')&&!training.some(day=>day.lifts.includes('machinePress'))"),true);
 assert.equal(app.run("equipmentOf('smithPress')+','+equipmentOf('cableFly')+','+equipmentOf('kneeRaise')"),'smith,cable,bodyweight');
 assert.equal(app.run("swapOptions('smithPress').join()+' / '+swapOptions('fly').join()+' / '+swapOptions('legRaise').join()"),'press,incline,machinePress,pushUp / pecDeck,cableFly / crunch,plank,kneeRaise');
 assert.match(app.run("liftSwapSheet('smithPress','2026-12-11')"),/Smith machine bench press<\/strong><small>Chest · Smith machine · Planned/);
 assert.match(app.run("liftSwapSheet('legRaise','2026-12-07')"),/Captain’s chair knee raise<\/strong><small>Lower abs · Body weight/);
-assert.match(app.run("training[4].note"),/With no assisted pull-up machine, choose Band or Slow lowering once and later weeks keep it/);
+assert.match(app.run("threeDayTraining[4].note"),/With no assisted pull-up machine, choose Band or Slow lowering once and later weeks keep it/);
 // Meals open as a calm inset-grouped list by default; Photo cards view is one tap away in Meal options.
 assert.equal((app.node('#main').innerHTML.match(/data-meal-detail="/g)||[]).length,3);
 app.click({mealView:'cards'});
@@ -298,12 +298,12 @@ assert.equal(settings.run('programStart'),'2026-12-08');
 assert.equal(settings.run("programWeek(dateFrom('2026-12-07'))"),0);
 assert.equal(settings.run("programWeek(dateFrom('2026-12-08'))"),1);
 assert.equal(settings.run("programWeek(dateFrom('2026-12-14'))"),2);
-assert.equal(settings.run("workoutForDate(dateFrom('2026-12-08'))===training[0]"),true);
+assert.equal(settings.run("workoutForDate(dateFrom('2026-12-08'))===decemberTraining[0]"),true);
 assert.equal(settings.run("workoutForDate(dateFrom('2026-12-11'))===decemberTraining[4]"),true);
-assert.equal(setup('#gym').run("workoutForDate(dateFrom('2026-12-08'))===training[0]"),true);
+assert.equal(setup('#gym').run("workoutForDate(dateFrom('2026-12-08'))===decemberTraining[0]"),true);
 settings.run("log['2026-12-14']={scheduleVersion:2,4:'done'};startProgram('2026-12-15')");
-assert.equal(settings.run("workoutForDate(dateFrom('2026-12-15'))===training[1]"),true);
-assert.equal(settings.run("workoutForDate(dateFrom('2026-12-08'))===training[0]"),true);
+assert.equal(settings.run("workoutForDate(dateFrom('2026-12-15'))===decemberTraining[1]"),true);
+assert.equal(settings.run("workoutForDate(dateFrom('2026-12-08'))===decemberTraining[0]"),true);
 storage.set('ff-program-start',mondayProgram);
 // Use exactly the seven completed dates, without today's partial entry.
 const calories=setup('#plan');
@@ -403,7 +403,7 @@ assert.ok(prepReload.run("recordChecks['ff-meal-swaps']({'0:2:1':'mixeddal'})"))
  assert.equal(restart.run('programWeek(dateFrom("2026-12-15"))'),1);
  // The Monday before a Tuesday start is a day off in Gym and on Today, not Upper A.
  assert.equal(restart.run("workoutForDate(dateFrom('2026-12-14')).name"),'Day off');
- assert.equal(restart.run("workoutForDate(dateFrom('2026-12-15')).name"),restart.run('training[0].name'));
+ assert.equal(restart.run("workoutForDate(dateFrom('2026-12-15')).name"),restart.run('decemberTraining[0].name'));
  assert.doesNotMatch(restart.node('#main').innerHTML,/of 16 sets/);
  restart.run("location.hash='#gym';gymMonday=dateFrom('2026-12-14');gymDay=0;render()");
  assert.match(restart.node('#main').innerHTML,/Day off/);
@@ -575,10 +575,13 @@ assert.match(reload.run("trackerDaySheet('meals')"),/Roasted edamame & mint dahi
 assert.match(reload.run("trackerDaySheet('meals')"),/Mark workout missed" aria-pressed="true"/);
 reload.click({task:'4',status:'missed'});
 assert.match(reload.run("trackerDaySheet('meals')"),/1 done · 0 missed/);
-reload.click({month:'1'});
-assert.match(reload.run('trackerMonthSheet()'),/January 2027/);
-reload.run("month=dateFrom('2028-02-01');render()");
-assert.match(reload.run('trackerMonthSheet()'),/data-date="2028-02-29"/);
+reload.click({calScope:'month',calKind:'tracker'});
+reload.click({calStep:'1',calKind:'tracker'});
+assert.match(reload.node('#main').innerHTML,/<strong>Jan 2027<\/strong>/);
+reload.run("goToDate('2028-01-31');render()");
+reload.click({calStep:'1',calKind:'tracker'});
+assert.equal(reload.run('selectedDate'),'2028-02-29');
+assert.match(reload.node('#main').innerHTML,/data-date="2028-02-29"[^>]*aria-pressed="true"/);
 
 // Daily check-in: ranges, paired blood pressure and the lifting limits.
 // Cook mode: one step at a time, a timer where a step names minutes, swipe-free Back/Next, and ticking the right Today row at the end.
@@ -1030,8 +1033,8 @@ for(const [value,valid] of [['{"dumbbell":2.5,"machine":5}',true],['{"dumbbell":
  assert.equal(dp.run("parseRecord('ff-equipment',"+JSON.stringify(value)+")!==undefined"),valid,value);
 // Warm-ups for the first push and first pull: 8 reps at about 45% and 5 at about 70% of the working load.
 dp.run("workoutSets={'2026-12-02':{press:[{reps:10,kg:20},{reps:9,kg:20}]}}");
-assert.match(dp.run("warmupFor('press','2026-12-07',liftsFor('2026-12-07',training[0]))"),/8 × 10 kg, then 5 × 14 kg\. Rest a minute, then start your working sets at 20 kg\./);
-assert.equal(dp.run("warmupFor('curl','2026-12-07',liftsFor('2026-12-07',training[0]))"),'');
+assert.match(dp.run("warmupFor('press','2026-12-07',liftsFor('2026-12-07',decemberTraining[0]))"),/8 × 10 kg, then 5 × 14 kg\. Rest a minute, then start your working sets at 20 kg\./);
+assert.equal(dp.run("warmupFor('curl','2026-12-07',liftsFor('2026-12-07',decemberTraining[0]))"),'');
 // Personal bests: a set beats the best score from earlier sessions; the first session sets no record.
 dp.run("workoutSets={'2026-12-02':{press:[{reps:10,kg:20}]}}");
 assert.equal(dp.run("JSON.stringify(bestMarks('press','2026-12-09',[{reps:11,kg:20},{reps:8,kg:20}]))"),'[true,false]');
@@ -1064,7 +1067,7 @@ dp.run("pullUpLog={}");
 dp.run("equipment={};equipmentLb={};loadUnit='lb';workoutSets={'2026-12-02':{press:[{reps:12,kg:11.3398},{reps:12,kg:11.3398}]},'2026-12-05':{press:[{reps:12,kg:11.34},{reps:12,kg:11.3398}]}}");
 assert.equal(dp.run("JSON.stringify((({kg,reason})=>[toUnit(kg),reason])(liftAdvice('press','2026-12-09')))"),'[30,"up"]');
 assert.match(dp.run("liftAdvice('press','2026-12-09').text"),/12 × 25 lb, 12 × 25 lb\..*increase to 30 lb and start near 8 reps/);
-assert.match(dp.run("warmupFor('press','2026-12-07',liftsFor('2026-12-07',training[0]))"),/8 × 15 lb, then 5 × 20 lb\. Rest a minute, then start your working sets at 30 lb\./);
+assert.match(dp.run("warmupFor('press','2026-12-07',liftsFor('2026-12-07',decemberTraining[0]))"),/8 × 15 lb, then 5 × 20 lb\. Rest a minute, then start your working sets at 30 lb\./);
 dp.run("equipmentLb={dumbbell:2.5}");
 assert.equal(dp.run("toUnit(liftAdvice('press','2026-12-09').kg)+','+unitStep('press')+','+unitStep('smithPress')+','+unitStep('pulldown')+','+unitStep('pushUp')"),'27.5,2.5,5,10,1');
 dp.listeners.submit({target:setForm('press','2026-12-09',{reps:'10',load:'27.5'}),preventDefault(){}});
@@ -1072,7 +1075,7 @@ assert.deepEqual(JSON.parse(storage.get('ff-workout-sets'))['2026-12-09'].press,
 assert.equal(dp.run("setLabel('press',{reps:10,kg:12.4738},'2026-12-09')+' / '+loadText('pullUp',22.6796,'2026-12-04')+' / '+setsText('curl',[{reps:12,kg:9.0718},{reps:8,kg:null}])"),'10 reps · 27.5 lb / 50 lb assistance / 12 × 20 lb, 8 reps');
 assert.match(dp.run("stepper('load','Load lb',25,unitStep('smithPress'))"),/data-step="-5"[\s\S]*max="1100"[\s\S]*data-step="5"/);
 dp.run("gymMonday=dateFrom('2026-12-07');gymDay=0;location.hash='#gym';render()");
-assert.match(dp.run("liftDetailSheet('press','2026-12-07')"),/Load in lb<input name="load" type="number" inputmode="decimal" min="0" max="1100"/);
+assert.match(dp.run("liftDetailSheet('press','2026-12-07')"),/>Load in lb<\/label>[\s\S]*name="load" type="number" inputmode="decimal"[^>]*min="0" max="1100"/);
 dp.run("loadUnit='kg'");
 assert.equal(dp.run("setLabel('press',{reps:10,kg:12.4738},'2026-12-09')+' / '+unitStep('press')+' / '+unitStep('smithPress')"),'10 reps · 12.47 kg / 2 / 2.5');
 dp.run("restEnd=0");
@@ -1226,15 +1229,12 @@ assert.match(opened.node('#main').innerHTML,/No Sleep Logged Yet[\s\S]*Log last 
 const rings=setup('#today');
 rings.run("checkins={};log={};calorieLog={};workoutSets={};backupAt=null;savedRings=programStart;programStart=null;render()");
 assert.equal((rings.node('#main').innerHTML.match(/class="ring-track ring-/g)||[]).length,3);
-assert.match(rings.node('#main').innerHTML,/<nav class="week-strip" aria-label="This week">/);
-assert.match(rings.node('#main').innerHTML,/class="strip-day is-today"[^>]*aria-current="date"/);
-// The spoken name of each strip day includes its visible number, and the letter is not read twice.
-assert.match(rings.node('#main').innerHTML,/class="strip-day is-today"[^>]*><small aria-hidden="true">W<\/small><strong><span class="visually-hidden">Wednesday, December <\/span>9<\/strong>/);
-assert.doesNotMatch(rings.node('#main').innerHTML,/strip-day[^>]*aria-label/);
+assert.match(rings.node('#main').innerHTML,/class="cal" data-cal="today"/);
+assert.match(rings.node('#main').innerHTML,/cal-day-pill[^"]* is-today"[^>]*aria-pressed="true" aria-current="date"><small aria-hidden="true">W<\/small><span class="visually-hidden">Wednesday, December <\/span><strong>9<\/strong>/);
 // Today: every meal not yet ticked has a change button for today's menu week and day.
 assert.equal((rings.node('#main').innerHTML.match(/class="icon-button task-change" data-swap-(meal="[13]"|breakfast) data-w="\d" data-d="\d" aria-label="Choose a different (breakfast|lunch|dinner)"/g)||[]).length,3);
-// The Health & Check-in list comes after Today's plan and the contextual For You card.
-assert.ok(rings.node('#main').innerHTML.indexOf('data-today-sheet="checkin"')>rings.node('#main').innerHTML.indexOf('class="ah-for-you"'));
+// The Health list comes after Today's plan.
+assert.ok(rings.node('#main').innerHTML.indexOf('data-today-sheet="checkin"')>rings.node('#main').innerHTML.indexOf('class="task-list"'));
 assert.match(rings.node('#main').innerHTML,/data-today-sheet="weekly"[\s\S]*Last week[\s\S]*\d+ of \d+ workouts · \d+ min/);
 // Last week's review leaves out days before the program and hides when the program starts this week.
 rings.run("programStart=dateKey(offset(mondayOf(dateFrom(today)),-3));render()");
@@ -1519,7 +1519,7 @@ assert.match(rec.node('#recipe-results').innerHTML,/data-recipe="khaman"/);
 rec.click({recipeBrowse:'all-browse'});
 assert.equal((rec.node('#recipe-results').innerHTML.match(/data-recipe=/g)||[]).length,43);
 const st=setup('#settings');
-assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v58<\/strong>/);
+assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v59<\/strong>/);
 
 // v45: Expert nutrition review upgrades — Eno sodium, paneer B12, masoor/chana yields, flax+berries dahibowl, Calcium UL & 38g fibre / 2000mg Na watchlist.
 {
@@ -1542,13 +1542,13 @@ assert.match(st.run("settingsSheet('about')"),/Offline cache<\/span><strong>v58<
 // v44: iOS 27.3 0-10 Readiness score, 6-Petal Longevity Flower, Gym Strength Focus HUD & Liquid Glass mode.
 {
  const v44=setup('#today');
- v44.run("today='2026-12-15';checkins={'2026-12-15':{weight:72.5,systolic:118,diastolic:76,sleep:8.0},'2026-12-14':{weight:72.8,sleep:7.5}};healthLog={'2026-12-15':{steps:9800,restingHR:60}};log={'2026-12-15':{scheduleVersion:2,0:'done',1:'done',3:'done',4:'done'}};render(false)");
+ v44.run("today='2026-12-15';goToDate(today);checkins={'2026-12-15':{weight:72.5,systolic:118,diastolic:76,sleep:8.0},'2026-12-14':{weight:72.8,sleep:7.5}};healthLog={'2026-12-15':{steps:9800,restingHR:60}};log={'2026-12-15':{scheduleVersion:2,0:'done',1:'done',3:'done',4:'done'}};render(false)");
  const r=JSON.parse(v44.run('JSON.stringify(readiness("2026-12-15"))'));
  assert.ok(Number.isInteger(r.score)&&r.score>=8&&r.score<=10,JSON.stringify(r));
  assert.equal(r.label,'Go for it');
  assert.match(v44.node('#main').innerHTML,/data-today-view="readiness"[\s\S]*Go for it/);
  assert.ok(r.factors.length===3&&r.factors.every(f=>[-1,0,1].includes(f.effect)),JSON.stringify(r.factors));
- assert.match(v44.node('#main').innerHTML,/class="ah-for-you"/);
+ assert.match(v44.node('#main').innerHTML,/class="rail-grid"/);
  const lon=JSON.parse(v44.run('JSON.stringify(longevityData())'));
  assert.equal(lon.pillars.length,6);
  assert.ok(lon.overall>=70&&lon.overall<=100,JSON.stringify(lon));
@@ -1575,7 +1575,7 @@ assert.doesNotMatch(st.node('#main').innerHTML,/Wikimedia Commons/);
  v43.run("today='2026-12-15';checkins={'2026-12-15':{weight:72.5,systolic:144,diastolic:92,sleep:5.2}};healthLog={'2026-12-15':{steps:9500,restingHR:62}};render(false)");
  const html=v43.node('#main').innerHTML;
  assert.match(html,/Take It Easy/);
- assert.match(html,/2 Outliers/);
+ assert.match(v43.run("goToDate(today);render(false);document.querySelector('#main').innerHTML"),/2 Outliers/);
  for(const [view,rx] of [['sleep',/A Short Night/],['heart',/Blood Pressure Is High/],['vitals',/2 Vitals Are Outside the Usual Range/]]){
   v43.click({todayView:view});
   assert.match(v43.node('#main').innerHTML,rx,view);
@@ -1585,11 +1585,11 @@ assert.doesNotMatch(st.node('#main').innerHTML,/Wikimedia Commons/);
 // v42: Apple Health iOS 26.4 Liquid Glass pills, clinical yellow alert card, 3-zone Fitness/Heart/Sleep/Vitals cards & Vitals typical band.
 {
  const ah=setup('#today');
- ah.run("today='2026-12-15';checkins={'2026-12-15':{weight:72.5,systolic:146,diastolic:94,sleep:5.2,minutes:35}};healthLog={'2026-12-15':{steps:9200,restingHR:62}};render(false)");
+ ah.run("today='2026-12-15';goToDate(today);checkins={'2026-12-15':{weight:72.5,systolic:146,diastolic:94,sleep:5.2,minutes:35}};healthLog={'2026-12-15':{steps:9200,restingHR:62}};render(false)");
  const h=ah.node('#main').innerHTML;
  assert.match(h,/class="ah-pill-rail"/);
  assert.match(h,/HIGH BLOOD PRESSURE NOTICE/);
- assert.match(h,/id="ah-heart"[\s\S]*ah-heart-art/);
+ assert.match(h,/data-today-view="heart"[\s\S]*ah-heart-art/);
  ah.click({todayView:'sleep'});
  assert.match(ah.node('#main').innerHTML,/ah-sleep-ring[\s\S]*ah-sleep-bars/);
  ah.click({todayView:'vitals'});
@@ -1701,14 +1701,11 @@ assert.match(bp.node('#main').innerHTML,/grocery-card/);
  const calm=setup('#plan');
  // Meals -> Plan stepper advances/rewinds days and opens picker/options/nutrition/meal action sheets.
  const startDay=calm.run('day'), startWeek=calm.run('week');
- calm.click({planStep:'1'});
+ calm.click({calDate:calm.run('dateKey(offset(dateFrom(planDate()),1))'),calKind:'plan'});
  assert.equal(calm.run('day'),(startDay+1)%7);
- calm.click({planStep:'-1'});
+ calm.click({calToday:'',calKind:'plan'});
  assert.equal(calm.run('day'),startDay);
  assert.equal(calm.run('week'),startWeek);
- calm.click({planPicker:''});
- assert.equal(calm.node('#sheet').open,true);
- assert.match(calm.node('#sheet-content').innerHTML,/Choose menu day/);
  calm.click({mealOptions:''});
  assert.match(calm.node('#sheet-content').innerHTML,/Meal options[\s\S]*data-quick-add[\s\S]*data-meal-view=/);
  calm.click({planNutrition:''});
@@ -1762,12 +1759,12 @@ assert.match(bp.node('#main').innerHTML,/grocery-card/);
  calm.click({progressOptions:''});
  assert.match(calm.node('#sheet-content').innerHTML,/Progress options/);
  calm.run("location.hash='#tracker';selectedDate='2026-12-09';render()");
- calm.click({calWeek:'7'});
+ calm.click({calStep:'1',calKind:'tracker'});
  assert.equal(calm.run('selectedDate'),'2026-12-16');
- calm.click({calWeek:'-7'});
+ calm.click({calStep:'-1',calKind:'tracker'});
  assert.equal(calm.run('selectedDate'),'2026-12-09');
- calm.click({calMonthSheet:''});
- assert.match(calm.node('#sheet-content').innerHTML,/class="calendar"/);
+ calm.click({calScope:'month',calKind:'tracker'});
+ assert.match(calm.node('#main').innerHTML,/class="calendar"/);
  for(const kind of ['meals','calories','checkin']){
   calm.click({daySheet:kind});
   assert.equal(calm.node('#sheet').open,true);
@@ -1790,21 +1787,19 @@ assert.match(bp.node('#main').innerHTML,/grocery-card/);
 // v48: Calm Today (contextual For You card, Today sheets, quick-action deep links & smooth dialog close).
 {
  const v48=setup('#today');
- // Contextual "For You" selection: clinical BP priority -> Heart; morning (<11) -> Sleep; afternoon/evening -> Vitals.
- assert.equal(v48.run("forYouKind({entry:{systolic:148,diastolic:94}},9)"),'heart');
- assert.equal(v48.run("forYouKind({entry:{systolic:118,diastolic:76}},8)"),'sleep');
- assert.equal(v48.run("forYouKind({entry:{systolic:118,diastolic:76}},16)"),'vitals');
- // Browse Metrics redundant grid is removed; only ONE For You card sits on Today.
- assert.doesNotMatch(v48.node('#main').innerHTML,/data-browse-grid/);
- assert.equal((v48.node('#main').innerHTML.match(/class="ah-for-you"/g)||[]).length,1);
+ // The plan leads Today. Each health page is one tap away, and none of them is repeated as a card.
+ {
+  const html=v48.node('#main').innerHTML;
+  assert.doesNotMatch(html,/data-browse-grid|ah-for-you|data-today-options/);
+  assert.ok(html.indexOf('class="task-list"')<html.indexOf('class="rail-grid"'));
+  assert.equal((html.match(/data-today-view="(readiness|sleep|heart|vitals)"/g)||[]).length,4);
+ }
  // Every Today sheet section opens cleanly and carries its exact controls.
  for(const [sec,rx] of [['checkin',/data-checkin="/],['extras',/class="card extras-card"/],['weekly',/Last week/],['watch',/id="health-form"/]]){
   v48.click({todaySheet:sec});
   assert.equal(v48.node('#sheet').open,true,sec);
   assert.match(v48.node('#sheet-content').innerHTML,rx,sec);
  }
- v48.click({todayOptions:''});
- assert.match(v48.node('#sheet-content').innerHTML,/Today options/);
  v48.click({closeDialog:'sheet'});
  // The pills switch Today's page in place: one selected pill, one page title, no sheet.
  for(const view of ['fitness','readiness','sleep','heart','vitals']){
@@ -1897,7 +1892,7 @@ assert.match(bp.node('#main').innerHTML,/grocery-card/);
  assert.equal(legs.run("setsFor('splitSquat','2027-01-20',5)+','+setsFor('legPress','2027-01-22',5)"),'3,3');
  legs.run("checkins['2027-01-19']={systolic:142,diastolic:88}");
  assert.equal(legs.run("setsFor('splitSquat','2027-01-20',5)+','+setsFor('legPress','2027-01-22',5)"),'2,2');
- for(const [d,date] of [[2,'2026-12-23'],[4,'2026-12-25']])assert.equal(JSON.parse(legs.run(`JSON.stringify(expressPick(training[${d}].lifts,training[${d}].lifts,'${date}'))`)).length,4);
+ for(const [d,date] of [[2,'2026-12-23'],[4,'2026-12-25']])assert.equal(JSON.parse(legs.run(`JSON.stringify(expressPick(threeDayTraining[${d}].lifts,threeDayTraining[${d}].lifts,'${date}'))`)).length,4);
 }
 // Mark workout done, then Undo: the same button switches between the two, and undo keeps the logged sets.
 {
@@ -1922,4 +1917,127 @@ resumed.run("today='2026-12-01';selectedDate=today;document.visibilityState='vis
 resumed.listeners.visibilitychange();
 assert.equal(resumed.run('today'),resumed.run('dateKey(new Date())'));
 assert.equal(resumed.run('selectedDate'),resumed.run('today'));
+// v59: five strength days from 2026-12-28, with recovery on Thursday and Sunday.
+{
+ const five=setup('#gym');
+ const on=date=>five.run("workoutForDate(dateFrom('"+date+"')).name");
+ assert.equal(five.run("workoutForDate(dateFrom('2026-12-27'))===threeDayTraining[6]&&workoutForDate(dateFrom('2026-12-28'))===training[0]"),true);
+ assert.deepEqual(['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03'].map(on),
+  ['Chest & triceps','Back & biceps','Legs & core','Recovery','Shoulders & arms','Legs & back, lighter','Recovery']);
+ // Weekly sets per muscle group stay within three of the three-day plan.
+ five.run("programStart='2026-12-07';workoutSets={};log={};reschedule={};expressLog={};tuesdayStarts=[]");
+ const [before,after]=['2026-12-21','2026-12-28'].map(monday=>JSON.parse(five.run("JSON.stringify(muscleSets(dateFrom('"+monday+"')).planned)")));
+ for(const group of Object.keys(before))assert.ok(Math.abs(after[group]-before[group])<=3,group+' '+before[group]+' to '+after[group]);
+ // Every exercise is known, no day has more than six, and Express still picks four.
+ for(const d of [0,1,2,4,5]){
+  assert.ok(five.run("training["+d+"].lifts.every(key=>lifts[key])&&training["+d+"].lifts.length<=6"));
+  assert.equal(five.run("expressPick(training["+d+"].lifts,training["+d+"].lifts,'2027-01-01').length"),4,'express '+d);
+ }
+ // Calories: three-day weeks keep +140/-105, five-day weeks use +60/-150, both add up to the flat target, and no day drops below 1,500.
+ for(const [now,cycle] of [['2026-12-22',[140,-105]],['2026-12-29',[60,-150]]]){
+  five.run("today='"+now+"'");
+  assert.deepEqual(JSON.parse(five.run('JSON.stringify(cycleOffsets())')),cycle);
+  assert.equal(five.run('[0,1,2,3,4,5,6].reduce((sum,d)=>sum+dayTarget(2200,d),0)'),2200*7);
+  assert.ok(five.run('[1500,1550,1604,1605,1649,1650,1700].every(t=>[0,1,2,3,4,5,6].every(d=>dayTarget(t,d)>=1500))'));
+ }
+ // Next week's menu already plans for five days while this week keeps three.
+ five.run("today='2026-12-22'");
+ assert.equal(five.run('liftingWeekday(1,weekOf(dateFrom(today)))+"/"+liftingWeekday(1,(weekOf(dateFrom(today))+1)%4)'),'false/true');
+ // Shift week keeps the workouts in order through Saturday and Sunday as recovery.
+ const shift=(now,missed,state='{}')=>{five.run("today='"+now+"';reschedule="+state+";shiftWeek('"+missed+"')");return JSON.parse(five.run('JSON.stringify(reschedule)'))};
+ assert.deepEqual(shift('2026-12-29','2026-12-28'),{'2026-12-28':'moved','2026-12-29':0,'2026-12-30':1,'2026-12-31':2,'2027-01-01':4,'2027-01-02':5,'2027-01-03':6});
+ assert.deepEqual(shift('2026-12-31','2026-12-30'),{'2026-12-30':'moved','2026-12-31':2,'2027-01-01':4,'2027-01-02':5,'2027-01-03':6});
+ assert.deepEqual(shift('2027-01-03','2027-01-02'),{'2027-01-02':'moved','2027-01-03':5});
+ // A second miss in a shifted week carries on from the shifted order.
+ const twice=shift('2026-12-30','2026-12-29',JSON.stringify(shift('2026-12-29','2026-12-28')));
+ assert.deepEqual([twice['2026-12-30'],twice['2026-12-31'],twice['2027-01-01'],twice['2027-01-02'],twice['2027-01-03']],[0,1,2,4,6]);
+ // A Tuesday start keeps all five workouts by using Thursday's recovery day.
+ five.run("reschedule={};tuesdayStarts=['2027-01-05'];today='2027-01-05'");
+ assert.deepEqual(['2027-01-04','2027-01-05','2027-01-06','2027-01-07','2027-01-08','2027-01-09','2027-01-10'].map(on),
+  ['Day off','Chest & triceps','Back & biceps','Legs & core','Shoulders & arms','Legs & back, lighter','Recovery']);
+ assert.match(five.run("workoutForDate(dateFrom('2027-01-04')).detail"),/starts tomorrow with Chest & triceps\./);
+ // Longevity compares lifting days with what the schedule planned: 12 in 28 days before, 20 once five days have run for four weeks.
+ five.run("tuesdayStarts=[];today='2026-12-27';log={'2026-12-23':{scheduleVersion:2,4:'done'}}");
+ assert.match(five.run('JSON.stringify(longevityData())'),/goal 12\)/);
+ five.run("today='2027-01-24';log={'2027-01-22':{scheduleVersion:2,4:'done'}}");
+ assert.match(five.run('JSON.stringify(longevityData())'),/goal 20\)/);
+}
+// v59: the Log sheet records everything from any page and keeps other readings.
+{
+ for(const page of ['#today','#plan','#gym','#progress']){
+  const l=setup(page);
+  l.click({logOpen:''});
+  const html=l.node('#sheet-content').innerHTML;
+  assert.match(html,/<h2 id="sheet-title">Log<\/h2>/);
+  assert.equal((html.match(/data-today-task="/g)||[]).length+(html.match(/data-log-workout-start/g)||[]).length,4,page);
+  for(const field of ['weight','bp','sleep','minutes'])assert.match(html,new RegExp('data-log-field="'+field+'"'));
+  assert.match(html,/data-quick-add[\s\S]*data-today-sheet="checkin"/);
+ }
+ const l=setup('#today');
+ l.click({logOpen:''});l.click({todayTask:'0'});
+ assert.match(l.node('#sheet-content').innerHTML,/class="log-row is-done" data-today-task="0" aria-pressed="true"/);
+ l.click({waterAdd:'250'});
+ assert.match(l.node('#sheet-content').innerHTML,/0\.25 of 2\.5 L/);
+ // Weight starts from the last value; blood pressure never does.
+ l.run("checkins={'2026-12-08':{weight:71.4,systolic:119,diastolic:77}}");
+ assert.match(l.run("logFieldSheet('weight')"),/name="weight"[^>]*value="71\.4"/);
+ assert.match(l.run("logFieldSheet('bp')"),/name="systolic"[^>]*value=""/);
+}
+// v59: one calendar on Today, Meals, Gym and Progress, with Day, Week and Month and one shared date.
+{
+ storage.clear();
+ const c=setup('#gym'), html=()=>c.node('#main').innerHTML, go=(page)=>c.run("location.hash='#"+page+"';render()");
+ c.run("today='2026-12-29';goToDate(today);programStart='2026-12-07';render()");
+ for(const [page,kind] of [['gym','gym'],['plan','plan'],['tracker','tracker'],['today','today']]){
+  go(page);
+  assert.equal((html().match(/class="cal" data-cal="/g)||[]).length,1,page);
+  assert.equal((html().match(/data-cal-scope="/g)||[]).length,3,page);
+  assert.equal((html().match(/cal-day-pill/g)||[]).length,7,page);
+  c.click({calScope:'week',calKind:kind});
+  assert.equal((html().match(/class="ui-row cal-row/g)||[]).length,7,page+' week');
+  assert.match(html(),/<strong>Dec 28–Jan 3<\/strong>/);
+  c.click({calScope:'month',calKind:kind});
+  assert.equal((html().match(/class="cal-day"/g)||[]).length,31,page+' month');
+  c.click({calScope:'day',calKind:kind});
+ }
+ // The chosen date follows from page to page, and Today always opens on today.
+ go('gym');c.click({calDate:'2027-01-01',calKind:'gym'});
+ assert.match(html(),/id="workout-title">Shoulders & arms/);
+ go('plan');
+ assert.match(html(),/Friday, January 1/);
+ assert.match(html(),new RegExp(c.run("recipes[dayPlan('2027-01-01').ids[1]].name").replace(/[()+&]/g,'.')));
+ go('tracker');assert.equal(c.run('selectedDate'),'2027-01-01');
+ go('today');assert.equal(c.run('viewDate'),'2026-12-29');
+ // Tapping a day in Week opens it, and in Month shows it under the grid.
+ go('gym');c.click({calScope:'week',calKind:'gym'});
+ assert.match(html(),/Chest & triceps[\s\S]*Flat dumbbell chest press[\s\S]*Recovery/);
+ c.click({calDate:'2026-12-30',calKind:'gym',calOpen:''});
+ assert.match(html(),/id="workout-title">Legs & core/);
+ c.click({calScope:'month',calKind:'gym'});c.click({calDate:'2026-12-28',calKind:'gym'});
+ assert.match(html(),/class="cal-day-head"[\s\S]*Monday, December 28[\s\S]*data-lift-sheet="press"/);
+ // Every day of six years of months renders for every page, including leap days and both menu changes.
+ for(const kind of ['plan','gym','tracker','today'])for(let m=0;m<72;m++){
+  const key=(2025+Math.floor(m/12))+'-'+String(m%12+1).padStart(2,'0')+'-01';
+  const out=c.run("monthGrid('"+kind+"','"+key+"')");
+  assert.doesNotMatch(out,/undefined|NaN|null/,kind+' '+key);
+  assert.equal((out.match(/class="cal-day"/g)||[]).length,new Date(2025+Math.floor(m/12),m%12+1,0).getDate());
+ }
+ for(const start of ['2026-11-16','2026-12-07','2026-12-14','2026-12-21','2026-12-28','2027-02-22'])for(const kind of ['plan','gym','tracker','today']){
+  c.run("goToDate('"+start+"')");assert.doesNotMatch(c.run("weekList('"+kind+"')"),/undefined|NaN/,kind+' '+start);
+ }
+ // Month steps clamp the day: 31 January goes to 28 February, then 28 March.
+ c.run("goToDate('2027-01-31');calScope.gym='month'");c.run("stepCalendar('gym',1)");assert.equal(c.run('viewDate'),'2027-02-28');
+ // Another day's plan ticks that day, not today, and days ahead cannot be ticked.
+ c.run("log={};today='2026-12-29';calScope.today='day';goToDate(today);location.hash='#today';render()");
+ c.click({calDate:'2026-12-28',calKind:'today'});
+ assert.match(html(),/data-task-date="2026-12-28" data-today-task="0"/);
+ c.click({todayTask:'0',taskDate:'2026-12-28'});
+ assert.deepEqual(JSON.parse(c.run('JSON.stringify([Object.keys(log),log["2026-12-28"][0]])')),[['2026-12-28'],'done']);
+ c.click({calDate:'2026-12-31',calKind:'today'});
+ assert.match(html(),/data-task-date="2026-12-31" disabled data-today-task="0"/);
+ assert.doesNotMatch(html(),/data-day-sheet="checkin"/);
+ // Bad values from the page are ignored.
+ c.click({calDate:'2026-02-30',calKind:'gym'});c.click({calScope:'decade',calKind:'gym'});
+ assert.equal(c.run('viewDate'),'2026-12-31');
+}
 console.log('PASS: Today progress, actual active minutes, checked add-ons, check-in validation, measurements and load volume, progression hints, health guidance, meal planning, the lean-out goal, the weekly set volume and schedule change, push-ups and assisted pull-ups, the full-sets start week, ongoing program weeks, workout details, offline assets, legacy logs, the Ask Claude summary, auto trim and grocery scaling, meal and lift swaps, flip cards, credited meal photos, the adaptive calorie target, legs at three sets, light weeks, double progression, warm-ups, personal bests, pull-up types that carry forward, kg and lb loads, the gym plan with Smith press and new swaps, Focus Mode, Health paste, the Today rings, choosing meals, the My menu week planner, step-by-step cook mode and the four-tab layout with folded guidance.');

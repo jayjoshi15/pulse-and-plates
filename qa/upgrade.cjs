@@ -62,11 +62,11 @@ async function main() {
   });
   await page.goto(root + '#gym');
   await page.locator('[data-gym="0"]').click();
-  if (await page.locator('[data-lift-sheet="press"]').count()) await page.locator('[data-lift-sheet="press"]').click();
+  if (await page.locator('[data-lift-sheet="press"]').count()) await page.locator('[data-lift-sheet="press"]').first().click();
   const press = page.locator('[data-lift="press"]');
   await press.getByLabel('Reps', {exact: true}).fill('11');
-  await press.getByLabel('Load in kg').fill('15');
-  await press.getByRole('button', {name: 'Save set'}).click();
+  await press.locator('[name="load"]').fill('15');
+  await press.locator('form[data-set-lift] button[type="submit"]').click();
   if (await page.locator('#sheet[open]').count()) { await page.keyboard.press('Escape'); await page.locator('#sheet').waitFor({state: 'hidden'}); }
   const records = () => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)])));
   const before = await records();
@@ -105,18 +105,20 @@ async function main() {
   await page.keyboard.press('Escape');
   await page.locator('#sheet').waitFor({state: 'hidden'});
   await page.goto(root + '#tracker');
-  await page.locator('[data-cal-month-sheet]').click();
-  await page.locator('#sheet [data-month="-1"]').click();
-  await page.locator('#sheet [data-date="2026-11-20"]').click();
+  await page.locator('[data-cal-scope="month"]').click();
+  await page.locator('[data-cal-step="-1"]').click();
+  await page.locator('.cal [data-date="2026-11-20"]').click();
   await page.locator('[data-day-sheet="meals"]').click();
   assert.equal(await page.locator('#sheet').getByRole('button', {name: 'Mark snack done'}).getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('#sheet').getByRole('button', {name: 'Mark workout missed'}).getAttribute('aria-pressed'), 'true');
   await page.keyboard.press('Escape');
   await page.locator('#sheet').waitFor({state: 'hidden'});
   await page.goto(root + '#gym');
+  // The date chosen in Calendar carries over to Gym; the calendar's Today goes back to this week.
+  await page.locator('[data-cal-today]').click();
   await page.locator('[data-gym="0"]').click();
   assert.match(await page.locator('[data-program-week]').innerText(), /Program week 2/i);
-  await page.locator('[data-lift-sheet="press"]').click();
+  await page.locator('[data-lift-sheet="press"]').first().click();
   assert.match(await page.locator('#sheet [data-lift="press"] .set-history').innerText(), /11 reps · 15 kg/);
   await page.keyboard.press('Escape');
   await page.locator('#sheet').waitFor({state: 'hidden'});
@@ -128,7 +130,7 @@ async function main() {
   await page.locator('#sheet').waitFor({state: 'hidden'});
   await page.goto(root + '#gym');
   await page.locator('[data-gym="0"]').click();
-  await page.locator('[data-lift-sheet="press"]').click();
+  await page.locator('[data-lift-sheet="press"]').first().click();
   assert.match(await page.locator('#sheet [data-lift="press"] .set-history').innerText(), /11 reps · 33\.1 lb/);
   await page.keyboard.press('Escape');
   await page.locator('#sheet').waitFor({state: 'hidden'});

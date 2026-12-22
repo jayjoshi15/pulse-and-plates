@@ -25,6 +25,7 @@ Buildless: plain HTML, CSS and JavaScript. No framework, bundler or package.json
 5. **Images:** only images we may reuse; state where they came from in the app's credits and in `docs/assets/*/CREDITS.md`.
 6. **Health logic:** keep the blood pressure safety limits (skip lifting above 160/100, skip exercise above 180/110, emergency guidance above 180/120) and the 1,500 kcal floor.
 7. **Menu history:** past calendar days must keep the menu they had. When changing `menus` in `docs/data.js`, move the old menus into the history (`earlierMenus` / `menuChange`) with the date the new ones start, instead of editing them in place.
+8. **Workout history:** past dates keep the routine they had. When changing `training` in `docs/training.js`, keep the old array and add a dated switch in `scheduleFor`, as `fiveDayChange` does.
 
 ## Testing
 

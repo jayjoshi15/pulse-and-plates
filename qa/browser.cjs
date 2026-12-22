@@ -62,13 +62,7 @@ async function walkThrough(page){
  const errors=await load(page);
  // Meals opens in calm list view (3 rows); stepper opens the day/week picker and options switches to Photo cards.
  assert.equal(await page.locator('[data-meal-detail]').count(),3);
- await page.locator('[data-plan-picker]').click();
- const picker=page.getByRole('dialog',{name:'Choose menu day'});
- await picker.waitFor();
- await picker.getByRole('button',{name:'Week 1',exact:true}).click();
- await picker.getByRole('button',{name:'Mon',exact:true}).click();
- await page.keyboard.press('Escape');
- await picker.waitFor({state:'hidden'});
+ await page.locator('.cal [data-cal-date="2026-12-07"]').click();
  assert.match(await page.locator('#weekly').innerText(),/Almond, walnut & cashew dahi/);
  // Switch to Photo cards view from Meal options to verify the swipeable card carousel & flip interactions.
  await page.locator('[data-meal-options]').click();
@@ -233,7 +227,7 @@ async function walkThrough(page){
  await page.locator('.workout-week button').first().waitFor();
  assert.equal(await page.locator('.workout-week button').count(),7);
  await page.locator('[data-gym="0"]').click();
- await page.locator('[data-lift-sheet="press"]').click();
+ await page.locator('[data-pick-lift="press"]').click();
  const press=page.locator('#sheet [data-lift="press"]');
  await press.waitFor();
  assert.equal(await press.locator('.figure-viewer').isVisible(),false);
@@ -259,14 +253,14 @@ async function walkThrough(page){
  assert.ok(await press.locator('.muscle-legend li').count()>0);
 
  await press.getByLabel('Reps',{exact:true}).fill('10');
- await press.getByLabel('Load in kg').fill('12.5');
- await press.getByRole('button',{name:'Save set'}).click();
+ await press.locator('[name="load"]').fill('12.5');
+ await press.locator('form[data-set-lift] button[type="submit"]').click();
  assert.match(await press.locator('.set-history').innerText(),/10 reps · 12.5 kg/);
  assert.equal(await page.locator('#rest-timer').isVisible(),true);
  assert.match(await page.locator('#rest-time').innerText(),/1:(29|30)/);
  await page.getByRole('button',{name:'Add 15 seconds'}).click();
  assert.match(await page.locator('#rest-time').innerText(),/1:(44|45)/);
- await press.getByRole('button',{name:'Save set'}).click();
+ await press.locator('form[data-set-lift] button[type="submit"]').click();
  await press.getByRole('button',{name:'Undo last set'}).click();
  assert.equal(await press.locator('.set-history li').count(),1);
  await page.getByRole('button',{name:'Dismiss',exact:true}).click();
@@ -276,7 +270,7 @@ async function walkThrough(page){
 
  for(const [day,key] of [[0,'pushdown'],[2,'overhead'],[2,'crunch'],[4,'rearFly'],[4,'lateral'],[4,'smithPress'],[4,'pullUp']]){
   await page.locator('[data-gym="'+day+'"]').click();
-  await page.locator('[data-lift-sheet="'+key+'"]').click();
+  await page.locator('[data-pick-lift="'+key+'"]').click();
   const lift=page.locator('#sheet [data-lift="'+key+'"]');
   await lift.waitFor();
   await lift.locator('.how-to>summary').click();
@@ -287,12 +281,12 @@ async function walkThrough(page){
    await page.locator('#sheet').waitFor({state:'hidden'});
   }
  }
- assert.equal(await page.locator('[data-lift-sheet]').count(),7);
+ assert.equal(await page.locator('[data-pick-lift]').count(),7);
  const pullUp=page.locator('#sheet [data-lift="pullUp"]');
- assert.match(await pullUp.locator('summary').first().innerText(),/Assisted pull-up\s+2 × 3–4/);
+ assert.match(await page.locator('#sheet .lift-sub').innerText(),/2 × 3–4/);
  await pullUp.getByLabel('Reps',{exact:true}).fill('4');
- await pullUp.getByLabel('Assistance in kg').fill('25');
- await pullUp.getByRole('button',{name:'Save set'}).click();
+ await pullUp.locator('[name="load"]').fill('25');
+ await pullUp.locator('form[data-set-lift] button[type="submit"]').click();
  assert.match(await pullUp.locator('.set-history').innerText(),/4 reps · 25 kg assistance/);
  await pullUp.getByRole('button',{name:'Undo last set'}).click();
  await page.getByRole('button',{name:'Dismiss',exact:true}).click();
@@ -300,7 +294,7 @@ async function walkThrough(page){
  await page.locator('#sheet').waitFor({state:'hidden'});
  await page.locator('[data-gym="2"]').click();
  assert.equal(await page.locator('#workout-title').innerText(),'Legs, arms & abs');
- assert.equal(await page.locator('[data-lift-sheet]').count(),6);
+ assert.equal(await page.locator('[data-pick-lift]').count(),6);
  await page.locator('[data-gym="4"]').click();
  assert.match(await page.locator('#workout-title').innerText(),/Back & shoulders/);
  await loaded(page,'.lift-thumb');
@@ -310,7 +304,7 @@ async function walkThrough(page){
  const calendar=page.locator('#sheet').getByRole('button',{name:'Open in calendar'});
  const workoutDate=await calendar.getAttribute('data-log-workout');
  await calendar.click();
- assert.equal(await page.locator('.cal-day[data-date="'+workoutDate+'"]').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('.cal [data-cal-date="'+workoutDate+'"]').getAttribute('aria-pressed'),'true');
  await page.locator('[data-day-sheet="meals"]').click();
  assert.equal(await page.locator('#sheet').getByRole('button',{name:'Mark workout done',exact:true}).getAttribute('aria-pressed'),'true');
  assert.equal(await page.locator('#sheet .tracker-item').count(),4);
@@ -337,11 +331,7 @@ async function walkThrough(page){
  await page.keyboard.press('Escape');
  await page.locator('#sheet').waitFor({state:'hidden'});
  await page.locator('#nav').getByRole('link',{name:'Meals',exact:true}).click();
- await page.locator('[data-plan-picker]').click();
- await page.locator('#sheet').getByRole('button',{name:'Week 1',exact:true}).click();
- await page.locator('#sheet').getByRole('button',{name:'Mon',exact:true}).click();
- await page.keyboard.press('Escape');
- await page.locator('#sheet').waitFor({state:'hidden'});
+ await page.locator('.cal [data-cal-date="2026-12-07"]').click();
  assert.match(await page.locator('#weekly').innerText(),/780 kcal/);
  await page.locator('#nav').getByRole('link',{name:'Settings',exact:true}).click();
  await page.locator('[data-settings-sheet="labels"]').click();
@@ -358,12 +348,12 @@ async function walkThrough(page){
  await page.locator('#sheet').waitFor({state:'hidden'});
  await page.locator('#nav').getByRole('link',{name:'Gym',exact:true}).click();
  await page.locator('[data-gym="4"]').click();
- await page.locator('[data-lift-sheet="smithPress"]').click();
+ await page.locator('[data-pick-lift="smithPress"]').click();
  const smith=page.locator('#sheet [data-lift="smithPress"]');
  await smith.waitFor();
  await smith.getByLabel('Reps',{exact:true}).fill('12');
- await smith.getByLabel('Load in lb').fill('50');
- await smith.getByRole('button',{name:'Save set'}).click();
+ await smith.locator('[name="load"]').fill('50');
+ await smith.locator('form[data-set-lift] button[type="submit"]').click();
  assert.match(await smith.locator('.set-history').innerText(),/12 reps · 50 lb/);
  const smithDate=await smith.locator('form').getAttribute('data-workout-date');
  assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('ff-workout-sets')))[smithDate].smithPress[0].kg,22.6796);
@@ -377,7 +367,7 @@ async function walkThrough(page){
  await page.locator('#sheet').waitFor({state:'hidden'});
  await page.locator('#nav').getByRole('link',{name:'Gym',exact:true}).click();
  await page.locator('[data-gym="4"]').click();
- await page.locator('[data-lift-sheet="smithPress"]').click();
+ await page.locator('[data-pick-lift="smithPress"]').click();
  assert.match(await smith.locator('.set-history').innerText(),/12 reps · 22\.68 kg/);
  await smith.getByRole('button',{name:'Undo last set'}).click();
  await page.keyboard.press('Escape');
@@ -432,10 +422,7 @@ async function menuFlow(browser){
  await page.locator('#sheet').waitFor({state:'hidden'});
  // The Plan view and Groceries follow the pick.
  await page.locator('.segments').getByRole('link',{name:'Plan',exact:true}).click();
- await page.locator('[data-plan-picker]').click();
- await page.locator('#sheet').getByRole('button',{name:'Wed',exact:true}).click();
- await page.keyboard.press('Escape');
- await page.locator('#sheet').waitFor({state:'hidden'});
+ await page.locator('.cal [data-cal-date="2026-12-09"]').click();
  assert.match(await page.locator('#weekly').innerText(),new RegExp(picked.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
  await page.locator('.segments').getByRole('link',{name:'My menu',exact:true}).click();
  // Same breakfast every day from Week options.
@@ -568,8 +555,8 @@ async function todayFlow(browser){
  await page.locator('#sheet [data-close-dialog="sheet"]').click();
  await page.locator('#sheet').waitFor({state:'hidden'});
  assert.ok(await fits(page));
- assert.equal(await page.locator('.week-strip .strip-day').count(),7);
- assert.equal(await page.locator('.week-strip [aria-current="date"]').count(),1);
+ assert.equal(await page.locator('.cal .cal-day-pill').count(),7);
+ assert.equal(await page.locator('.cal [aria-current="date"]').count(),1);
  assert.match(await page.locator('[data-today-sheet="checkin"]').innerText(),/Not logged yet/);
  assert.equal(await page.locator('[data-browse-grid]').count(),0);
  assert.equal(await page.locator('.chart').count(),0);
@@ -640,16 +627,15 @@ async function todayFlow(browser){
  await page.locator('.ah-pill[data-progress-view="streak"]').click();
  assert.equal(await page.locator('main .heatmap').count(),1);
  await page.locator('.ah-pill[data-progress-view="calendar"]').click();
- await page.locator('[data-cal-month-sheet]').waitFor();
+ await page.locator('.cal[data-cal="tracker"]').waitFor();
  assert.equal(await page.locator('#tabbar [aria-current]').innerText(),'Progress');
  await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
- const stripDay=await page.locator('.week-strip .strip-day:not(.is-today)').first().getAttribute('data-open-date');
- await page.locator('.week-strip .strip-day[data-open-date="'+stripDay+'"]').click();
- await page.locator('.ui-day-strip').waitFor();
- assert.equal(await page.locator('.cal-day[data-date="'+stripDay+'"]').getAttribute('aria-pressed'),'true');
+ // Another day opens in place on Today; the Today tab comes back to today.
+ await page.locator('.cal [data-cal-date="2026-12-07"]').click();
+ assert.equal(await page.locator('#today-plan-title').innerText(),'Monday, Dec 7');
  await page.locator('#tabbar').getByRole('link',{name:'Today',exact:true}).click();
- await page.locator('[data-today-options]').click();
- assert.match(await page.locator('#sheet').innerText(),/Today options/);
+ await page.locator('#log-button').click();
+ assert.match(await page.locator('#sheet').innerText(),/^Log/);
  await page.locator('#sheet [data-close-dialog="sheet"]').click();
  await page.locator('#sheet').waitFor({state:'hidden'});
  await page.locator('.task-main[data-open-workout]').click();
@@ -769,7 +755,7 @@ async function screenshots(browser){
    await loaded(page,'#focus img');
    // The watch nudge shows until the first set; after Save set the rest bar sits fully above the footer.
    await page.getByText('Start Traditional Strength Training on your Apple Watch').waitFor();
-   await page.locator('#focus').getByRole('button',{name:'Save set'}).click();
+   await page.locator('#focus').locator('form[data-set-lift] button[type="submit"]').click();
    const rest=page.locator('#focus .focus-rest');
    await rest.waitFor();
    // Measure once the slide-in animation has settled.
@@ -927,6 +913,122 @@ async function v50AuditFlow(browser){
 }
 
 // v51: drafts never overwrite newer records or change units, a real new best is announced, and the first Play rep uses the 3D athlete.
+// v59: everything can be logged from the + button on any page, and the five-day plan runs in a real browser.
+async function v59Flow(browser){
+ for(const [width,theme] of [[320,'dark'],[390,'light'],[430,'dark'],[1280,'light']]){
+  const page=await open(browser,{viewport:{width,height:844},isMobile:width<760,hasTouch:width<760});
+  page.setDefaultTimeout(9000);
+  const errors=await load(page,'#today',{'ff-theme':JSON.stringify(theme),'ff-program-start':'"2026-11-30"','ff-checkin':'{"2026-12-08":{"weight":70.4,"waist":80}}'});
+  const saved=key=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
+  const small=scope=>page.evaluate(scope=>[...document.querySelectorAll(scope+' :is(button,input,summary)')].filter(el=>el.offsetParent&&!el.closest('.visually-hidden,.close')).map(el=>[el.getBoundingClientRect(),el]).filter(([b])=>b.height<43.5||b.width<43.5).map(([b,el])=>el.outerHTML.slice(0,90)+' '+Math.round(b.width)+'x'+Math.round(b.height)),scope);
+  // The + button clears the tab bar and is there on every page.
+  for(const hash of ['plan','menu','recipes','prep','gym','progress','tracker','settings','supplements','today']){
+   await page.evaluate(hash=>{location.hash=hash},hash);
+   await page.waitForFunction(hash=>route()===hash,hash);
+   const gap=await page.evaluate(()=>{const a=document.querySelector('#tabbar').getBoundingClientRect(),b=document.querySelector('#log-button').getBoundingClientRect();return [a.width?b.left-a.right:9,innerWidth-b.right]});
+   assert.ok(gap[0]>=4&&gap[1]>=8,hash+' '+width+' '+gap);
+   assert.equal(await fits(page),true,hash+' '+width);
+  }
+  await page.locator('#log-button').click();
+  await page.locator('#sheet .log-list').waitFor();
+  await page.waitForTimeout(500);
+  assert.deepEqual(await small('#sheet'),[],'Log sheet targets at '+width);
+  assert.equal(await page.evaluate(()=>{const s=document.querySelector('#sheet');return s.scrollWidth<=s.clientWidth}),true,'Log sheet sideways '+width);
+  await page.locator('#sheet .log-row').first().click();
+  await page.locator('#sheet .log-row.is-done').waitFor();
+  assert.equal(await page.locator('main .task.is-done').count(),1);
+  await page.locator('#sheet [data-water-add="250"]').click();
+  await page.locator('#sheet [data-water-add="250"]').click();
+  await page.locator('#sheet [data-water-add="-250"]').click();
+  assert.equal((await saved('ff-water'))['2026-12-09'].ml,250);
+  // Weight: starts at the last value, steps by 0.1, keeps earlier days and other readings.
+  await page.locator('#sheet [data-log-field="weight"]').click();
+  assert.equal(await page.locator('#sheet [name="weight"]').inputValue(),'70.4');
+  await page.locator('#sheet').getByRole('button',{name:'Less: Weight (kg)'}).click();
+  await page.locator('#sheet .log-form [type="submit"]').click();
+  await page.locator('#sheet [data-log-status]').waitFor();
+  assert.match(await page.locator('#sheet [data-log-status]').innerText(),/Weight saved: 70\.3 kg/);
+  // Blood pressure: starts empty, rejects a swapped pair, and shows the lifting limit when it applies.
+  await page.locator('#sheet [data-log-field="bp"]').click();
+  assert.equal(await page.locator('#sheet [name="systolic"]').inputValue(),'');
+  await page.locator('#sheet [name="systolic"]').fill('80');
+  await page.locator('#sheet [name="diastolic"]').fill('120');
+  await page.locator('#sheet .log-form [type="submit"]').click();
+  assert.match(await page.locator('#sheet [data-log-error]').innerText(),/top number must be higher/);
+  await page.locator('#sheet [name="systolic"]').fill('166');
+  await page.locator('#sheet [name="diastolic"]').fill('96');
+  await page.locator('#sheet .log-form [type="submit"]').click();
+  assert.match(await page.locator('#sheet [data-log-status]').innerText(),/above the lifting limit, so skip lifting/);
+  assert.deepEqual((await saved('ff-checkin'))['2026-12-09'],{weight:70.3,systolic:166,diastolic:96});
+  assert.deepEqual((await saved('ff-checkin'))['2026-12-08'],{weight:70.4,waist:80});
+  // Back returns to Log, extras open from it, and Escape closes.
+  await page.locator('#sheet [data-log-field="sleep"]').click();
+  await page.locator('#sheet .log-back').click();
+  await page.locator('#sheet .log-list').waitFor();
+  await page.locator('#sheet [data-quick-add]').click();
+  await page.locator('#sheet [data-quick-preset="shake"]').click();
+  await page.locator('#sheet').waitFor({state:'hidden'});
+  assert.equal((await saved('ff-extras'))['2026-12-09'].length,1);
+  // An exercise is one tap from its set log, starting from sensible values.
+  await page.evaluate(()=>{checkins={};location.hash='gym'});
+  await page.locator('[data-pick-lift]').first().click();
+  const lift=page.locator('#sheet .lift');
+  await lift.waitFor();
+  await page.waitForTimeout(500);
+  assert.deepEqual(await small('#sheet .set-form'),[],'Set form targets at '+width);
+  await lift.getByRole('button',{name:'More: Reps'}).click();
+  await lift.locator('[name="load"]').fill('12');
+  await lift.locator('[data-set-save]').click();
+  assert.match(await lift.locator('.set-history').innerText(),/reps · 12 kg/);
+  const label=await lift.locator('[data-set-save]').innerText();
+  assert.match(label,/^Save (set 2 of \d|an extra set)$/);
+  await lift.getByRole('button',{name:'Undo last set'}).click();
+  assert.match(await lift.locator('[data-set-save]').innerText(),/^Save set 1 of \d$/);
+  await page.keyboard.press('Escape');
+  await page.locator('#sheet').waitFor({state:'hidden'});
+  // Start workout from Log opens Focus Mode from another page.
+  await page.evaluate(()=>{clearInterval(restInterval);document.querySelector('#rest-timer').hidden=true;location.hash='progress'});
+  await page.locator('#log-button').click();
+  await page.locator('#sheet [data-log-workout-start]').click();
+  await page.locator('#focus[open] .focus-title').waitFor();
+  assert.equal(await page.evaluate(()=>route()),'gym');
+  await page.locator('#focus [data-focus-close]').first().click();
+  await page.locator('#focus').waitFor({state:'hidden'});
+  // The five-day week in the calendar strip.
+  await page.evaluate(()=>{gymMonday=dateFrom('2026-12-28');gymDay=0;render()});
+  assert.equal(await page.locator('.workout-week .has-lift').count(),5);
+  for(const [d,name,count] of [[0,'Chest & triceps',6],[1,'Back & biceps',5],[2,'Legs & core',6],[3,'Recovery',0],[4,'Shoulders & arms',5],[5,'Legs & back, lighter',5],[6,'Recovery',0]]){
+   await page.locator('[data-gym="'+d+'"]').click();
+   assert.equal(await page.locator('#workout-title').innerText(),name);
+   assert.equal(await page.locator('[data-pick-lift]').count(),count);
+   assert.equal(await fits(page),true);
+  }
+  // The same calendar on every page: Day, Week and Month fit, targets are large enough, and a day opens from each.
+  for(const [hash,kind] of [['today','today'],['plan','plan'],['gym','gym'],['tracker','tracker']]){
+   await page.evaluate(hash=>{location.hash=hash},hash);
+   await page.locator('.cal[data-cal="'+kind+'"]').waitFor();
+   await page.evaluate(()=>{goToDate('2026-12-29');render()});
+   for(const scope of ['week','month','day']){
+    await page.locator('[data-cal-scope="'+scope+'"]').click();
+    await page.locator('[data-cal-scope="'+scope+'"][aria-pressed="true"]').waitFor();
+    assert.equal(await fits(page),true,kind+' '+scope+' '+width);
+    const cut=await page.evaluate(()=>[...document.querySelectorAll('.cal-title strong,.cal-word,.cal-scope button')].filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.textContent));
+    assert.deepEqual(cut,[],kind+' '+scope+' '+width);
+    const narrow=width<375?36:44, bad=await page.evaluate(min=>[...document.querySelectorAll('.cal button')].filter(el=>{const b=el.getBoundingClientRect();return b.height<43.5||b.width<min-.5}).map(el=>el.className+' '+Math.round(el.getBoundingClientRect().width)),narrow);
+    assert.deepEqual(bad,[],kind+' '+scope+' '+width);
+   }
+   await page.locator('[data-cal-scope="week"]').click();
+   await page.locator('.cal-row[data-cal-date="2026-12-30"]').click();
+   await page.locator('.cal [data-cal-date="2026-12-30"][aria-pressed="true"]').waitFor();
+   await page.locator('[data-cal-step="1"]').click();
+   await page.locator('.cal [data-cal-date="2027-01-06"][aria-pressed="true"]').waitFor();
+   await page.locator('[data-cal-today]').click();
+   await page.locator('.cal [aria-current="date"][aria-pressed="true"]').waitFor();
+  }
+  assert.deepEqual(errors,[]);
+  await page.close();
+ }
+}
 async function v51Flow(browser){
  const page=await open(browser,{viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  page.setDefaultTimeout(9000);
@@ -968,7 +1070,7 @@ async function v51Flow(browser){
  await page.locator('[data-gym="2"]').click();
  await page.evaluate(()=>{gymDay=0;gymMonday=mondayOf(dateFrom(today));render()});
  // First Play rep in this launch: the real athlete, no WebGL errors, and it plays again after going back to the poster.
- await page.locator('[data-lift-sheet="press"]').click();
+ await page.locator('[data-pick-lift="press"]').click();
  await page.locator('#sheet .how-to>summary').click();
  const canvas=page.locator('#sheet .figure-viewer canvas');
  for(let round=0;round<2;round++){
@@ -983,7 +1085,7 @@ async function v51Flow(browser){
  await page.locator('[data-focus-start]').click();
  await page.locator('#focus [name="load"]').fill('60');
  await page.locator('#focus [name="reps"]').fill('10');
- await page.locator('#focus').getByRole('button',{name:'Save set'}).click();
+ await page.locator('#focus').locator('form[data-set-lift] button[type="submit"]').click();
  await page.locator('#focus #toast').waitFor({state:'visible'});
  assert.match(await page.locator('#focus #toast').innerText(),/New PR/);
  // Large text: the ring legend never sits under the rings, and nothing runs off the side.
@@ -1033,7 +1135,7 @@ async function v52Flow(browser){
   await page.locator('#tabbar').getByRole('link',{name:'Progress',exact:true}).click();
   await page.locator('.ah-pill[data-progress-view="longevity"][aria-pressed="true"]').waitFor();
   await page.locator('.ah-pill[data-progress-view="calendar"]').click();
-  await page.locator('[data-cal-month-sheet]').waitFor();
+  await page.locator('.cal[data-cal="tracker"]').waitFor();
   await page.locator('.ah-pill[data-progress-view="streak"]').click();
   await page.locator('.hp-p-streak').waitFor();
   // Meals: the plate shows the next uneaten meal, and ticking groceries updates the ring.
@@ -1057,7 +1159,7 @@ async function v52Flow(browser){
   await page.evaluate(()=>{location.hash='gym'});
   const picture=await page.locator('.hp-slide.is-on .hp-figure').boundingBox();
   assert.ok(picture.width>=width*.75&&picture.height>=150,'Exercise picture too small: '+JSON.stringify(picture));
-  await page.locator('[data-pick-lift]').nth(3).click();
+  await page.evaluate(()=>selectHero('gym',3));
   await page.waitForFunction(()=>{const s=document.querySelector('.hp-swipe'),o=s.children[3];return Math.abs(o.offsetLeft+o.offsetWidth/2-s.clientWidth/2-s.scrollLeft)<8});
   const lift=await page.locator('[data-pick-lift]').nth(3).getAttribute('data-pick-lift');
   assert.equal(await page.locator('.hp-slide.is-on').getAttribute('data-lift-sheet'),lift);
@@ -1066,7 +1168,7 @@ async function v52Flow(browser){
   assert.equal(await page.evaluate(()=>focusSession.keys[focusSession.index]),lift);
   await page.locator('#focus [data-focus-close]').first().click();
   await page.locator('#focus').waitFor({state:'hidden'});
-  await page.waitForFunction(()=>!history.state?.ffFocus&&document.querySelector('[data-pick-lift]').getAttribute('aria-pressed')==='true');
+  await page.waitForFunction(()=>!history.state?.ffFocus&&document.querySelector('[data-pick-lift]').classList.contains('is-picked'));
   await page.evaluate(()=>{location.hash='prep'});
   const left=()=>page.locator('.hp-groceries .hp-ring strong').innerText().then(Number);
   const before=await left();
@@ -1096,25 +1198,21 @@ async function main(){
   const mobile=await open(browser,{viewport:{width:390,height:844}});
   mobile.setDefaultTimeout(7000);
   const errors=await load(mobile,'#tracker',stored);
-  await mobile.locator('.cal-day[data-date="'+workoutDate+'"]').click();
+  await mobile.locator('.cal [data-cal-date="'+workoutDate+'"]').click();
   await mobile.locator('[data-day-sheet="meals"]').click();
   assert.equal(await mobile.locator('#sheet').getByRole('button',{name:'Mark breakfast missed'}).getAttribute('aria-pressed'),'true');
   assert.equal(await mobile.locator('#sheet').getByRole('button',{name:'Mark workout done'}).getAttribute('aria-pressed'),'true');
   assert.equal(await fits(mobile),true);
   await mobile.locator('#sheet').getByRole('button',{name:'View workout',exact:true}).click();
   await mobile.locator('[data-gym="0"]').click();
-  await mobile.locator('[data-lift-sheet="press"]').click();
+  await mobile.locator('[data-pick-lift="press"]').click();
   assert.match(await mobile.locator('#sheet [data-lift="press"] .set-history').innerText(),/10 reps · 12.5 kg/);
   await mobile.keyboard.press('Escape');
   await mobile.locator('#sheet').waitFor({state:'hidden'});
   assert.equal(await fits(mobile),true);
   // The breakfast swap carried over in the records.
   await mobile.locator('#tabbar').getByRole('link',{name:'Meals',exact:true}).click();
-  await mobile.locator('[data-plan-picker]').click();
-  await mobile.locator('#sheet').getByRole('button',{name:'Week 1',exact:true}).click();
-  await mobile.locator('#sheet').getByRole('button',{name:'Mon',exact:true}).click();
-  await mobile.keyboard.press('Escape');
-  await mobile.locator('#sheet').waitFor({state:'hidden'});
+  await mobile.locator('.cal [data-cal-date="2026-12-07"]').click();
   assert.match(await mobile.locator('[data-meal-detail]').first().innerText(),/Roasted edamame & mint dahi/);
   assert.equal(await fits(mobile),true);
   assert.deepEqual(errors,[]);
@@ -1155,6 +1253,7 @@ async function main(){
   await askFlow(browser);
   await v50AuditFlow(browser);
   await v51Flow(browser);
+  await v59Flow(browser);
   await v52Flow(browser);
   await screenshots(browser);
   console.log('PASS: Chromium Today rings, week strip, task toggles, check-in, Health paste, chart readouts, heatmap, four-tab bar and profile menu, meal cards with photos, flip, breakfast and lunch pickers with filter chips, choosing from Today, the My menu week planner with same breakfast, repeat and reset, step-by-step cook mode with arrow keys and Mark as eaten, list view, add-ons, recipes, groceries with pantry, schedule, live 3D figures and posters, set logging in kg and lb, rest timer, calendar navigation, profile, label values, backup export, Ask Claude share and copy, and 320–1280 px layouts.');

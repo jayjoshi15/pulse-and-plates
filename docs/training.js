@@ -359,7 +359,7 @@ const decemberTraining = [
 // From trainingChange: more leg and core work. Split squats and calf raises join the legs day with a plank,
 // and Upper B ends with leg press, so legs are trained twice a week. Leg sets still follow legSets in app.js.
 const trainingChange = '2026-12-21';
-const training = [
+const threeDayTraining = [
  decemberTraining[0],
  walk,
  {name:'Legs, core & arms', label:'Legs, core & arms', duration:'50–60 min', lifts:['squat','hinge','splitSquat','calf','overhead','cableCurl','crunch','plank'], note:'Squats, Romanian deadlifts and split squats stay at two sets through week 4, and move to three from week 5 if every week-4 leg set reached 8 reps and your blood pressure allows. Breathe out as you push, and never hold your breath. Pair triceps extensions with cable curls: one set of each, then rest. Finish with crunches and planks.'},
@@ -367,6 +367,19 @@ const training = [
  {name:'Upper B · Back, shoulders & legs', label:'Back, shoulders & legs', duration:'50–60 min', lifts:['pullUp','incline','cable','smithPress','lateral','rearFly','hammer','legPress'], note:'Start with pull-ups while you are fresh. With no assisted pull-up machine, choose Band or Slow lowering once and later weeks keep it. Pair lateral raises with rear delt flies: one set of each, then rest. Let your breathing settle before hammer curls. Finish with leg press, your second leg session of the week.'},
  walk,
  decemberTraining[6]
+];
+// From fiveDayChange: five shorter strength days, with recovery on Thursday and Sunday. The weekly sets per muscle stay
+// close to the three-day plan, so the work is spread out instead of nearly doubled.
+const fiveDayChange = '2026-12-28';
+const recoveryWalk = 'Take an easy 35–40 minute walk, or split it in two, and spend a few minutes moving your shoulders, hips and ankles. Keep the effort comfortable.';
+const training = [
+ {name:'Chest & triceps', label:'Chest & triceps', duration:'40–50 min', lifts:['press','smithPress','fly','pushUp','overhead','crunch'], note:'Do push-ups on a bench if the floor is too hard. Stop each set with 2–3 reps left. Finish with a 15-minute brisk walk.'},
+ {name:'Back & biceps', label:'Back & biceps', duration:'40–50 min', lifts:['pullUp','cable','row','cableCurl','hammer'], note:'Start with pull-ups while you are fresh. With no assisted pull-up machine, choose Band or Slow lowering once and later weeks keep it. Rest after both sides on rows. Finish with a 15-minute brisk walk.'},
+ {name:'Legs & core', label:'Legs & core', duration:'40–50 min', lifts:['squat','hinge','splitSquat','calf','legRaise','plank'], note:'Squats, Romanian deadlifts and split squats stay at two sets through week 4, and move to three from week 5 if every week-4 leg set reached 8 reps and your blood pressure allows. Breathe out as you push, and never hold your breath. Finish with a 15-minute easy walk.'},
+ {name:'Recovery', label:'Recovery', duration:'35–40 min', lifts:[], detail:recoveryWalk},
+ {name:'Shoulders & arms', label:'Shoulders & arms', duration:'40–50 min', lifts:['incline','lateral','rearFly','curl','pushdown'], note:'Pair lateral raises with rear delt flies, and curls with pushdowns: one set of each, then rest. Finish with a 15-minute brisk walk.'},
+ {name:'Legs & back, lighter', label:'Legs & back', duration:'35–45 min', lifts:['legPress','gluteBridge','pulldown','reverseFly','birdDog'], note:'Keep this day easy, with 3–4 reps left on every set. New to five days? Skip it for the first two weeks. Finish with a 15-minute brisk walk.'},
+ {name:'Recovery', label:'Recovery', duration:'35–40 min', lifts:[], detail:recoveryWalk+' This is a good day to batch-cook and to take your weekly waist measurement.'}
 ];
 // Legs hold a steady load. Squats and Romanian deadlifts move from two to three sets in week 5 (legSets in app.js).
 const maintenanceLifts = ['squat','hinge','calf','birdDog'];

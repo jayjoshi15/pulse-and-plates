@@ -15,6 +15,8 @@ Four tabs keep each screen calm and focused: **Today**, **Meals** (Plan, My menu
 ### Today
 
 - A sticky Liquid Glass pill rail gives one-tap access to **Fitness**, **Sleep**, **Heart** and **Vitals** detail sheets (plus the profile menu).
+- Log anything from any page with the **+** button: tick meals, start the workout, add water, or enter weight, blood pressure, sleep, active minutes and extra food.
+- Use one calendar on Today, Meals, Gym and Progress. **Day** shows a date's meals or exercises, **Week** lists all seven days and **Month** shows the grid with the chosen day underneath. The date you pick carries over from page to page.
 - See three rings: calories eaten against your target, today's workout sets (or 30 minutes of movement on a rest day), and protein against your goal, alongside a 7-day week strip and quick **+250 ml** / **+500 ml** water logging (with creatine when enabled).
 - Check off meals, add-ons and the workout in **Today's plan**, swap any open meal, or tap **+ Log extra** for chai, fruit or snacks outside the plan.
 - One contextual **For You** insight card highlights Heart when blood pressure is elevated, Sleep in the morning, and Daily Vitals the rest of the day, while every domain stays one tap away in the top rail.
@@ -47,11 +49,11 @@ Four tabs keep each screen calm and focused: **Today**, **Meals** (Plan, My menu
 - Log calories eaten and total daily burn on the Progress calendar.
 - With 14 or more days of logged intake and weigh-ins spread over at least 14 days in the last 3 weeks, your burn is estimated from your weight trend. Before that, it uses the average burn from your wrist device.
 - **Hold weight steady** aims for about your estimated burn. **Lean out** aims 500 kcal below it, eases to 250 kcal below if you lose more than 1% of your weight a week, and never suggests less than 1,500 kcal. Lean out also trims grain and oil, adds a jeera dahi protein bowl and raises protein to about 1.9 g per kg.
-- Lifting days (Monday, Wednesday, Friday) get 140 kcal more and the other days 105 kcal less, so the weekly total stays the same. The cycle is skipped when it would take a day below 1,500 kcal.
+- Lifting days get 60 kcal more and the two recovery days 150 kcal less, so the weekly total stays the same (weeks before December 28, 2026 keep three lifting days at +140 and −105). The cycle is skipped when it would take a day below 1,500 kcal.
 
 ### Gym
 
-- Train three days a week: Upper A (chest and arms), Legs, arms & abs, and Upper B (back and shoulders), with walks on the other days. The plan uses dumbbells, adjustable benches, a cable station with two adjustable pulleys, a lat pulldown and low row, and a Smith machine. Weeks 1 and 2 use two sets per lift; from week 3 most upper-body lifts use three. Every sixth week is a light week with two sets at your working weight.
+- Train five shorter days a week: Chest & triceps, Back & biceps, Legs & core, Shoulders & arms, and a lighter Legs & back day, with recovery walks on Thursday and Sunday. Weekly sets per muscle stay close to the earlier three-day plan, which still shows for dates before December 28, 2026. The plan uses dumbbells, adjustable benches, a cable station with two adjustable pulleys, a lat pulldown and low row, and a Smith machine. Weeks 1 and 2 use two sets per lift; from week 3 most upper-body lifts use three. Every sixth week is a light week with two sets at your working weight.
 - Legs move to three sets from week 5, unless a blood pressure reading in the last two weeks was 140/90 or higher or a week-4 leg set fell below 8 reps.
 - Tap the play button to start **Focus Mode**: one exercise per screen, large steppers, and a big save button. Supersets alternate without rest. The rest timer starts after each save, and a summary lists your sets and new bests.
 - Follow double progression. When every set reaches the top of the rep range in two sessions in a row, the app suggests the smallest load step for your equipment. Two sessions with a set below the range suggest dropping about 10%. Set your dumbbell, machine, cable and Smith machine steps in Settings.
@@ -62,7 +64,7 @@ Four tabs keep each screen calm and focused: **Today**, **Meals** (Plan, My menu
 - Open **How to do it** to see a start and end figure with the worked muscles in colour. Tap **Play rep** or **Turn**, or drag, to move the live 3D figure. The app draws the figures itself.
 - Tag the last set of each lift **Easy**, **Solid** or **Max**. An easy top-of-range session moves the load up after one session; a max effort holds the load; two max sessions with no extra reps suggest dropping about 10%.
 - Turn on **Express (25 min)** to keep one push and one pull lift plus a superset pair, at two sets each, on busy days.
-- Missed a lifting day? **Shift week** moves the rest of the week back a day, or **Travel bodyweight** swaps today for a bodyweight session. **Undo** puts the week back.
+- Missed a lifting day? **Shift week** runs the workouts you have left in order through Saturday and keeps Sunday for recovery, or **Travel bodyweight** swaps today for a bodyweight session. **Undo** puts the week back.
 - Focus Mode reminds you to start a Traditional Strength Training workout on your Apple Watch for live heart rate and rings.
 - Skip lifting when your logged blood pressure is above 160/100, and skip all exercise above 180/110. Above 180/120 the app shows the recheck and emergency guidance.
 
@@ -76,7 +78,7 @@ Four tabs keep each screen calm and focused: **Today**, **Meals** (Plan, My menu
 
 - Your profile, swaps, groceries, sets, check-ins and calendar stay in your browser or installed web app. Save a backup file from Settings and restore it on another device.
 - Open **Ask Claude** from the profile menu to share a summary of your recent records with the Claude app you already use, or write a change request for Claude Code. Nothing leaves your device until you tap **Share** or **Copy**, and the app uses no API key.
-- Tap **Start week 1 today** on Today or in Settings to begin the program on your device's date, or **Start tomorrow** to take today as a day off first. If you start on a Tuesday and haven't logged Monday's workout, Upper A moves to that Tuesday.
+- Tap **Start week 1 today** on Today or in Settings to begin the program on your device's date, or **Start tomorrow** to take today as a day off first. If you start on a Tuesday and haven't logged Monday's workout, it moves to that Tuesday and the next two follow, using Thursday's recovery day.
 
 ![Pulse & Plates meal plan on desktop](screenshots/meal-plan.png)
 
